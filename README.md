@@ -1,2 +1,26 @@
-# tasaki-crm-ba
-tasaki crm ba
+# TASAKI CRM · 企业微信 BA H5
+
+面向门店导购的手机网页，使用 React、TypeScript 和 Vite，基于企业微信 BA 端设计稿实现。
+
+## 本地运行
+
+```sh
+npm ci
+npm run dev
+```
+
+打开 [手机 H5 本地预览](http://127.0.0.1:5182/)。新增与修改保存在当前浏览器标签页，请使用虚构资料。在活动页点击「扫码签到」，扫码测试可使用内容为 `BA-DEMO-1` 的二维码。手机访问需在 HTTPS 环境开启摄像头权限。
+
+## 连接 CRM
+
+运行当前版本的 CRM 后端并完成数据库迁移，然后打开 [CRM 登录模式](http://127.0.0.1:5182/?mode=crm)。Vite 默认把 `/api/` 转发到 `http://127.0.0.1:8000`。本地后端地址不同时，启动前设置 `BA_CRM_TARGET`。
+
+CRM 模式复用 Django 的账号会话，要求角色为 `advisor`（门店导购）。客户列表、档案详情、消费与服务记录、活动历史和客户统计由 CRM 返回，数据范围由后端校验。
+
+活动协同从 `GET /api/campaigns/advisor-events/` 读取导购所在门店、名下客户关联的活动和回执。场次选择保存在页面链接中。扫码测试可用 `BA-DEMO-1`（第 1 场）或 `BA-DEMO-2-1`（第 2 场），只有对应场次能核销。
+
+```sh
+npm run build
+```
+
+生产构建输出至 `dist/`，默认使用 CRM 模式。部署时为 H5 提供 HTTPS，并在同源路径 `/api/` 转发 CRM 请求。扫到客户签到二维码后向 `POST /api/customer/check-in/redeem/` 提交凭证与当前活动 ID，CRM 需启用支持场次校验的会员小程序核销接口。企业微信免登、真实建档、画像、跟进、邀约提醒和素材发送仍需接入。
