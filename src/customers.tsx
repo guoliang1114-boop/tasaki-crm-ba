@@ -11,8 +11,9 @@ const filters = [['all', '全部'], ['vic', 'VIC'], ['member', '会员'], ['pros
 const liveFilters = [['all', '全部'], ['member', '会员'], ['prospect', '潜客'], ['fan', '关注']] as const;
 const status = { member: '会员', prospect: '潜客', fan: '关注' };
 const timelineKinds: Record<string, string> = {
-  purchase: '消费', service: '服务', event: '活动', consent: '授权', merge: '档案合并', created: '建档',
+  purchase: '消费', service: '服务', event: '活动', follow_up: '跟进', consent: '授权', merge: '档案合并', created: '建档',
 };
+const followUpChannels: Record<string, string> = { wecom: '企微消息', phone: '电话', in_store: '到店', other: '其他' };
 
 export function CustomerBadge({ customer }: { customer: Customer }) {
   const label = customer.level === 'vic' ? 'VIC' : customer.demo?.dormant ? '沉睡' : status[customer.status];
@@ -103,6 +104,7 @@ export function CustomerDetail({ demo }: { demo?: DemoState }) {
         <div><strong>{shortDate(detail?.summary.last_purchase_at || (demo ? customer.updated_at : undefined)).slice(-5)}</strong><small>最近消费</small></div>
       </div>
     </section>
+    {!demo && <div className="action-bar"><Link className="button primary" to={`/customers/${id}/contact`}>联系客户</Link></div>}
     {profile.error && <Feedback error>{profile.error} <button className="text-button" onClick={profile.retry}>重试</button></Feedback>}
     {!demo && !detail && !profile.error && <Feedback>正在加载消费与互动记录…</Feedback>}
     <div className="surface-padded"><Selectors values={tabs} active={tab} onSelect={setTab} label="档案视图" /></div>
@@ -122,7 +124,9 @@ export function CustomerDetail({ demo }: { demo?: DemoState }) {
     {(tab === 'overview' || tab === 'history') && <Section title="互动时间线">
       {customer.demo?.followUps.map((row, index) => <RecordLine key={index} main={row.note} aside={shortDate(row.at)} detail={row.channel} />)}
       {detail?.timeline.slice(0, tab === 'overview' ? 4 : undefined).map((row, index) => <RecordLine key={index}
-        main={row.title} aside={shortDate(row.at)} detail={timelineKinds[row.kind] ?? row.kind} />)}
+        main={row.title} aside={shortDate(row.at)} detail={row.kind === 'follow_up'
+          ? ['跟进', followUpChannels[row.meta?.channel ?? ''], row.meta?.handled_by].filter(Boolean).join(' · ')
+          : timelineKinds[row.kind] ?? row.kind} />)}
       {!customer.demo?.followUps.length && !detail?.timeline.length && <p className="muted">暂无互动记录</p>}
     </Section>}
     {tab === 'purchase' && <Section title="消费记录">

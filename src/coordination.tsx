@@ -162,6 +162,8 @@ function ActivityDetails({ activity, scanning, setScanning, saveActivity, refres
           </Link>
           {data && active && customer.status === 'invited' && <button className="button compact" disabled={wasReminded}
             onClick={() => remind([customer.id])}>{wasReminded ? '已记录' : '记录提醒'}</button>}
+          {!data && active && customer.status === 'invited' && <Link className="button compact"
+            aria-label={`联系${customer.name}`} to={`/customers/${customer.id}/contact?activity=${activity.id}`}>联系客户</Link>}
         </div>;
       })}
       {!visible.length && <p className="muted empty-inline">当前状态暂无客户。</p>}

@@ -10,7 +10,7 @@ export type Profile = {
   tags: { id: number; name: string }[];
   purchases: { id: number; item_name: string; purchased_at: string; amount: string }[];
   services: { id: number; service: string; service_date: string; status: string }[];
-  timeline: { kind: string; at: string; title: string }[];
+  timeline: { kind: string; at: string; title: string; meta?: { channel?: string; handled_by?: string | null } }[];
 };
 
 export class CrmError extends Error {
@@ -20,6 +20,7 @@ export class CrmError extends Error {
       401: '会话已过期，请重新登录。',
       403: '无法完成操作，请检查账号权限或重新登录。',
       404: '记录不存在或不在您的名下。',
+      409: code === 'follow_up_conflict' ? '这次跟进已经保存，请刷新档案后查看。' : undefined,
       429: '操作过于频繁，请稍后再试。',
     }[status] || 'CRM 暂时无法访问，请稍后重试。');
   }

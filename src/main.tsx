@@ -6,6 +6,7 @@ import { Coordination, Materials, Notices } from './coordination';
 import { CrmError, crm, useCrm } from './crm';
 import type { Session, Staff } from './crm';
 import { CustomerDetail, Customers, NewCustomer, ProfileEditor } from './customers';
+import { CustomerContact } from './customer-contact';
 import { readDemo, saveDemo } from './demo';
 import type { DemoState } from './demo';
 import { Feedback, Navigation } from './ui';
@@ -72,6 +73,7 @@ function Workspace({ demo, staff, update, onSignOut }: {
         <Route path="/" element={<Workbench demo={demo} staff={staff} update={update} />} />
         <Route path="/customers" element={<Customers demo={demo} />} />
         <Route path="/customers/:id" element={<CustomerDetail key={pathname} demo={demo} />} />
+        <Route path="/customers/:id/contact" element={demo ? <Navigate to="/customers" replace /> : <CustomerContact key={pathname} />} />
         <Route path="/event" element={<Coordination demo={demo} update={update} />} />
         <Route path="/performance" element={<Performance demo={demo} staff={staff} onSignOut={onSignOut} />} />
         <Route path="/customers/new" element={demo ? <NewCustomer data={demo} update={update} /> : <Navigate to="/customers" replace />} />
