@@ -98,7 +98,7 @@ function ActivityDetails({ activity, scanning, setScanning, saveActivity, refres
       return;
     }
     if (data) {
-      const match = /^BA-DEMO-(?:(\d+)-)?(\d+)$/i.exec(token);
+      const match = /^(?:SA|BA)-DEMO-(?:(\d+)-)?(\d+)$/i.exec(token);
       if (match && Number(match[1] ?? 1) !== activity.id) return setError('此签到码不属于当前活动，请切换至对应场次。');
       const id = Number(match?.[2]);
       if (data.invitations[id] === 'attended') return setError('该签到码已核销。');

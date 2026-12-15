@@ -5,8 +5,8 @@
     <view class="muted login-audience">仅限内部员工使用</view>
     <form bindsubmit="login">
       <label class="field">
-        <text class="label">BA 账号</text>
-        <input class="input" name="username" placeholder="输入 BA 账号" maxlength="150" disabled="{{busy}}" />
+        <text class="label">SA 账号</text>
+        <input class="input" name="username" placeholder="输入 SA 账号" maxlength="150" disabled="{{busy}}" />
       </label>
       <label class="field">
         <text class="label">密码</text>

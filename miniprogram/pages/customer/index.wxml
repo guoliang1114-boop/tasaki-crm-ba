@@ -33,9 +33,48 @@
       <view class="panel-full">
         <view class="heading">纪念日</view>
         <view class="row"><text>生日</text><text class="muted">{{customer.birthdayLabel}}</text></view>
-        <view wx:if="{{customer.notes}}" class="field">
-          <view class="heading">客户备注</view><view class="muted code-note">{{customer.notes}}</view>
+      </view>
+      <view class="panel-full">
+        <view class="row">
+          <view class="heading">到店服务</view>
+          <button class="button compact" bindtap="toggleBooking" disabled="{{busy || recording}}">{{options ? '收起' : '代客预约'}}</button>
         </view>
+        <view wx:if="{{options}}" class="field">
+          <view class="muted">{{options.store}}</view>
+          <block wx:if="{{options.slots.length}}">
+            <picker class="field" range="{{options.services}}" range-key="name" value="{{serviceIndex}}" bindchange="pickService" disabled="{{busy}}">
+              <view class="picker">{{options.services[serviceIndex].name}} ▾</view>
+            </picker>
+            <picker class="field" range="{{options.slots}}" range-key="name" value="{{slotIndex < 0 ? 0 : slotIndex}}" bindchange="pickSlot" disabled="{{busy}}">
+              <view class="picker">{{slotIndex < 0 ? '选择可预约时段' : options.slots[slotIndex].name}} ▾</view>
+            </picker>
+            <button class="button primary field" bindtap="book" disabled="{{busy || recording || slotIndex < 0}}">确认预约</button>
+          </block>
+          <view wx:else class="muted field">本店暂无可预约时段。</view>
+        </view>
+        <view wx:if="{{bookingMessage}}" class="feedback">{{bookingMessage}}</view>
+      </view>
+      <view class="panel-full">
+        <block wx:if="{{!demo}}">
+          <button class="button compact" bindtap="sharedJournal" disabled="{{busy}}">查看会员授权分享的笔记</button>
+          <view wx:if="{{sharedNotes && !sharedNotes.length}}" class="muted field">暂无授权笔记</view>
+          <button wx:for="{{sharedNotes}}" wx:key="id" class="button field" data-note="{{item.id}}" bindtap="sharedJournal">{{item.date}} · {{item.title}} ›</button>
+          <view wx:if="{{sharedDetail}}" class="field">
+            <view class="heading">{{sharedDetail.title}}</view>
+            <view class="muted">{{sharedDetail.topic}}</view>
+            <view class="code-note">{{sharedDetail.text}}</view>
+            <image wx:if="{{sharedDetail.photo}}" src="{{sharedDetail.photo}}" mode="widthFix" style="width:100%"/>
+          </view>
+        </block>
+        <view class="heading">客户备注</view>
+        <view wx:if="{{customer.notes}}" class="muted code-note">{{customer.notes}}</view>
+        <textarea class="textarea field" value="{{draft}}" bindinput="editNote" maxlength="500" disabled="{{busy || recording}}" placeholder="新增内部备注，最多 500 字" />
+        <view class="customer-actions field">
+          <button class="button compact" bindtap="dictate" disabled="{{busy || processing || (!recording && draft.length >= 500)}}">{{processing ? '识别中…' : recording ? '结束录音' : '语音转文字'}}</button>
+          <button class="button compact primary" bindtap="saveNote" disabled="{{busy || recording || !draft}}">保存备注</button>
+        </view>
+        <view class="muted row-meta">语音由微信同声传译处理，每次最长 60 秒。</view>
+        <view wx:if="{{feedback}}" class="feedback">{{feedback}}</view>
       </view>
     </block>
     <view wx:if="{{tab === 'purchases'}}" class="panel-full">

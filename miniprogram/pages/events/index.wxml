@@ -34,6 +34,7 @@
           <text class="avatar">{{item.initial}}</text>
           <view class="row-grow"><view class="row-title">{{item.name}}</view><view class="muted row-meta">{{item.label}}</view></view>
         </navigator>
+        <button wx:if="{{selected.status === 'open' && selected.today && item.status === 'confirmed'}}" class="button compact" data-id="{{item.id}}" bindtap="assistCheckIn" disabled="{{scanning || loading}}">代客签到</button>
         <navigator wx:if="{{selected.status === 'open' && item.status === 'invited'}}" class="button compact" url="/pages/contact/index?id={{item.id}}&activity={{selected.id}}">联系客户</navigator>
       </view>
     </view>

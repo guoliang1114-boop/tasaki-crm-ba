@@ -9,7 +9,7 @@ Page({
     if (this.data.busy) return;
     const { username = '', password = '' } = event.detail.value;
     if (!username.trim() || !password) {
-      this.setData({ error: '请输入 BA 账号和密码。' });
+      this.setData({ error: '请输入 SA 账号和密码。' });
       return;
     }
     this.setData({ busy: true, error: '' });

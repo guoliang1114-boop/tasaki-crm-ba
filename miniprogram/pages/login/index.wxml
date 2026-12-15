@@ -2,7 +2,7 @@
 <block wx:else>
   <view class="welcome-hero">
     <view class="wordmark">TASAKI</view>
-    <view class="title">BA 工作台</view>
+    <view class="title">SA 工作台</view>
     <view class="muted welcome-audience">正式工作台仅限内部员工使用</view>
     <navigator class="button primary welcome-action" url="/pages/employee-login/index">员工登录</navigator>
     <button class="button demo-entry" bindtap="startDemo">免登录体验工作台</button>
@@ -16,14 +16,14 @@
         <image class="welcome-icon" src="/assets/navigation/new-customer.png" mode="aspectFit" />
         <view class="row-grow">
           <view>客户档案</view>
-          <view class="muted row-meta">新客建档、查找客户和查看档案</view>
+          <view class="muted row-meta">新客建档、代客预约和语音备注</view>
         </view>
       </view>
       <view class="row welcome-feature">
         <image class="welcome-icon" src="/assets/navigation/events-active.png" mode="aspectFit" />
         <view class="row-grow">
           <view>活动与签到</view>
-          <view class="muted row-meta">查看邀约回执，扫码核销签到</view>
+          <view class="muted row-meta">查看回执、扫码签到或代客签到</view>
         </view>
       </view>
       <view class="row welcome-feature">
@@ -34,7 +34,7 @@
         </view>
       </view>
     </view>
-    <view class="muted welcome-help">如需开通 BA 账号，请联系门店管理员</view>
+    <view class="muted welcome-help">如需开通 SA 账号，请联系门店管理员</view>
     <view class="welcome-links">
       <navigator url="/pages/service-agreement/index">用户服务协议</navigator>
       <navigator url="/pages/privacy-policy/index">隐私政策</navigator>

@@ -1,19 +1,43 @@
 const { openWorkspace } = require('../../lib/crm');
-const { customerRow, labelDate, money, recordId } = require('../../lib/presentation');
+const { customerRow, eventDate, labelDate, money, recordId } = require('../../lib/presentation');
 const { openChat } = require('../../lib/wecom');
 
 const tabs = [{ id: 'overview', label: '概览' }, { id: 'purchases', label: '消费' }, { id: 'services', label: '服务' }, { id: 'timeline', label: '时间线' }];
-const kinds = { purchase: '消费', service: '服务', event: '活动', consent: '授权', merge: '档案合并', created: '建档', follow_up: '跟进' };
+const kinds = { appointment: '预约', purchase: '消费', service: '服务', event: '活动', consent: '授权', merge: '档案合并', created: '建档', follow_up: '跟进' };
 const channels = { wecom: '企微消息', phone: '电话', in_store: '到店', other: '其他' };
 const statusLabels = { completed: '已完成', scheduled: '已预约', in_progress: '处理中' };
 
+const serviceNames = { visit: '到店鉴赏', care: '保养清洁', restring: '珍珠项链重穿', repair: '维修', resize: '尺寸调整' };
+const appointmentStates = { confirmed: '已确认', completed: '已完成', cancelled: '已取消' };
+
+function timelineTitle(row) {
+  if (row.kind !== 'appointment' || !row.meta) return row.title;
+  const { starts_at, status, store, store_name_translations } = row.meta;
+  return [serviceNames[row.title] || row.title, eventDate(starts_at), store_name_translations?.['zh-CN'] || store,
+    appointmentStates[status]].filter(Boolean).join(' · ');
+}
+
 Page({
-  data: { tabs, tab: 'overview', id: null, customer: null, profile: null, loading: true, opening: false, error: '' },
+  ...require('./assistance'),
+  data: { tabs, draft: '', busy: false, recording: false, processing: false, tab: 'overview', id: null, customer: null, profile: null, loading: true, opening: false, error: '' },
 
   onLoad(query) { this.setData({ id: recordId(query.id) }); },
   onShow() { if (openWorkspace(this)) this.load(); },
   onPullDownRefresh() { this.load().finally(() => wx.stopPullDownRefresh()); },
-  pickTab(event) { this.setData({ tab: event.currentTarget.dataset.id }); },
+  pickTab(event) { if (this.data.recording) return; this.setData({ tab: event.currentTarget.dataset.id }); },
+
+  async sharedJournal(event) {
+    if (this.demoSession || this.data.busy) return;
+    const note = event.currentTarget.dataset.note;
+    this.setData({ busy: true, sharedDetail: null });
+    try {
+      const rows = await this.api('ba/mini/customers/' + this.data.id + '/journal/' + (note ? '?note=' + note : ''));
+      this.setData(note ? { sharedDetail: rows } : { sharedNotes: rows });
+    } catch (error) {
+      this.setData({ sharedNotes: null });
+      wx.showToast({ title: error.message, icon: 'none' });
+    } finally { this.setData({ busy: false }); }
+  },
 
   async chat() {
     if (this.demoSession || this.data.opening || !this.data.customer || !openWorkspace(this)) return;
@@ -30,7 +54,7 @@ Page({
   async load() {
     const id = this.data.id;
     if (!id) return this.setData({ loading: false, error: '客户档案不存在。' });
-    this.setData({ loading: true, error: '' });
+    this.setData({ loading: true, error: '', sharedNotes: null, sharedDetail: null });
     try {
       const [customer, profile] = await Promise.all([this.api(`customers/${id}/`), this.api(`customers/${id}/profile/`)]);
       this.setData({
@@ -41,7 +65,7 @@ Page({
           purchases: profile.purchases.map((row) => ({ ...row, date: labelDate(row.purchased_at), money: money(row.amount) })),
           services: profile.services.map((row) => ({ ...row, date: labelDate(row.service_date), label: statusLabels[row.status] || '服务记录' })),
           timeline: profile.timeline.map((row, index) => ({
-            ...row, key: `${row.kind}-${row.at}-${index}`, date: labelDate(row.at),
+            ...row, title: timelineTitle(row), key: `${row.kind}-${row.at}-${index}`, date: labelDate(row.at),
             label: [kinds[row.kind] || '记录', channels[row.meta?.channel], row.meta?.handled_by].filter(Boolean).join(' · '),
           })),
         },

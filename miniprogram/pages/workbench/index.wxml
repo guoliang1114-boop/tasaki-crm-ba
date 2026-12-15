@@ -1,7 +1,7 @@
 <view wx:if="{{demo}}" class="demo-banner">体验模式 · 仅使用虚构资料，可在「我的」退出体验</view>
 <view class="hero workbench-hero">
   <view class="wordmark">TASAKI</view>
-  <view class="title">{{user ? '您好，' + user.display_name : 'BA 工作台'}}</view>
+  <view class="title">{{user ? '您好，' + user.display_name : 'SA 工作台'}}</view>
   <view class="muted">{{user.store || '门店导购'}}<text wx:if="{{date}}"> · {{date}}</text></view>
 </view>
 <view class="page">

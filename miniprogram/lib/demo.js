@@ -52,6 +52,11 @@ function createDemo() {
     return { id };
   }
 
+  const options = {
+    store: store.name, services: [{ id: 'visit', name: '到店鉴赏' }, { id: 'care', name: '保养清洁' }],
+    slots: [{ id: 1, name: '明天 10:00' }, { id: 2, name: '明天 15:00' }],
+  };
+
   async function request(path, { data, method = data === undefined ? 'GET' : 'POST' } = {}) {
     const [route, query = ''] = path.split('?');
     if (method === 'GET') {
@@ -66,6 +71,22 @@ function createDemo() {
       if (route === 'customers/') return list(query);
     }
     if (method === 'POST' && route === 'customers/') return create(data);
+    const assist = /^ba\/mini\/customers\/(\d+)\/(notes|booking)\/$/.exec(route);
+    if (assist) {
+      const row = customers.find(item => item.id === Number(assist[1]));
+      if (!row) throw new Error('未找到体验档案。');
+      if (assist[2] === 'notes' && method === 'POST') {
+        row.notes = [row.notes, user.display_name + ' · ' + data.note].filter(Boolean).join('\n');
+        return { notes: row.notes };
+      }
+      if (method === 'GET') return { ...options };
+      const slot = options.slots.find(item => item.id === data.slot);
+      const service = options.services.find(item => item.id === data.service);
+      if (!slot || !service) throw new Error('请重新选择预约时段。');
+      options.slots = options.slots.filter(item => item !== slot);
+      history.get(row.id).unshift({ kind: 'appointment', at: now(), title: service.name + ' · ' + slot.name });
+      return { created: true };
+    }
     const match = /^customers\/(\d+)\/(profile\/|follow-ups\/)?$/.exec(route);
     if (match) {
       const id = Number(match[1]);

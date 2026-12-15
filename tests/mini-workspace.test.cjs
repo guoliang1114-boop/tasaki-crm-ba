@@ -6,7 +6,8 @@ const path = require('node:path');
 const { compileFunction } = require('node:vm');
 
 // Native mini-program files use CommonJS even though the parent Vite project uses ESM.
-function runtime() {
+function runtime(recorder) {
+  const requirePlugin = () => ({ getRecordRecognitionManager: () => recorder });
   const modules = new Map();
   const routes = [];
   const requests = [];
@@ -14,6 +15,7 @@ function runtime() {
   const effects = [];
   const navigate = ({ url, success }) => { routes.push(url); success?.(); };
   const wx = {
+    showModal: async () => ({ confirm: true }),
     reLaunch: navigate, redirectTo: navigate, switchTab: navigate,
     getStorageSync: key => storage.get(key),
     setStorageSync: (key, value) => storage.set(key, value),
@@ -33,8 +35,8 @@ function runtime() {
   function load(file) {
     if (!modules.has(file)) {
       const def = { exports: {} };
-      const run = compileFunction(readFileSync(file + '.js', 'utf8'), ['module', 'require', 'wx', 'Page']);
-      run(def, ref => load(path.resolve(path.dirname(file), ref)), wx, page => { def.exports = page; });
+      const run = compileFunction(readFileSync(file + '.js', 'utf8'), ['module', 'require', 'wx', 'Page', 'requirePlugin']);
+      run(def, ref => load(path.resolve(path.dirname(file), ref)), wx, page => { def.exports = page; }, requirePlugin);
       modules.set(file, def.exports);
     }
     return modules.get(file);
@@ -122,4 +124,48 @@ test('退出后员工登录仍需授权，建档需要同意并以 POST 提交',
     source: 'walk_in', budget: '50k_100k', intents: ['pearl'],
   });
   assert.equal(form.data.customerId, 42);
+});
+
+test('SA 代客签到、预约、追加备注，体验数据只在本次会话生效', async () => {
+  const { page, requests } = runtime();
+  (await page('login')).startDemo();
+  const events = await page('events');
+  await events.assistCheckIn({ currentTarget: { dataset: { id: 1 } } });
+  assert.equal(events.data.visible[0].status, 'attended');
+  const customer = await page('customer', { id: '1' });
+  await customer.toggleBooking();
+  customer.pickSlot({ detail: { value: '0' } });
+  await customer.book();
+  assert.match(customer.data.bookingMessage, /预约成功/);
+  assert.match(customer.data.profile.timeline[0].title, /到店鉴赏/);
+  customer.editNote({ detail: { value: '优先电话联系' } });
+  await customer.saveNote();
+  await customer.load();
+  assert.match(customer.data.customer.notes, /偏好简约款式/);
+  assert.match(customer.data.customer.notes, /优先电话联系/);
+  assert.equal(customer.data.draft, '');
+  assert.equal(requests.length, 0);
+});
+
+test('语音转写追加到草稿，失败或离开页面时不覆盖原文', async () => {
+  const recorder = { start() {}, stop() {} };
+  const { page } = runtime(recorder);
+  (await page('login')).startDemo();
+  const customer = await page('customer', { id: '2' });
+  customer.editNote({ detail: { value: '周末' } });
+  customer.dictate();
+  recorder.onError();
+  assert.equal(customer.data.draft, '周末');
+  customer.dictate();
+  customer.dictate();
+  recorder.onStop({ result: '到店' });
+  assert.equal(customer.data.draft, '周末到店');
+  assert.equal(customer.data.customer.notes, undefined);
+  customer.dictate();
+  customer.onHide();
+  const other = await page('customer', { id: '1' });
+  other.dictate();
+  recorder.onStop({ result: '延迟返回' });
+  assert.equal(customer.data.draft, '周末到店');
+  assert.equal(other.data.draft, '');
 });

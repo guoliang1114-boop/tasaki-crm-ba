@@ -12,8 +12,11 @@
     "pages/events/index",
     "pages/account/index"
   ],
+  "plugins": {
+    "WechatSI": { "version": "0.3.5", "provider": "wx069ba97219f66d99" }
+  },
   "window": {
-    "navigationBarTitleText": "TASAKI BA",
+    "navigationBarTitleText": "TASAKI SA",
     "navigationBarBackgroundColor": "#FFFFFF",
     "navigationBarTextStyle": "black",
     "backgroundColor": "#F7F7F7"

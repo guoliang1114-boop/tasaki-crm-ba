@@ -49,12 +49,12 @@ function Login({ user, onLogin, onSignOut }: {
 
   return <section className="login panel">
     <span className="wordmark">TASAKI</span>
-    <h1>BA 工作台</h1>
+    <h1>SA 工作台</h1>
     {user ? <>
-      <Feedback error>当前账号没有 BA 权限。</Feedback>
+      <Feedback error>当前账号没有 SA 权限。</Feedback>
       <button className="button wide" disabled={pending} onClick={() => void signOut()}>退出并切换账号</button>
     </> : <form className="form" onSubmit={(event) => void submit(event)}>
-      <label>BA 账号<input name="username" required autoComplete="username" autoCapitalize="none" maxLength={150} /></label>
+      <label>SA 账号<input name="username" required autoComplete="username" autoCapitalize="none" maxLength={150} /></label>
       <label>密码<input name="password" type="password" required autoComplete="current-password" /></label>
       <button className="button primary wide" disabled={pending}>{pending ? '正在登录…' : '登录'}</button>
     </form>}

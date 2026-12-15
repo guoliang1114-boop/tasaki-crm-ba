@@ -45,6 +45,7 @@ Page({
         return {
           ...event,
           date,
+          today: date.slice(0, 10) === eventDate(new Date().toISOString()).slice(0, 10),
           pickerLabel: `${event.name} · ${date.slice(5, 10)}`,
           statusLabel: event.status === 'open' ? '进行中' : '已结束',
           counts,
@@ -58,6 +59,28 @@ Page({
     } finally {
       this.loadingRequest = false;
       this.setData({ loading: false });
+    }
+  },
+
+  async assistCheckIn(event) {
+    const { selected, scanning, loading } = this.data;
+    const guest = selected?.guests.find(row => row.id === Number(event.currentTarget.dataset.id));
+    if (loading || scanning || guest?.status !== 'confirmed') return;
+    this.setData({ scanning: true, error: '', notice: '' });
+    try {
+      const result = await wx.showModal({
+        title: '代客签到', content: selected.name + ' · ' + selected.date + '，确认' + guest.name + '已到场？',
+        confirmText: '确认签到',
+      });
+      if (!result.confirm) return;
+      if (this.demoSession) this.demoSession.checkIn(selected.id, guest.id);
+      else await this.api('ba/mini/customers/' + guest.id + '/check-in/', { data: { event_id: selected.id } });
+      this.setData({ tab: 'attended', notice: guest.name + '已签到。' });
+      await this.load();
+    } catch (error) {
+      this.setData({ error: error.message || '签到失败，请重试。' });
+    } finally {
+      this.setData({ scanning: false });
     }
   },
 
