@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>企微端 · 画像补录</title>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(../fonts/TasakiSans-Regular.woff2) format('woff2');font-weight:400}
+body{margin:0}
+a{color:#323232;text-decoration:none}
+</style>
+<script src="support.js"></script>
+</head>
+<body>
+<template id="dc-tpl">
+<div style="width:390px;height:1180px;box-sizing:border-box;position:relative;background:#F7F7F7;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;overflow:hidden">
+  <header style="height:52px;display:flex;align-items:center;justify-content:center;position:relative;background:#FFFFFF">
+    <a href="WeCom_Customer.dc.html" aria-label="返回" style="position:absolute;left:6px;top:4px;width:44px;height:44px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#323232" stroke-width="1.5" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <h1 style="margin:0;font-size:16px;font-weight:400">画像补录 · 陈女士</h1>
+  </header>
+
+  <section style="background:#FFFFFF;padding:14px 20px 16px;border-bottom:3px solid #E3F0EA">
+    <div style="display:flex;justify-content:space-between;font-size:12px;color:#737373"><span>画像完整度</span><span style="color:#323232;font-variant-numeric:tabular-nums">{{pct}}%</span></div>
+    <div aria-hidden="true" style="height:4px;background:#EEEEEE;margin-top:8px"><div style="height:4px;background:#323232;width:{{pct}}%"></div></div>
+    <div style="font-size:12px;color:#737373;margin-top:8px">点选即可，系统自动保存</div>
+  </section>
+
+  <template data-for list="{{groups}}" as="g" hint-placeholder-count="4">
+    <section style="margin-top:10px;background:#FFFFFF;padding:16px 20px">
+      <h2 style="margin:0;font-size:14px;font-weight:400">{{g.title}}</h2>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">
+        <template data-for list="{{g.items}}" as="t" hint-placeholder-count="5"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.toggle}}" style="{{t.style}}">{{t.label}}</button></template>
+      </div>
+    </section>
+  </template>
+
+  <section style="margin-top:10px;background:#FFFFFF;padding:16px 20px">
+    <h2 style="margin:0;font-size:14px;font-weight:400">添加纪念日</h2>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px">
+      <label style="font-size:12px;color:#737373">类型<select style="display:block;width:100%;margin-top:4px;height:34px;border:0;border-bottom:1px solid #A5A5A5;border-radius:0;font-family:inherit;font-size:14px;background:none;color:#323232"><option>家人生日</option><option>结婚纪念日</option><option>相识纪念日</option></select></label>
+      <label style="font-size:12px;color:#737373">日期<input type="text" value="06-01" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;height:34px;border:0;border-bottom:1px solid #A5A5A5;font-family:inherit;font-size:14px;background:none;color:#323232;outline:none"></label>
+    </div>
+  </section>
+
+  <div style="position:absolute;left:0;right:0;bottom:0;padding:12px 20px 24px;background:#FFFFFF;box-shadow:0 -1px 0 #EEEEEE">
+    <a href="WeCom_Customer.dc.html" style="display:flex;align-items:center;justify-content:center;height:48px;background:#323232;color:#FFFFFF;font-size:15px">完成</a>
+  </div>
+</div>
+</template>
+<script type="text/x-dc" id="dc-logic" data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { on: { 'm0': 1, 'm3': 1, 's0': 1, 'o1': 1, 'y0': 1 } }; }
+  renderVals() {
+    const defs = [
+      ['m', '材质偏好', ['Akoya 珍珠', '南洋珍珠', '钻石', 'K18 黄金', '樱花金', '铂金']],
+      ['s', '系列偏好', ['balance', 'danger', 'chants', 'basic', 'bridal']],
+      ['o', '购买场合', ['自用', '纪念日礼物', '婚嫁', '送家人', '商务']],
+      ['y', '风格', ['简约', '经典', '前卫', '叠戴']]
+    ];
+    const on = this.state.on;
+    const groups = defs.map(([k, title, list]) => ({
+      title,
+      items: list.map((label, i) => {
+        const id = k + i, a = !!on[id];
+        return { label, on: String(a), toggle: () => { const s = Object.assign({}, this.state.on); if (s[id]) delete s[id]; else s[id] = 1; this.setState({ on: s }); },
+          style: 'font-family:inherit;font-size:13px;height:34px;padding:0 14px;border-radius:0;cursor:pointer;' + (a ? 'background:#323232;color:#FFFFFF;border:1px solid #323232' : 'background:#FFFFFF;color:#323232;border:1px solid #E1E1E1') };
+      })
+    }));
+    const pct = Math.min(100, 60 + Object.keys(on).length * 5);
+    return { groups, pct: String(pct) };
+  }
+}
+</script>
+<div id="dc-root"></div>
+</body>
+</html>

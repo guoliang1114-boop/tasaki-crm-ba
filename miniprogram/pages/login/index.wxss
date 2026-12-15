@@ -1,0 +1,13 @@
+.welcome-hero { padding: 64rpx 46rpx 50rpx; background: #eef5f0; }
+.welcome-hero .wordmark { font-size: 48rpx; }
+.welcome-hero .title { margin-top: 36rpx; font-size: 56rpx; }
+.welcome-audience { margin-top: 14rpx; }
+.welcome-action { margin-top: 44rpx; min-height: 90rpx; width: 100%; }
+.welcome-content { padding-bottom: calc(36rpx + env(safe-area-inset-bottom)); }
+.welcome-overview { padding: 28rpx 32rpx 10rpx; margin-bottom: 0; }
+.welcome-overview .heading { margin-bottom: 8rpx; font-size: 30rpx; }
+.welcome-feature { align-items: flex-start; justify-content: flex-start; gap: 20rpx; padding: 22rpx 0; }
+.welcome-icon { flex: 0 0 44rpx; width: 44rpx; height: 44rpx; margin-top: 1rpx; }
+.welcome-help { margin-top: 26rpx; text-align: center; }
+.welcome-links { display: flex; justify-content: center; gap: 36rpx; font-size: 24rpx; color: #365446; }
+.welcome-links navigator { padding: 20rpx 0; }

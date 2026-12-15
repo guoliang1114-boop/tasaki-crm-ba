@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC 端 · 权益目录</title>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(../fonts/TasakiSans-Regular.woff2) format('woff2');font-weight:400}
+@font-face{font-family:'Tasaki Sans';src:url(../fonts/TasakiSans-Bold.woff2) format('woff2');font-weight:700}
+@font-face{font-family:'Tasaki Serif';src:url(../fonts/TasakiSerif-Regular.woff2) format('woff2');font-weight:400}
+body{margin:0}
+a{color:#323232;text-decoration:none}a:hover{color:#1A1A1A;text-decoration:underline}
+.b{font-family:inherit;font-size:14px;height:36px;padding:0 16px;border-radius:0;cursor:pointer;background:#FFFFFF;border:1px solid #323232;color:#323232;white-space:nowrap}
+.bp{background:#323232;color:#FFFFFF}
+.cd{background:#FFFFFF;padding:20px 24px;box-sizing:border-box}
+.t{width:100%;border-collapse:collapse;font-size:14px}
+.t th{background:#F5F5F5;color:#737373;font-size:12px;font-weight:400;text-align:left;padding:10px 16px;white-space:nowrap}
+.t td{padding:12px 16px;border-bottom:1px solid #EEEEEE;vertical-align:middle}
+.tg{display:inline-block;font-size:12px;padding:2px 8px;background:#F5F5F5;white-space:nowrap}
+.f{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#737373}
+.f input,.f select,.f textarea{height:34px;box-sizing:border-box;border:1px solid #E1E1E1;border-radius:0;font-family:inherit;font-size:13px;color:#323232;padding:0 10px;background:#FFFFFF}
+.sub{font-size:12px;color:#737373}
+</style>
+<script src="support.js"></script>
+</head>
+<body>
+<template id="dc-tpl">
+<div style="min-height:1000px;background:#F7F7F7;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;font-size:14px">
+  <header style="height:64px;box-sizing:border-box;background:#FFFFFF;border-bottom:3px solid #E3F0EA;display:flex;align-items:center;gap:24px;padding:0 24px">
+    <div style="display:flex;align-items:baseline;gap:12px"><span style="font-family:'Tasaki Serif',serif;font-size:22px;letter-spacing:0.3em">TASAKI</span><span style="font-size:12px;letter-spacing:0.2em;color:#737373">CRM</span></div>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px"><span aria-hidden="true" style="width:28px;height:28px;border-radius:50%;background:#E3F0EA;display:flex;align-items:center;justify-content:center;font-size:12px">林</span>林佳 · CRM 运营</div>
+  </header>
+  <div style="display:flex;flex-wrap:wrap;align-items:stretch">
+    <div style="flex:1 1 220px;max-width:220px;background:#FFFFFF"><dc-import name="PC_Nav" active="PC_Benefits" hint-size="220px,936px"></dc-import></div>
+    <main style="flex:999 1 560px;min-width:0;padding:24px;box-sizing:border-box">
+<div class="sub">首页 / 忠诚度配置 / 权益目录</div>
+<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:8px">
+  <h1 style="margin:0;font-size:24px;font-weight:400">权益目录 <span style="font-size:14px;color:#737373">共 14 项</span></h1>
+  <button type="button" class="b bp">新建权益</button>
+</div>
+
+<div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:20px;align-items:flex-start">
+  <section class="cd" style="flex:999 1 560px;min-width:0;padding:0">
+    <div style="overflow-x:auto"><table class="t" style="min-width:760px">
+      <thead><tr><th style="padding-left:24px">权益</th><th>类型</th><th>适用等级</th><th style="text-align:right">库存</th><th>核销方式</th><th>状态</th></tr></thead>
+      <tbody>
+        <template data-for list="{{rows}}" as="r" hint-placeholder-count="7">
+          <tr style="{{r.bg}}">
+            <td style="padding-left:24px"><button type="button" onClick="{{r.pick}}" style="font-family:inherit;font-size:14px;background:none;border:0;padding:0;color:#323232;cursor:pointer;text-align:left">{{r.name}}</button><div class="sub" style="margin-top:2px">{{r.desc}}</div></td>
+            <td><span class="tg">{{r.type}}</span></td>
+            <td>{{r.tiers}}</td>
+            <td style="text-align:right;font-variant-numeric:tabular-nums">{{r.stock}}</td>
+            <td>{{r.redeem}}</td>
+            <td><span style="display:inline-flex;align-items:center;gap:6px;font-size:13px"><span style="{{r.dot}}"></span>{{r.status}}</span></td>
+          </tr>
+        </template>
+      </tbody>
+    </table></div>
+  </section>
+
+  <aside class="cd" style="flex:1 1 300px;max-width:360px">
+    <h2 style="margin:0;font-size:16px;font-weight:400">编辑 · {{sel}}</h2>
+    <div style="display:flex;flex-direction:column;gap:16px;margin-top:16px">
+      <label class="f">权益名称<input value="{{sel}}"></label>
+      <label class="f">适用等级<select><option>L1 / L2 / L3</option><option>仅 L3（VIC）</option></select></label>
+      <label class="f">库存<input value="不限"></label>
+      <label class="f">核销方式<select><option>门店扫码核销</option><option>BA 确认</option><option>系统自动发放</option></select></label>
+      <label class="f">有效期<select><option>生日前后 30 天</option><option>自然年</option></select></label>
+      <label class="f">消费者端说明<textarea style="height:72px;padding:8px 10px;resize:none">生日前后 30 天，可至任一精品店领取专属礼物。</textarea></label>
+    </div>
+    <div style="display:flex;gap:12px;margin-top:20px"><button type="button" class="b" style="flex:1">取消</button><button type="button" class="b bp" style="flex:1">保存</button></div>
+  </aside>
+</div>
+    </main>
+  </div>
+</div>
+</template>
+<template id="dc-comp-PC_Nav"><nav aria-label="主菜单" style="width:220px;min-height:936px;height:100%;background:#FFFFFF;border-right:1px solid #E1E1E1;padding:16px 0;box-sizing:border-box;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;font-size:14px;color:#323232">
+  <template data-for list="{{items}}" as="it" hint-placeholder-count="16">
+    <template data-if value="{{it.divider}}" hint-placeholder-val="{{ false }}"><div style="height:1px;background:#EEEEEE;margin:12px 24px"></div></template>
+    <a href="{{it.href}}" aria-current="{{it.current}}" style="{{it.style}}">{{it.label}}</a>
+  </template>
+</nav></template>
+<script type="text/x-dc" data-comp="PC_Nav" data-props='{"active":{"editor":"enum","options":["PC_Home","PC_Customers","PC_Tags","PC_Segments","PC_Events","PC_Journey","PC_Loyalty","PC_Benefits","PC_Reports","PC_Org","PC_Templates","PC_Frequency","PC_Fields","PC_Privacy","PC_DataSources","PC_Audit"],"default":"PC_Customers"},"$preview":{"width":220,"height":936}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'PC_Customers';
+    const defs = [
+      ['PC_Home', '首页', 0], ['PC_Customers', '客户数据中心', 0], ['PC_Tags', '标签管理', 0], ['PC_Segments', '人群圈选', 0],
+      ['PC_Events', '活动管理', 0], ['PC_Journey', '邀约旅程', 0], ['PC_Loyalty', '等级规则', 0],
+      ['PC_Benefits', '权益目录', 0], ['PC_Reports', '报表中心', 0],
+      ['#settings', '系统设置', 2], ['PC_Org', '组织与账号', 1], ['PC_Templates', '消息模板', 1],
+      ['PC_Frequency', '频控与防扰', 1], ['PC_Fields', '字段与字典', 1], ['PC_Privacy', '隐私协议', 1],
+      ['PC_DataSources', '数据源监控', 1], ['PC_Audit', '审计日志', 1]
+    ];
+    const items = defs.map(([id, label, kind]) => {
+      const on = id === active;
+      let style;
+      if (kind === 2) style = 'display:block;padding:12px 27px 6px;font-size:12px;letter-spacing:0.1em;color:#737373;pointer-events:none';
+      else if (on) style = 'display:block;padding:' + (kind ? '9px 24px 9px 40px' : '12px 24px') + ';background:#E3F0EA;border-left:3px solid #323232;color:#323232;text-decoration:none;font-size:' + (kind ? '13px' : '14px');
+      else style = 'display:block;padding:' + (kind ? '9px 27px 9px 43px' : '12px 27px') + ';color:#737373;text-decoration:none;font-size:' + (kind ? '13px' : '14px');
+      return { label, href: kind === 2 ? '#settings' : id + '.dc.html', current: on ? 'page' : 'false', style, divider: kind === 2 };
+    });
+    return { items };
+  }
+}
+</script>
+<script type="text/x-dc" id="dc-logic" data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { sel: 0 }; }
+  renderVals() {
+    const d = [
+      ['生日礼遇', '生日前后 30 天领取', '礼品', 'L1 / L2 / L3', '不限', '门店扫码', 1],
+      ['珍珠项链免费重穿', '每年 1 次', '服务', 'L1 / L2 / L3', '不限', 'BA 确认', 1],
+      ['新品优先鉴赏', '发布前预留时段', '体验', 'L2 / L3', '不限', 'BA 确认', 1],
+      ['VIC 专属活动', '每季 1 场', '体验', 'L3', '40 / 场', '签到码', 1],
+      ['纪念日花礼', '纪念日当天送达', '礼品', 'L3', '120', '系统自动', 1],
+      ['定制刻字', '购买时免费', '服务', 'L2 / L3', '不限', '门店扫码', 1],
+      ['新年礼盒', '2027 春节限定', '礼品', 'L2 / L3', '300', '门店扫码', 0]
+    ];
+    const rows = d.map((x, i) => ({
+      name: x[0], desc: x[1], type: x[2], tiers: x[3], stock: x[4], redeem: x[5], status: x[6] ? '启用' : '草稿',
+      dot: 'width:6px;height:6px;border-radius:50%;display:block;background:' + (x[6] ? '#3E7D62' : '#A5A5A5'),
+      bg: this.state.sel === i ? 'background:#F2F8F5' : '', pick: () => this.setState({ sel: i })
+    }));
+    return { rows, sel: d[this.state.sel][0] };
+  }
+}
+</script>
+<div id="dc-root"></div>
+</body>
+</html>

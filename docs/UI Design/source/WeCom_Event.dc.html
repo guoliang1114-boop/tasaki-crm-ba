@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>企微端 · 活动协同</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(/_blob/ee24d5b84afaf456046929223d34209c) format('woff2');font-weight:400}
+body{margin:0}
+a{color:#323232;text-decoration:none}
+</style>
+</helmet>
+<div style="width:390px;height:1180px;box-sizing:border-box;position:relative;background:#F7F7F7;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;overflow:hidden">
+  <header style="height:52px;display:flex;align-items:center;justify-content:center;position:relative;background:#FFFFFF">
+    <a href="WeCom_Workbench.dc.html" aria-label="返回" style="position:absolute;left:6px;top:4px;width:44px;height:44px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#323232" stroke-width="1.5" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <h1 style="margin:0;font-size:16px;font-weight:400">活动协同</h1>
+  </header>
+
+  <section style="background:#141B24;color:#FFFFFF;padding:20px">
+    <div style="font-size:11px;letter-spacing:0.25em;color:#C9D3DC">PRIVATE VIEWING</div>
+    <h2 style="margin:8px 0 0;font-size:20px;font-weight:400;letter-spacing:0.08em">珠韵华章 · 私享鉴赏会</h2>
+    <div style="font-size:12px;color:#C9D3DC;margin-top:6px">12 月 20 日 14:00 · 恒隆广场精品店</div>
+    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:16px;text-align:center">
+      <div><div style="font-size:20px">20</div><div style="font-size:11px;color:#C9D3DC">我的邀约</div></div>
+      <div><div style="font-size:20px">10</div><div style="font-size:11px;color:#C9D3DC">出席</div></div>
+      <div><div style="font-size:20px">2</div><div style="font-size:11px;color:#C9D3DC">待定</div></div>
+      <div><div style="font-size:20px">8</div><div style="font-size:11px;color:#C9D3DC">未回执</div></div>
+    </div>
+  </section>
+
+  <sc-if value="{{scanned}}" hint-placeholder-val="{{ false }}">
+    <div role="status" style="margin:12px 16px 0;padding:14px 16px;background:#E6F0EB;display:flex;gap:10px;align-items:center;font-size:14px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2F6650" stroke-width="2" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><span>陈女士 签到成功 · 携伴 1 位</span></div>
+  </sc-if>
+
+  <div role="tablist" style="display:flex;gap:22px;background:#FFFFFF;padding:0 20px;margin-top:12px;border-bottom:1px solid #EEEEEE">
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{t.sel}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></sc-for>
+  </div>
+  <ul style="list-style:none;margin:0;padding:0;background:#FFFFFF">
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="5">
+      <li style="display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid #F0F0F0">
+        <span aria-hidden="true" style="width:40px;height:40px;border-radius:50%;background:#E3F0EA;display:flex;align-items:center;justify-content:center;flex:none">{{r.i}}</span>
+        <span style="flex:1;min-width:0"><span style="display:block;font-size:14px">{{r.name}}</span><span style="display:block;font-size:12px;color:#737373;margin-top:3px">{{r.note}}</span></span>
+        <button type="button" style="font-family:inherit;font-size:12px;height:32px;padding:0 12px;border:1px solid #323232;background:#FFFFFF;border-radius:0;color:#323232;flex:none">{{r.action}}</button>
+      </li>
+    </sc-for>
+  </ul>
+  <sc-if value="{{isPending}}" hint-placeholder-val="{{ true }}">
+    <div style="background:#FFFFFF;padding:12px 20px 16px"><button type="button" style="width:100%;height:44px;border:1px solid #323232;background:#FFFFFF;border-radius:0;font-family:inherit;font-size:14px;color:#323232">一键转发邀请函给 8 位未回执客户</button></div>
+  </sc-if>
+
+  <div style="position:absolute;left:0;right:0;bottom:0;padding:12px 20px 24px;background:#FFFFFF;box-shadow:0 -1px 0 #EEEEEE">
+    <button type="button" onClick="{{scan}}" style="width:100%;height:52px;border:1px solid #323232;background:#323232;color:#FFFFFF;border-radius:0;font-family:inherit;font-size:15px;display:flex;align-items:center;justify-content:center;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.5" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16"/></svg>扫客户签到码</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 0, scanned: false }; }
+  renderVals() {
+    const data = [
+      [['李', '李先生', '已送达 52 小时 · 未打开', '提醒'], ['郑', '郑先生', '已送达 49 小时 · 已打开', '提醒'], ['何', '何女士', '已送达 30 小时', '提醒'], ['吴', '吴先生', '已送达 26 小时', '提醒'], ['钱', '钱女士', '已送达 20 小时', '提醒']],
+      [['陈', '陈女士', '携伴 1 位 · 12-05 回执', '发消息'], ['孙', '孙女士', '12-06 回执', '发消息'], ['周', '周女士', '携伴 1 位 · 12-04 回执', '发消息']],
+      [['冯', '冯女士', '12-06 回执 · 行程未定', '电话'], ['褚', '褚先生', '12-07 回执', '电话']],
+      []
+    ];
+    const names = ['未回执 8', '出席 10', '待定 2', '婉拒 0'];
+    const tabs = names.map((label, i) => {
+      const on = this.state.tab === i;
+      return { label, sel: String(on), pick: () => this.setState({ tab: i }),
+        style: 'font-family:inherit;font-size:13px;background:none;border:0;padding:14px 0 12px;margin-bottom:-1px;cursor:pointer;' + (on ? 'color:#323232;border-bottom:2px solid #323232' : 'color:#737373;border-bottom:2px solid transparent') };
+    });
+    const rows = data[this.state.tab].map(d => ({ i: d[0], name: d[1], note: d[2], action: d[3] }));
+    return { tabs, rows, isPending: this.state.tab === 0, scanned: this.state.scanned, scan: () => this.setState({ scanned: true }) };
+  }
+}
+</script>
+</body>
+</html>

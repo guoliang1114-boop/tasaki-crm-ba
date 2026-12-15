@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>企微端 · 个人业绩看板</title>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(../fonts/TasakiSans-Regular.woff2) format('woff2');font-weight:400}
+body{margin:0}
+a{color:#323232;text-decoration:none}
+</style>
+<script src="support.js"></script>
+</head>
+<body>
+<template id="dc-tpl">
+<div style="width:390px;height:1180px;box-sizing:border-box;position:relative;background:#F7F7F7;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;overflow:hidden">
+  <header style="background:#FFFFFF;padding:16px 20px 16px;border-bottom:3px solid #E3F0EA">
+    <h1 style="margin:0;font-size:22px;font-weight:400">我的成绩</h1>
+    <div role="tablist" style="display:flex;margin-top:14px;border:1px solid #E1E1E1;width:max-content">
+      <template data-for list="{{periods}}" as="p" hint-placeholder-count="3"><button type="button" role="tab" aria-selected="{{p.sel}}" onClick="{{p.pick}}" style="{{p.style}}">{{p.label}}</button></template>
+    </div>
+  </header>
+
+  <section aria-label="核心指标" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px 16px 0">
+    <template data-for list="{{kpis}}" as="k" hint-placeholder-count="4">
+      <div style="background:#FFFFFF;padding:16px">
+        <div style="font-size:12px;color:#737373">{{k.label}}</div>
+        <div style="font-size:24px;margin-top:6px;font-variant-numeric:tabular-nums">{{k.value}}</div>
+        <div style="font-size:11px;color:#737373;margin-top:4px">{{k.sub}}</div>
+      </div>
+    </template>
+  </section>
+
+  <section style="margin:12px 16px 0;background:#FFFFFF;padding:16px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0;font-size:15px;font-weight:400">每周建档</h2><span style="font-size:11px;color:#737373">目标 5 / 周</span></div>
+    <div style="position:relative;display:flex;align-items:flex-end;gap:18px;height:120px;margin-top:16px;border-bottom:1px solid #E1E1E1;padding:0 8px">
+      <span aria-hidden="true" style="position:absolute;left:0;right:0;bottom:75px;border-top:1px dashed #A5A5A5"></span>
+      <template data-for list="{{weeks}}" as="w" hint-placeholder-count="4">
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px"><span style="font-size:12px;font-variant-numeric:tabular-nums">{{w.v}}</span><span style="{{w.bar}}"></span></div>
+      </template>
+    </div>
+    <div style="display:flex;gap:18px;padding:6px 8px 0;font-size:11px;color:#737373"><span style="flex:1;text-align:center">第 1 周</span><span style="flex:1;text-align:center">第 2 周</span><span style="flex:1;text-align:center">第 3 周</span><span style="flex:1;text-align:center">第 4 周</span></div>
+  </section>
+
+  <section style="margin:12px 16px 0;background:#FFFFFF;padding:16px">
+    <h2 style="margin:0;font-size:15px;font-weight:400">名下客户本月贡献</h2>
+    <ul style="list-style:none;margin:12px 0 0;padding:0;font-size:14px">
+      <li style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid #F0F0F0"><span>陈女士 · balance 项链</span><span style="font-variant-numeric:tabular-nums">¥42,000</span></li>
+      <li style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid #F0F0F0"><span>孙女士 · danger 耳环</span><span style="font-variant-numeric:tabular-nums">¥38,500</span></li>
+      <li style="display:flex;justify-content:space-between;padding:12px 0"><span>林女士 · basic 项链</span><span style="font-variant-numeric:tabular-nums">¥26,800</span></li>
+    </ul>
+  </section>
+
+  <section style="margin:12px 16px 0;background:#E3F0EA;padding:16px;font-size:13px;line-height:22px">
+    还有 2 位客户的画像缺少纪念日，补齐后系统会提前提醒您。<a href="WeCom_Tagging.dc.html" style="border-bottom:1px solid #323232;margin-left:4px">去补录 ›</a>
+  </section>
+
+  <nav aria-label="主导航" style="position:absolute;left:0;right:0;bottom:0;height:64px;background:#FFFFFF;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;font-size:11px;box-shadow:0 -1px 0 #EEEEEE">
+    <a href="WeCom_Workbench.dc.html" style="display:flex;flex-direction:column;align-items:center;gap:3px;color:#737373"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#A5A5A5" stroke-width="1.2" aria-hidden="true"><rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/></svg>工作台</a>
+    <a href="WeCom_Customers.dc.html" style="display:flex;flex-direction:column;align-items:center;gap:3px;color:#737373"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#A5A5A5" stroke-width="1.2" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6.5 7-6.5s7 2.5 7 6.5M17 4a4 4 0 010 8M22 21c0-3-1.5-5-4-6"/></svg>客户</a>
+    <a href="WeCom_Event.dc.html" style="display:flex;flex-direction:column;align-items:center;gap:3px;color:#737373"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#A5A5A5" stroke-width="1.2" aria-hidden="true"><rect x="4" y="5" width="16" height="15"/><path d="M4 9h16M8 3v4M16 3v4"/></svg>活动</a>
+    <a href="#me" aria-current="page" style="display:flex;flex-direction:column;align-items:center;gap:3px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#323232" stroke-width="1.2" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="#E3F0EA"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"/></svg>我的</a>
+  </nav>
+</div>
+</template>
+<script type="text/x-dc" id="dc-logic" data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { p: 0 }; }
+  renderVals() {
+    const sets = [
+      [['建档数', '18', '目标 20 · 完成 90%'], ['名下客户产出', '¥126.8 万', '32 笔订单'], ['活动转化', '3 / 10', '出席后 7 日内购买'], ['画像完整度', '86%', '较上月 +6%']],
+      [['建档数', '51', '目标 60 · 完成 85%'], ['名下客户产出', '¥342.5 万', '87 笔订单'], ['活动转化', '9 / 31', '出席后 7 日内购买'], ['画像完整度', '86%', '较上季 +11%']],
+      [['建档数', '196', '目标 220 · 完成 89%'], ['名下客户产出', '¥1,286 万', '311 笔订单'], ['活动转化', '34 / 112', '出席后 7 日内购买'], ['画像完整度', '86%', '较年初 +24%']]
+    ];
+    const periods = ['本月', '本季', '本年'].map((label, i) => {
+      const on = this.state.p === i;
+      return { label, sel: String(on), pick: () => this.setState({ p: i }),
+        style: 'font-family:inherit;font-size:13px;height:32px;padding:0 18px;border:0;border-radius:0;cursor:pointer;' + (on ? 'background:#323232;color:#FFFFFF' : 'background:#FFFFFF;color:#323232') };
+    });
+    const kpis = sets[this.state.p].map(d => ({ label: d[0], value: d[1], sub: d[2] }));
+    const weeks = [4, 6, 3, 5].map(v => ({ v: String(v), bar: 'display:block;width:28px;height:' + (v * 15) + 'px;background:' + (v >= 5 ? '#323232' : '#A5A5A5') }));
+    return { periods, kpis, weeks };
+  }
+}
+</script>
+<div id="dc-root"></div>
+</body>
+</html>

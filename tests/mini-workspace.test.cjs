@@ -1,0 +1,125 @@
+// node --test tests/mini-workspace.test.cjs
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
+const { compileFunction } = require('node:vm');
+
+// Native mini-program files use CommonJS even though the parent Vite project uses ESM.
+function runtime() {
+  const modules = new Map();
+  const routes = [];
+  const requests = [];
+  const storage = new Map();
+  const effects = [];
+  const navigate = ({ url, success }) => { routes.push(url); success?.(); };
+  const wx = {
+    reLaunch: navigate, redirectTo: navigate, switchTab: navigate,
+    getStorageSync: key => storage.get(key),
+    setStorageSync: (key, value) => storage.set(key, value),
+    removeStorageSync: key => storage.delete(key),
+    request(options) {
+      requests.push(options);
+      const data = options.url.endsWith('/login/') ? { token: 'test-session' } : { id: 42 };
+      options.success({ statusCode: 200, data });
+    },
+    scanCode({ success }) { effects.push('camera'); success({ result: 'sample' }); },
+    qy: {
+      login({ success }) { effects.push('qy.login'); success({ code: 'sample' }); },
+      openEnterpriseChat() { effects.push('chat'); },
+    },
+    showActionSheet({ success }) { success({ tapIndex: 0 }); },
+  };
+  function load(file) {
+    if (!modules.has(file)) {
+      const def = { exports: {} };
+      const run = compileFunction(readFileSync(file + '.js', 'utf8'), ['module', 'require', 'wx', 'Page']);
+      run(def, ref => load(path.resolve(path.dirname(file), ref)), wx, page => { def.exports = page; });
+      modules.set(file, def.exports);
+    }
+    return modules.get(file);
+  }
+  const root = path.resolve(__dirname, '../miniprogram');
+  async function page(name, query = {}) {
+    const def = load(path.join(root, 'pages', name, 'index'));
+    const p = { ...def, data: structuredClone(def.data), setData(data) { Object.assign(this.data, data); } };
+    await p.onLoad?.(query);
+    await p.onShow?.();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.ok(!p.data.error, p.data.error);
+    return p;
+  }
+  return { page, routes, requests, storage, effects, crm: load(path.join(root, 'lib/crm')) };
+}
+
+test('免登录体验可建档、筛选、跟进、签到，退出即重置，全程不连接 CRM、企微或相机', async () => {
+  const { page, routes, requests, storage, effects, crm } = runtime();
+  await page('workbench');
+  assert.equal(routes.pop(), '/pages/login/index');
+  (await page('login')).startDemo();
+  assert.equal(routes.pop(), '/pages/workbench/index');
+  const home = await page('workbench');
+  assert.equal(home.data.stats.customers, 3);
+  assert.equal(home.data.taskCount, 1);
+  await assert.rejects(home.api('unsupported/'));
+  await assert.rejects(crm.api('customers/'));
+  const form = await page('new-customer');
+  form.toggleIntent({ currentTarget: { dataset: { intent: '婚戒' } } });
+  await form.save({ detail: { value: { name: form.data.sampleName, phone: form.data.samplePhone } } });
+  assert.equal(routes.pop(), '/pages/customer/index?id=4');
+  const list = await page('customers');
+  assert.equal(list.data.count, 4);
+  list.setData({ filter: 'prospect', term: '顾' });
+  await list.load();
+  assert.deepEqual(list.data.rows.map(row => row.id), [4]);
+  const profile = await page('customer', { id: '4' });
+  assert.equal(profile.data.profile.tags[0].name, '婚戒');
+  await profile.chat();
+  const contact = await page('contact', { id: '4' });
+  assert.equal(contact.data.canChat, false);
+  await contact.chat();
+  contact.editNote({ detail: { value: '已约到店' } });
+  await contact.save();
+  await profile.load();
+  assert.equal(profile.data.profile.timeline[0].title, '已约到店');
+  const events = await page('events');
+  await events.scanAndRedeem();
+  assert.equal(events.data.selected.counts.attended, 1);
+  const account = await page('account');
+  assert.equal(account.data.stats.prospects, 2);
+  await account.logout();
+  assert.equal(crm.isDemo(), false);
+  assert.equal(storage.size, 0);
+  (await page('employee-login')).startDemo();
+  assert.equal((await page('customers')).data.count, 3);
+  assert.equal((await page('events')).data.selected.counts.confirmed, 1);
+  assert.deepEqual(requests, []);
+  assert.deepEqual(effects, []);
+});
+
+test('退出后员工登录仍需授权，建档需要同意并以 POST 提交', async () => {
+  const { page, requests, crm } = runtime();
+  (await page('employee-login')).startDemo();
+  const demo = await page('customers');
+  await crm.signOut();
+  const employee = await page('employee-login');
+  await employee.login({ detail: { value: { username: 'test', password: 'test' } } });
+  assert.ok(requests[0].url.endsWith('/api/ba/mini/auth/login/'));
+  await demo.load();
+  const form = await page('new-customer');
+  const event = { detail: { value: { name: '示例', phone: '00000000000', salutation: '先生', notes: '到店咨询' } } };
+  await form.save(event);
+  assert.equal(requests.length, 1);
+  form.changeConsent({ detail: { value: ['agreed'] } });
+  form.setData({ source: 1, budget: 2, chosen: { 珍珠: true } });
+  await form.save(event);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].header.Authorization, 'Bearer test-session');
+  assert.equal(requests[1].method, 'POST');
+  assert.ok(requests[1].url.endsWith('/api/ba/mini/customers/'));
+  assert.deepEqual(requests[1].data, {
+    phone: '00000000000', surname: '示例', salutation: 'mr', note: '到店咨询',
+    source: 'walk_in', budget: '50k_100k', intents: ['pearl'],
+  });
+  assert.equal(form.data.customerId, 42);
+});

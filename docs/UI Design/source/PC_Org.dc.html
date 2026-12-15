@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>PC 端 · 组织与账号</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(/_blob/ee24d5b84afaf456046929223d34209c) format('woff2');font-weight:400}
+@font-face{font-family:'Tasaki Sans';src:url(/_blob/7e431478356e4f6a1bda7c1e83bc5e66) format('woff2');font-weight:700}
+@font-face{font-family:'Tasaki Serif';src:url(/_blob/5ccd7c9a1296218467017d9d42da185c) format('woff2');font-weight:400}
+body{margin:0}
+a{color:#323232;text-decoration:none}a:hover{color:#1A1A1A;text-decoration:underline}
+.b{font-family:inherit;font-size:14px;height:36px;padding:0 16px;border-radius:0;cursor:pointer;background:#FFFFFF;border:1px solid #323232;color:#323232;white-space:nowrap}
+.bp{background:#323232;color:#FFFFFF}
+.cd{background:#FFFFFF;padding:20px 24px;box-sizing:border-box}
+.t{width:100%;border-collapse:collapse;font-size:14px}
+.t th{background:#F5F5F5;color:#737373;font-size:12px;font-weight:400;text-align:left;padding:10px 16px;white-space:nowrap}
+.t td{padding:12px 16px;border-bottom:1px solid #EEEEEE;vertical-align:middle}
+.tg{display:inline-block;font-size:12px;padding:2px 8px;background:#F5F5F5;white-space:nowrap}
+.f{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#737373}
+.f input,.f select,.f textarea{height:34px;box-sizing:border-box;border:1px solid #E1E1E1;border-radius:0;font-family:inherit;font-size:13px;color:#323232;padding:0 10px;background:#FFFFFF}
+.sub{font-size:12px;color:#737373}
+</style>
+</helmet>
+<div style="min-height:1000px;background:#F7F7F7;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;font-size:14px">
+  <header style="height:64px;box-sizing:border-box;background:#FFFFFF;border-bottom:3px solid #E3F0EA;display:flex;align-items:center;gap:24px;padding:0 24px">
+    <div style="display:flex;align-items:baseline;gap:12px"><span style="font-family:'Tasaki Serif',serif;font-size:22px;letter-spacing:0.3em">TASAKI</span><span style="font-size:12px;letter-spacing:0.2em;color:#737373">CRM</span></div>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px"><span aria-hidden="true" style="width:28px;height:28px;border-radius:50%;background:#E3F0EA;display:flex;align-items:center;justify-content:center;font-size:12px">林</span>林佳 · CRM 运营</div>
+  </header>
+  <div style="display:flex;flex-wrap:wrap;align-items:stretch">
+    <div style="flex:1 1 220px;max-width:220px;background:#FFFFFF"><dc-import name="PC_Nav" active="PC_Org" hint-size="220px,936px"></dc-import></div>
+    <main style="flex:999 1 560px;min-width:0;padding:24px;box-sizing:border-box">
+<div class="sub">系统设置 / 组织与账号</div>
+<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:8px">
+  <h1 style="margin:0;font-size:24px;font-weight:400">组织与账号</h1>
+  <div style="display:flex;gap:12px"><button type="button" class="b">同步企业微信通讯录</button><button type="button" class="b bp">新增账号</button></div>
+</div>
+
+<div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:20px;align-items:flex-start;position:relative">
+  <nav aria-label="组织架构" class="cd" style="flex:1 1 220px;max-width:240px;padding:12px 0;font-size:14px">
+    <div style="padding:8px 20px">全国 · 5 家门店</div>
+    <div style="padding:8px 20px 8px 32px;color:#737373">华东区</div>
+    <div style="padding:8px 20px 8px 48px;background:#E3F0EA">上海恒隆广场</div>
+    <div style="padding:8px 20px 8px 48px">上海国金中心</div>
+    <div style="padding:8px 20px 8px 32px;color:#737373">华北区</div>
+    <div style="padding:8px 20px 8px 48px">北京 SKP</div>
+    <div style="padding:8px 20px 8px 32px;color:#737373">西南区</div>
+    <div style="padding:8px 20px 8px 48px">成都太古里</div>
+    <div style="padding:8px 20px 8px 32px;color:#737373">华南区</div>
+    <div style="padding:8px 20px 8px 48px">深圳万象城</div>
+  </nav>
+
+  <section class="cd" style="flex:999 1 560px;min-width:0;padding:0">
+    <div style="padding:16px 24px;border-bottom:1px solid #EEEEEE;display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:16px;font-weight:400">上海恒隆广场 · 6 个账号</h2><span class="sub">店长：周岚</span></div>
+    <div style="overflow-x:auto"><table class="t" style="min-width:760px">
+      <thead><tr><th style="padding-left:24px">姓名</th><th>角色</th><th>企业微信</th><th style="text-align:right">名下客户</th><th>数据范围</th><th>状态</th><th style="text-align:right;padding-right:24px">操作</th></tr></thead>
+      <tbody>
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+          <tr>
+            <td style="padding-left:24px">{{r.name}}</td><td><span class="tg">{{r.role}}</span></td><td class="sub" style="font-size:13px">{{r.wx}}</td>
+            <td style="text-align:right;font-variant-numeric:tabular-nums">{{r.n}}</td><td>{{r.scope}}</td>
+            <td><span style="display:inline-flex;align-items:center;gap:6px;font-size:13px"><span style="{{r.dot}}"></span>{{r.status}}</span></td>
+            <td style="text-align:right;padding-right:24px;white-space:nowrap"><a href="#" style="font-size:13px">编辑</a><span style="color:#E1E1E1;margin:0 8px">|</span><button type="button" onClick="{{r.off}}" style="font-family:inherit;font-size:13px;background:none;border:0;padding:0;color:#B70000;cursor:pointer">停用</button></td>
+          </tr>
+        </sc-for>
+      </tbody>
+    </table></div>
+  </section>
+
+  <sc-if value="{{dlg}}" hint-placeholder-val="{{ true }}">
+    <div style="position:absolute;inset:-24px;background:rgba(0,0,0,0.5);display:flex;align-items:flex-start;justify-content:center;padding-top:80px">
+      <div role="dialog" aria-modal="true" aria-label="停用账号" style="width:520px;max-width:100%;background:#FFFFFF;padding:28px;box-sizing:border-box;box-shadow:0 8px 24px rgba(0,0,0,0.10)">
+        <h2 style="margin:0;font-size:20px;font-weight:400">停用 {{who}} 的账号</h2>
+        <p style="font-size:14px;line-height:22px;margin:12px 0 0">该账号名下有 <b>{{whoN}}</b> 位客户。停用后需将客户转给其他 BA，客户在企业微信中的聊天记录会随之继承。</p>
+        <label class="f" style="margin-top:20px">客户转交给<select><option>高娜（上海恒隆广场 · 名下 142）</option><option>按名下客户数平均分配</option></select></label>
+        <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:14px"><input type="checkbox" checked style="accent-color:#323232;width:16px;height:16px">通知被转交客户（发送新顾问名片）</label>
+        <div style="display:flex;justify-content:flex-end;gap:12px;margin-top:24px"><button type="button" onClick="{{close}}" class="b">取消</button><button type="button" onClick="{{close}}" style="font-family:inherit;font-size:14px;height:36px;padding:0 16px;border-radius:0;background:#FFFFFF;border:1px solid #B70000;color:#B70000;cursor:pointer">确认停用</button></div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { dlg: 2 }; }
+  renderVals() {
+    const d = [['周岚', '店长', 'zhoulan@tasaki', 0, '本店全部', 1], ['王瑶', 'BA', 'wangyao@tasaki', 126, '仅名下', 1], ['高娜', 'BA', 'gaona@tasaki', 142, '仅名下', 1], ['徐琪', 'BA', 'xuqi@tasaki', 98, '仅名下', 1], ['蒋悦', 'BA', 'jiangyue@tasaki', 64, '仅名下', 1], ['沈蓉', 'BA', 'shenrong@tasaki', 0, '仅名下', 0]];
+    const rows = d.map((x, i) => ({ name: x[0], role: x[1], wx: x[2], n: x[3] ? String(x[3]) : '—', scope: x[4], status: x[5] ? '在职' : '已停用',
+      dot: 'width:6px;height:6px;border-radius:50%;display:block;background:' + (x[5] ? '#3E7D62' : '#A5A5A5'), off: () => this.setState({ dlg: i }) }));
+    const k = this.state.dlg;
+    return { rows, dlg: k !== null, who: k !== null ? d[k][0] : '', whoN: k !== null ? String(d[k][3]) : '', close: () => this.setState({ dlg: null }) };
+  }
+}
+</script>
+</body>
+</html>

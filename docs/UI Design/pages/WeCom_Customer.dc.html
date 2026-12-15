@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>企微端 · 客户 360°</title>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(../fonts/TasakiSans-Regular.woff2) format('woff2');font-weight:400}
+@font-face{font-family:'Tasaki Sans';src:url(../fonts/TasakiSans-Bold.woff2) format('woff2');font-weight:700}
+body{margin:0}
+a{color:#323232;text-decoration:none}a:hover{color:#1A1A1A}
+</style>
+<script src="support.js"></script>
+</head>
+<body>
+<template id="dc-tpl">
+<div style="width:390px;height:1180px;box-sizing:border-box;position:relative;background:#F7F7F7;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;overflow:hidden">
+
+  <header style="height:52px;background:#FFFFFF;display:flex;align-items:center;justify-content:center;position:relative">
+    <a href="WeCom_Customers.dc.html" aria-label="返回" style="position:absolute;left:6px;top:4px;width:44px;height:44px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#323232" stroke-width="1.5" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <div style="font-size:16px">客户详情</div>
+  </header>
+
+  <!-- Profile -->
+  <section style="background:#FFFFFF;padding:16px 20px 20px;border-bottom:3px solid #E3F0EA">
+    <div style="display:flex;align-items:center;gap:14px">
+      <div aria-hidden="true" style="width:56px;height:56px;border-radius:50%;background:#E3F0EA;display:flex;align-items:center;justify-content:center;font-size:20px">陈</div>
+      <div style="flex:1">
+        <h1 style="margin:0;font-size:20px;font-weight:400">陈女士 <span style="font-size:11px;letter-spacing:0.1em;color:#7A6432;border:1px solid #B59A5B;padding:2px 6px;vertical-align:3px">VIC</span></h1>
+        <div style="font-size:12px;color:#737373;margin-top:4px">会员 · 入会 5 年 · 尾号 5678</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:18px">
+      <div><div style="font-size:18px;font-variant-numeric:tabular-nums">¥286,000</div><div style="font-size:11px;color:#737373;margin-top:2px">累计消费</div></div>
+      <div style="padding-left:14px;border-left:1px solid #EEEEEE"><div style="font-size:18px">6 件</div><div style="font-size:11px;color:#737373;margin-top:2px">已购作品</div></div>
+      <div style="padding-left:14px;border-left:1px solid #EEEEEE"><div style="font-size:18px">11-28</div><div style="font-size:11px;color:#737373;margin-top:2px">最近到店</div></div>
+    </div>
+  </section>
+
+  <div role="tablist" style="background:#FFFFFF;display:flex;gap:24px;padding:0 20px;border-bottom:1px solid #EEEEEE">
+    <template data-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+      <button type="button" role="tab" aria-selected="{{t.sel}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button>
+    </template>
+  </div>
+
+  <!-- Preferences -->
+  <section style="margin:12px 0 0;background:#FFFFFF;padding:18px 20px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0;font-size:15px;font-weight:400">偏好画像</h2><a href="WeCom_Tagging.dc.html" style="font-size:12px;color:#737373">补录 ›</a></div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">
+      <span style="font-size:12px;padding:4px 10px;background:#F5F5F5">Akoya 珍珠</span>
+      <span style="font-size:12px;padding:4px 10px;background:#F5F5F5">balance 系列</span>
+      <span style="font-size:12px;padding:4px 10px;background:#F5F5F5">K18 黄金</span>
+      <span style="font-size:12px;padding:4px 10px;background:#F5F5F5">¥20k–50k</span>
+      <span style="font-size:12px;padding:4px 10px;background:#F5F5F5">偏好周末到店</span>
+      <span style="font-size:12px;padding:4px 10px;border:1px dashed #A5A5A5;color:#737373">+ 添加</span>
+    </div>
+  </section>
+
+  <!-- Dates -->
+  <section style="margin:12px 0 0;background:#FFFFFF;padding:18px 20px">
+    <h2 style="margin:0;font-size:15px;font-weight:400">纪念日</h2>
+    <div style="display:flex;justify-content:space-between;font-size:14px;padding:12px 0 8px;border-bottom:1px solid #F0F0F0"><span>结婚纪念日</span><span style="color:#323232">12 月 10 日 · 还有 2 天</span></div>
+    <div style="display:flex;justify-content:space-between;font-size:14px;padding:12px 0 0"><span>生日</span><span style="color:#737373">3 月 12 日</span></div>
+  </section>
+
+  <!-- Timeline -->
+  <section style="margin:12px 0 0;background:#FFFFFF;padding:18px 20px 8px">
+    <h2 style="margin:0;font-size:15px;font-weight:400">互动时间线</h2>
+    <ol style="list-style:none;margin:14px 0 0;padding:0 0 0 18px;border-left:1px solid #E1E1E1">
+      <li style="position:relative;padding-bottom:18px"><span aria-hidden="true" style="position:absolute;left:-23px;top:4px;width:9px;height:9px;border-radius:50%;background:#323232"></span><div style="font-size:12px;color:#737373">12-05 · 活动</div><div style="font-size:14px;margin-top:3px">珠韵华章鉴赏会：已回执出席，携伴 1 位</div></li>
+      <li style="position:relative;padding-bottom:18px"><span aria-hidden="true" style="position:absolute;left:-23px;top:4px;width:9px;height:9px;border-radius:50%;background:#FFFFFF;border:1px solid #323232;box-sizing:border-box"></span><div style="font-size:12px;color:#737373">11-28 · 消费</div><div style="font-size:14px;margin-top:3px">balance 项链 · K18 黄金 Akoya 珍珠 · ¥42,000</div></li>
+      <li style="position:relative;padding-bottom:18px"><span aria-hidden="true" style="position:absolute;left:-23px;top:4px;width:9px;height:9px;border-radius:50%;background:#FFFFFF;border:1px solid #323232;box-sizing:border-box"></span><div style="font-size:12px;color:#737373">11-20 · 跟进 · 王瑶</div><div style="font-size:14px;margin-top:3px">询问 balance 项链现货，已预留至 11-30</div></li>
+      <li style="position:relative;padding-bottom:12px"><span aria-hidden="true" style="position:absolute;left:-23px;top:4px;width:9px;height:9px;border-radius:50%;background:#FFFFFF;border:1px solid #323232;box-sizing:border-box"></span><div style="font-size:12px;color:#737373">09-14 · 服务</div><div style="font-size:14px;margin-top:3px">珍珠项链重穿保养（礼遇核销）</div></li>
+    </ol>
+  </section>
+
+  <!-- Action bar -->
+  <div style="position:absolute;left:0;right:0;bottom:0;background:#FFFFFF;box-shadow:0 -1px 0 #EEEEEE;padding:12px 16px 24px;display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:10px">
+    <a href="WeCom_FollowUp.dc.html" style="font-size:14px;height:44px;border:1px solid #323232;display:flex;align-items:center;justify-content:center">写跟进</a>
+    <a href="WeCom_Materials.dc.html" style="font-size:14px;height:44px;border:1px solid #323232;display:flex;align-items:center;justify-content:center">发素材</a>
+    <button type="button" style="font-family:inherit;font-size:14px;height:44px;background:#323232;border:1px solid #323232;color:#FFFFFF;border-radius:0">发送纪念日祝福</button>
+  </div>
+</div>
+</template>
+<script type="text/x-dc" id="dc-logic" data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 'ov' }; }
+  renderVals() {
+    const tabs = [['ov', '概览'], ['buy', '消费'], ['fu', '跟进'], ['ev', '活动']].map(([id, label]) => {
+      const on = this.state.tab === id;
+      return { label, sel: on ? 'true' : 'false', pick: () => this.setState({ tab: id }),
+        style: 'font-family:inherit;font-size:14px;background:none;border:0;padding:14px 0 12px;margin-bottom:-1px;cursor:pointer;' + (on ? 'color:#323232;border-bottom:2px solid #323232' : 'color:#737373;border-bottom:2px solid transparent') };
+    });
+    return { tabs };
+  }
+}
+</script>
+<div id="dc-root"></div>
+</body>
+</html>

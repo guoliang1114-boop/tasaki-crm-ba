@@ -1,0 +1,47 @@
+<view wx:if="{{demo}}" class="demo-banner">体验活动 · 使用示例来宾签到，无需扫码</view>
+<view wx:if="{{selected}}" class="event-hero">
+  <view class="event-condition">
+    <picker class="event-picker" range="{{activities}}" range-key="pickerLabel" value="{{index}}" disabled="{{scanning}}" bindchange="selectEvent">
+      <view class="event-switch">切换活动<text wx:if="{{activities.length > 1}}">（{{activities.length}} 场）</text> ▾</view>
+    </picker>
+    <text class="event-status">{{selected.statusLabel}}</text>
+  </view>
+  <view class="title event-title">{{selected.name}}</view>
+  <view class="event-meta">{{selected.date}}<text wx:if="{{selected.location}}"> · {{selected.location}}</text></view>
+  <view class="stats event-stats">
+    <view class="stat"><view class="metric">{{selected.guests.length}}</view><text class="stat-label">我的邀约</text></view>
+    <view class="stat"><view class="metric">{{selected.counts.confirmed || 0}}</view><text class="stat-label">已确认</text></view>
+    <view class="stat"><view class="metric">{{selected.counts.tentative || 0}}</view><text class="stat-label">待定</text></view>
+    <view class="stat"><view class="metric">{{selected.counts.invited || 0}}</view><text class="stat-label">未回执</text></view>
+  </view>
+</view>
+<view class="page-flush {{selected.status === 'open' ? 'with-dock' : ''}}">
+  <view wx:if="{{error}}" class="feedback error">{{error}} <text wx:if="{{!selected}}" bindtap="load">点此重试</text></view>
+  <view wx:if="{{notice}}" class="feedback">{{notice}}</view>
+  <view wx:if="{{loading && !selected}}" class="feedback neutral">正在加载活动…</view>
+  <view wx:if="{{!loading && !selected && !error}}" class="feedback neutral">暂无分配到您的活动。</view>
+  <block wx:if="{{selected}}">
+    <view class="event-list-heading"><text class="heading">我的邀约名单</text><text class="muted">{{selected.guests.length}} 位</text></view>
+    <scroll-view class="line-tabs" scroll-x enhanced show-scrollbar="{{false}}" scroll-into-view="status-{{tab}}">
+      <view class="line-tabs-inner">
+        <button wx:for="{{tabs}}" wx:key="id" id="status-{{item.id}}" data-id="{{item.id}}" bindtap="selectTab" class="line-tab {{item.id === tab ? 'active' : ''}}" aria-pressed="{{item.id === tab}}">{{item.label}}</button>
+      </view>
+    </scroll-view>
+    <view class="panel-full event-rows">
+      <view wx:if="{{!visible.length}}" class="muted event-empty">当前状态暂无客户。</view>
+      <view class="row" wx:for="{{visible}}" wx:key="id">
+        <navigator class="row-main" url="/pages/customer/index?id={{item.id}}">
+          <text class="avatar">{{item.initial}}</text>
+          <view class="row-grow"><view class="row-title">{{item.name}}</view><view class="muted row-meta">{{item.label}}</view></view>
+        </navigator>
+        <navigator wx:if="{{selected.status === 'open' && item.status === 'invited'}}" class="button compact" url="/pages/contact/index?id={{item.id}}&activity={{selected.id}}">联系客户</navigator>
+      </view>
+    </view>
+  </block>
+</view>
+<view wx:if="{{selected && selected.status === 'open'}}" class="dock">
+  <button class="button primary" bindtap="scanAndRedeem" loading="{{scanning}}" disabled="{{scanning || loading}}">
+    <image wx:if="{{!scanning && !loading}}" src="/assets/navigation/scan-white.png" mode="aspectFit" class="dock-icon" />
+    {{demo ? '体验签到' : '扫客户签到码'}}
+  </button>
+</view>

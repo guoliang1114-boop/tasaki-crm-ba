@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>企微端 · 名下客户</title>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(../fonts/TasakiSans-Regular.woff2) format('woff2');font-weight:400}
+body{margin:0}
+a{color:#323232;text-decoration:none}
+</style>
+<script src="support.js"></script>
+</head>
+<body>
+<template id="dc-tpl">
+<div style="width:390px;height:1180px;box-sizing:border-box;position:relative;background:#F7F7F7;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;overflow:hidden">
+  <header style="background:#FFFFFF;padding:16px 20px 0;border-bottom:3px solid #E3F0EA">
+    <div style="display:flex;align-items:baseline;justify-content:space-between"><h1 style="margin:0;font-size:22px;font-weight:400">我的客户</h1><span style="font-size:12px;color:#737373">名下 126 位</span></div>
+    <label style="display:flex;align-items:center;gap:8px;height:40px;margin-top:14px;background:#F5F5F5;padding:0 12px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#737373" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" aria-label="搜索客户" placeholder="姓名 / 手机号后四位" style="flex:1;border:0;outline:none;background:none;font-family:inherit;font-size:14px"></label>
+    <div style="display:flex;gap:8px;padding:14px 0;overflow-x:auto">
+      <template data-for list="{{chips}}" as="c" hint-placeholder-count="5"><button type="button" aria-pressed="{{c.on}}" onClick="{{c.pick}}" style="{{c.style}}">{{c.label}}</button></template>
+    </div>
+  </header>
+
+  <div style="display:flex;justify-content:space-between;padding:12px 20px;font-size:12px;color:#737373"><span>{{shown}} 位</span><span>按最近互动排序 ▾</span></div>
+
+  <ul style="list-style:none;margin:0;padding:0;background:#FFFFFF">
+    <template data-for list="{{rows}}" as="r" hint-placeholder-count="6">
+      <li style="border-bottom:1px solid #F0F0F0">
+        <a href="WeCom_Customer.dc.html" style="display:flex;gap:12px;align-items:center;padding:16px 20px">
+          <span aria-hidden="true" style="width:44px;height:44px;border-radius:50%;background:#E3F0EA;display:flex;align-items:center;justify-content:center;font-size:16px;flex:none">{{r.i}}</span>
+          <span style="flex:1;min-width:0">
+            <span style="display:flex;align-items:center;gap:6px;font-size:15px">{{r.name}}<span style="{{r.badge}}">{{r.tier}}</span></span>
+            <span style="display:block;font-size:12px;color:#737373;margin-top:4px">{{r.note}}</span>
+          </span>
+          <span style="text-align:right;flex:none"><span style="display:block;font-size:14px;font-variant-numeric:tabular-nums">{{r.spend}}</span><span style="display:block;font-size:11px;color:#737373;margin-top:4px">{{r.last}}</span></span>
+        </a>
+      </li>
+    </template>
+  </ul>
+
+  <a href="WeCom_NewCustomer.dc.html" style="position:absolute;right:20px;bottom:88px;height:48px;padding:0 20px;background:#323232;color:#FFFFFF;display:flex;align-items:center;gap:8px;font-size:14px;box-shadow:0 4px 16px rgba(0,0,0,0.12)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.5" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>新客建档</a>
+
+  <nav aria-label="主导航" style="position:absolute;left:0;right:0;bottom:0;height:64px;background:#FFFFFF;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;font-size:11px;box-shadow:0 -1px 0 #EEEEEE">
+    <a href="WeCom_Workbench.dc.html" style="display:flex;flex-direction:column;align-items:center;gap:3px;color:#737373"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#A5A5A5" stroke-width="1.2" aria-hidden="true"><rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/></svg>工作台</a>
+    <a href="#c" aria-current="page" style="display:flex;flex-direction:column;align-items:center;gap:3px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#323232" stroke-width="1.2" aria-hidden="true"><circle cx="9" cy="8" r="4" fill="#E3F0EA"/><path d="M2 21c0-4 3-6.5 7-6.5s7 2.5 7 6.5M17 4a4 4 0 010 8M22 21c0-3-1.5-5-4-6"/></svg>客户</a>
+    <a href="WeCom_Event.dc.html" style="display:flex;flex-direction:column;align-items:center;gap:3px;color:#737373"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#A5A5A5" stroke-width="1.2" aria-hidden="true"><rect x="4" y="5" width="16" height="15"/><path d="M4 9h16M8 3v4M16 3v4"/></svg>活动</a>
+    <a href="WeCom_Performance.dc.html" style="display:flex;flex-direction:column;align-items:center;gap:3px;color:#737373"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#A5A5A5" stroke-width="1.2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"/></svg>我的</a>
+  </nav>
+</div>
+</template>
+<script type="text/x-dc" id="dc-logic" data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { f: '全部' }; }
+  renderVals() {
+    const data = [
+      ['陈', '陈女士', 'VIC', '纪念日 12-10 · Akoya 珍珠', '¥286,000', '2 天前'],
+      ['孙', '孙女士', '会员', '新客首单 · danger 耳环', '¥38,500', '2 天前'],
+      ['李', '李先生', '会员', '邀约未回执 52h', '¥98,000', '3 天前'],
+      ['郑', '郑先生', '潜客', '礼赠意向 · 预算 ¥30k', '¥0', '1 周前'],
+      ['周', '周女士', '会员', '生日 12-09', '¥76,800', '1 周前'],
+      ['赵', '赵女士', '沉睡', '186 天未到店 · balance 戒指', '¥64,000', '6 个月前'],
+      ['何', '何女士', '潜客', '婚戒意向 · 明年 5 月婚期', '¥0', '2 周前']
+    ];
+    const chips = ['全部', 'VIC', '会员', '潜客', '沉睡'].map(label => {
+      const on = this.state.f === label;
+      return { label, on: String(on), pick: () => this.setState({ f: label }),
+        style: 'flex:none;font-family:inherit;font-size:13px;height:32px;padding:0 14px;border-radius:0;cursor:pointer;' + (on ? 'background:#323232;color:#FFFFFF;border:1px solid #323232' : 'background:#FFFFFF;color:#323232;border:1px solid #E1E1E1') };
+    });
+    const badgeOf = t => t === 'VIC' ? 'font-size:10px;padding:1px 5px;border:1px solid #B59A5B;color:#7A6432' : t === '沉睡' ? 'font-size:10px;padding:1px 5px;background:#FAE5E5;color:#B70000' : t === '潜客' ? 'font-size:10px;padding:1px 5px;border:1px solid #E1E1E1;color:#737373' : 'font-size:10px;padding:1px 5px;background:#F5F5F5;color:#323232';
+    const list = data.filter(d => this.state.f === '全部' || d[2] === this.state.f);
+    const rows = list.map(d => ({ i: d[0], name: d[1], tier: d[2], note: d[3], spend: d[4], last: d[5], badge: badgeOf(d[2]) }));
+    return { chips, rows, shown: this.state.f === '全部' ? '126' : String(rows.length) };
+  }
+}
+</script>
+<div id="dc-root"></div>
+</body>
+</html>

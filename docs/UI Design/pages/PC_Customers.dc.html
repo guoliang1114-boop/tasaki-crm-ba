@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC 端 · 客户数据中心</title>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(../fonts/TasakiSans-Regular.woff2) format('woff2');font-weight:400}
+@font-face{font-family:'Tasaki Sans';src:url(../fonts/TasakiSans-Bold.woff2) format('woff2');font-weight:700}
+@font-face{font-family:'Tasaki Serif';src:url(../fonts/TasakiSerif-Regular.woff2) format('woff2');font-weight:400}
+body{margin:0}
+a{color:#323232;text-decoration:none}a:hover{color:#1A1A1A;text-decoration:underline}
+.row:hover{background:#F2F8F5}
+</style>
+<script src="support.js"></script>
+</head>
+<body>
+<template id="dc-tpl">
+<div style="min-height:1000px;background:#F7F7F7;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;font-size:14px">
+
+  <!-- Top bar -->
+  <header style="height:64px;box-sizing:border-box;background:#FFFFFF;border-bottom:3px solid #E3F0EA;display:flex;align-items:center;gap:24px;padding:0 24px;flex-wrap:wrap">
+    <div style="display:flex;align-items:baseline;gap:12px"><span style="font-family:'Tasaki Serif',serif;font-size:22px;letter-spacing:0.3em">TASAKI</span><span style="font-size:12px;letter-spacing:0.2em;color:#737373">CRM</span></div>
+    <label style="flex:1;max-width:420px;margin-left:24px;display:flex;align-items:center;gap:8px;height:36px;border:1px solid #E1E1E1;padding:0 12px;box-sizing:border-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#737373" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" aria-label="全局搜索" placeholder="搜索客户姓名 / 手机号 / 会员号" style="flex:1;border:0;outline:none;font-family:inherit;font-size:13px;background:none"></label>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:20px;font-size:13px">
+      <button type="button" style="font-family:inherit;font-size:13px;background:none;border:1px solid #E1E1E1;height:32px;padding:0 12px;border-radius:0;color:#323232">全国 · 全部门店 ▾</button>
+      <button type="button" aria-label="通知" style="background:none;border:0;width:32px;height:32px;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#323232" stroke-width="1.5" aria-hidden="true"><path d="M6 10a6 6 0 0112 0v5l2 3H4l2-3v-5z"/><path d="M10 21h4"/></svg></button>
+      <span style="display:flex;align-items:center;gap:8px"><span aria-hidden="true" style="width:28px;height:28px;border-radius:50%;background:#E3F0EA;display:flex;align-items:center;justify-content:center;font-size:12px">林</span>林佳 · CRM 运营</span>
+    </div>
+  </header>
+
+  <div style="display:flex;flex-wrap:wrap;align-items:stretch">
+    <!-- Side nav -->
+    <div style="flex:1 1 220px;max-width:220px;background:#FFFFFF"><dc-import name="PC_Nav" active="PC_Customers" hint-size="220px,936px"></dc-import></div>
+
+    <!-- Content -->
+    <main style="flex:999 1 560px;min-width:0;padding:24px;box-sizing:border-box">
+      <div style="font-size:12px;color:#737373">首页 / 客户数据中心</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:8px">
+        <h1 style="margin:0;font-size:24px;font-weight:400">客户数据中心 <span style="font-size:14px;color:#737373">共 48,216 位</span></h1>
+        <div style="display:flex;gap:12px">
+          <a href="PC_Merge.dc.html" style="font-size:14px;height:40px;padding:0 18px;border:1px solid #323232;display:inline-flex;align-items:center;box-sizing:border-box">合并去重</a>
+          <button type="button" style="font-family:inherit;font-size:14px;height:40px;padding:0 18px;background:#FFFFFF;border:1px solid #323232;color:#323232;border-radius:0">导出</button>
+          <button type="button" style="font-family:inherit;font-size:14px;height:40px;padding:0 18px;background:#323232;border:1px solid #323232;color:#FFFFFF;border-radius:0">新建客户</button>
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <section aria-label="筛选" style="margin-top:20px;background:#FFFFFF;padding:20px 24px;display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-end">
+        <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:#737373;width:220px">会员身份<select style="height:32px;border:1px solid #E1E1E1;border-radius:0;font-family:inherit;font-size:13px;color:#323232;background:#FFFFFF"><option>全部</option><option>VIC</option><option>会员</option><option>潜客</option></select></label>
+        <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:#737373;width:220px">归属门店<select style="height:32px;border:1px solid #E1E1E1;border-radius:0;font-family:inherit;font-size:13px;color:#323232;background:#FFFFFF"><option>全部门店</option><option>上海恒隆广场</option><option>北京 SKP</option></select></label>
+        <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:#737373;width:220px">偏好系列<select style="height:32px;border:1px solid #E1E1E1;border-radius:0;font-family:inherit;font-size:13px;color:#323232;background:#FFFFFF"><option>全部</option><option>balance</option><option>danger</option><option>chants</option></select></label>
+        <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:#737373;width:220px">最近到店<select style="height:32px;border:1px solid #E1E1E1;border-radius:0;font-family:inherit;font-size:13px;color:#323232;background:#FFFFFF"><option>不限</option><option>30 天内</option><option>180 天以上（沉睡）</option></select></label>
+        <div style="display:flex;gap:12px;margin-left:auto">
+          <button type="button" style="font-family:inherit;font-size:13px;height:32px;padding:0 16px;background:#FFFFFF;border:1px solid #E1E1E1;color:#323232;border-radius:0">重置</button>
+          <button type="button" style="font-family:inherit;font-size:13px;height:32px;padding:0 16px;background:#323232;border:1px solid #323232;color:#FFFFFF;border-radius:0">查询</button>
+        </div>
+      </section>
+
+      <!-- Table -->
+      <section style="margin-top:16px;background:#FFFFFF">
+        <template data-if value="{{hasSel}}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;align-items:center;gap:20px;padding:12px 24px;background:#F2F8F5;font-size:13px">
+            <span>已选 {{selCount}} 位</span>
+            <a href="#">加入人群包</a><a href="#">批量打标签</a><a href="#">转移归属 BA</a>
+            <button type="button" onClick="{{clear}}" style="margin-left:auto;font-family:inherit;font-size:13px;background:none;border:0;color:#737373;cursor:pointer">取消选择</button>
+          </div>
+        </template>
+        <div style="overflow-x:auto">
+          <table style="width:100%;min-width:980px;border-collapse:collapse;font-size:14px">
+            <thead>
+              <tr style="background:#F5F5F5;color:#737373;font-size:12px;text-align:left">
+                <th style="width:48px;padding:12px 0 12px 24px;font-weight:400"><span style="position:absolute;left:-9999px">选择</span></th>
+                <th style="padding:12px 16px;font-weight:400">客户</th>
+                <th style="padding:12px 16px;font-weight:400">身份</th>
+                <th style="padding:12px 16px;font-weight:400">归属门店 / BA</th>
+                <th style="padding:12px 16px;font-weight:400;text-align:right">累计消费 ↓</th>
+                <th style="padding:12px 16px;font-weight:400">最近到店</th>
+                <th style="padding:12px 16px;font-weight:400">标签</th>
+                <th style="padding:12px 24px 12px 16px;font-weight:400;text-align:right">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template data-for list="{{rows}}" as="r" hint-placeholder-count="8">
+                <tr class="row" style="{{r.bg}}">
+                  <td style="padding:0 0 0 24px;height:56px;border-bottom:1px solid #EEEEEE"><input type="checkbox" aria-label="选择 {{r.name}}" checked="{{r.on}}" onChange="{{r.toggle}}" style="width:16px;height:16px;accent-color:#323232"></td>
+                  <td style="padding:0 16px;border-bottom:1px solid #EEEEEE"><div>{{r.name}}</div><div style="font-size:12px;color:#737373">{{r.id}}</div></td>
+                  <td style="padding:0 16px;border-bottom:1px solid #EEEEEE"><span style="{{r.badge}}">{{r.tier}}</span></td>
+                  <td style="padding:0 16px;border-bottom:1px solid #EEEEEE">{{r.store}}<div style="font-size:12px;color:#737373">{{r.ba}}</div></td>
+                  <td style="padding:0 16px;border-bottom:1px solid #EEEEEE;text-align:right;font-variant-numeric:tabular-nums">{{r.spend}}</td>
+                  <td style="padding:0 16px;border-bottom:1px solid #EEEEEE">{{r.last}}</td>
+                  <td style="padding:0 16px;border-bottom:1px solid #EEEEEE;font-size:12px;color:#737373">{{r.tags}}</td>
+                  <td style="padding:0 24px 0 16px;border-bottom:1px solid #EEEEEE;text-align:right;white-space:nowrap"><a href="PC_CustomerDetail.dc.html" style="font-size:13px">查看</a><span style="color:#E1E1E1;margin:0 10px">|</span><a href="#" style="font-size:13px">更多</a></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+        <div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:16px 24px;font-size:13px;color:#737373">
+          <span style="margin-right:12px">每页 20 条</span>
+          <button type="button" aria-label="上一页" style="width:32px;height:32px;border:1px solid #E1E1E1;background:#FFFFFF;border-radius:0">‹</button>
+          <button type="button" aria-current="page" style="width:32px;height:32px;border:1px solid #323232;background:#323232;color:#FFFFFF;border-radius:0;font-family:inherit">1</button>
+          <button type="button" style="width:32px;height:32px;border:1px solid #E1E1E1;background:#FFFFFF;border-radius:0;font-family:inherit">2</button>
+          <button type="button" style="width:32px;height:32px;border:1px solid #E1E1E1;background:#FFFFFF;border-radius:0;font-family:inherit">3</button>
+          <span>… 2,411</span>
+          <button type="button" aria-label="下一页" style="width:32px;height:32px;border:1px solid #E1E1E1;background:#FFFFFF;border-radius:0">›</button>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+</template>
+<template id="dc-comp-PC_Nav"><nav aria-label="主菜单" style="width:220px;min-height:936px;height:100%;background:#FFFFFF;border-right:1px solid #E1E1E1;padding:16px 0;box-sizing:border-box;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;font-size:14px;color:#323232">
+  <template data-for list="{{items}}" as="it" hint-placeholder-count="16">
+    <template data-if value="{{it.divider}}" hint-placeholder-val="{{ false }}"><div style="height:1px;background:#EEEEEE;margin:12px 24px"></div></template>
+    <a href="{{it.href}}" aria-current="{{it.current}}" style="{{it.style}}">{{it.label}}</a>
+  </template>
+</nav></template>
+<script type="text/x-dc" data-comp="PC_Nav" data-props='{"active":{"editor":"enum","options":["PC_Home","PC_Customers","PC_Tags","PC_Segments","PC_Events","PC_Journey","PC_Loyalty","PC_Benefits","PC_Reports","PC_Org","PC_Templates","PC_Frequency","PC_Fields","PC_Privacy","PC_DataSources","PC_Audit"],"default":"PC_Customers"},"$preview":{"width":220,"height":936}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'PC_Customers';
+    const defs = [
+      ['PC_Home', '首页', 0], ['PC_Customers', '客户数据中心', 0], ['PC_Tags', '标签管理', 0], ['PC_Segments', '人群圈选', 0],
+      ['PC_Events', '活动管理', 0], ['PC_Journey', '邀约旅程', 0], ['PC_Loyalty', '等级规则', 0],
+      ['PC_Benefits', '权益目录', 0], ['PC_Reports', '报表中心', 0],
+      ['#settings', '系统设置', 2], ['PC_Org', '组织与账号', 1], ['PC_Templates', '消息模板', 1],
+      ['PC_Frequency', '频控与防扰', 1], ['PC_Fields', '字段与字典', 1], ['PC_Privacy', '隐私协议', 1],
+      ['PC_DataSources', '数据源监控', 1], ['PC_Audit', '审计日志', 1]
+    ];
+    const items = defs.map(([id, label, kind]) => {
+      const on = id === active;
+      let style;
+      if (kind === 2) style = 'display:block;padding:12px 27px 6px;font-size:12px;letter-spacing:0.1em;color:#737373;pointer-events:none';
+      else if (on) style = 'display:block;padding:' + (kind ? '9px 24px 9px 40px' : '12px 24px') + ';background:#E3F0EA;border-left:3px solid #323232;color:#323232;text-decoration:none;font-size:' + (kind ? '13px' : '14px');
+      else style = 'display:block;padding:' + (kind ? '9px 27px 9px 43px' : '12px 27px') + ';color:#737373;text-decoration:none;font-size:' + (kind ? '13px' : '14px');
+      return { label, href: kind === 2 ? '#settings' : id + '.dc.html', current: on ? 'page' : 'false', style, divider: kind === 2 };
+    });
+    return { items };
+  }
+}
+</script>
+<script type="text/x-dc" id="dc-logic" data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { sel: { 1: true, 3: true } }; }
+  renderVals() {
+    const data = [
+      ['陈女士', 'M8800 1234 5678', 'VIC', '上海恒隆广场', 'BA 王瑶', '¥286,000', '11-28', 'Akoya 珍珠 · balance'],
+      ['刘女士', 'M8800 2231 0915', 'VIC', '北京 SKP', 'BA 张晴', '¥254,500', '12-02', '钻石 · 婚戒'],
+      ['李先生', 'M8800 4410 2276', '会员', '上海恒隆广场', 'BA 王瑶', '¥98,000', '10-15', '礼赠 · 男士'],
+      ['周女士', 'M8800 0912 3381', '会员', '成都太古里', 'BA 何敏', '¥76,800', '11-30', 'danger · 耳环'],
+      ['赵女士', 'M8800 7781 0042', '会员', '上海恒隆广场', 'BA 王瑶', '¥64,000', '06-05', '沉睡 186 天'],
+      ['孙女士', 'M8800 9902 1175', '会员', '深圳万象城', 'BA 陈琳', '¥38,500', '12-06', '新客首单'],
+      ['吴女士', 'P0000 5521 8890', '潜客', '北京 SKP', 'BA 张晴', '¥0', '12-01', '婚戒意向'],
+      ['郑先生', 'P0000 6634 1021', '潜客', '上海恒隆广场', 'BA 王瑶', '¥0', '11-22', '礼赠意向']
+    ];
+    const sel = this.state.sel;
+    const rows = data.map((d, i) => {
+      const on = !!sel[i];
+      const badge = d[2] === 'VIC' ? 'font-size:12px;padding:2px 8px;border:1px solid #B59A5B;color:#7A6432;letter-spacing:0.05em'
+        : d[2] === '会员' ? 'font-size:12px;padding:2px 8px;background:#F5F5F5;color:#323232' : 'font-size:12px;padding:2px 8px;border:1px solid #E1E1E1;color:#737373';
+      return { name: d[0], id: d[1], tier: d[2], store: d[3], ba: d[4], spend: d[5], last: d[6], tags: d[7], badge, on,
+        bg: on ? 'background:#F2F8F5' : '',
+        toggle: () => { const s = Object.assign({}, this.state.sel); if (s[i]) delete s[i]; else s[i] = true; this.setState({ sel: s }); } };
+    });
+    const n = Object.keys(sel).length;
+    return { rows, hasSel: n > 0, selCount: String(n), clear: () => this.setState({ sel: {} }) };
+  }
+}
+</script>
+<div id="dc-root"></div>
+</body>
+</html>

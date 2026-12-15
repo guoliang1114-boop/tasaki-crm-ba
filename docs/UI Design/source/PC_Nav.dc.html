@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>组件 · PC 侧边导航</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(/_blob/ee24d5b84afaf456046929223d34209c) format('woff2');font-weight:400}
+body{margin:0}
+</style>
+</helmet>
+<nav aria-label="主菜单" style="width:220px;min-height:936px;height:100%;background:#FFFFFF;border-right:1px solid #E1E1E1;padding:16px 0;box-sizing:border-box;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;font-size:14px;color:#323232">
+  <sc-for list="{{items}}" as="it" hint-placeholder-count="16">
+    <sc-if value="{{it.divider}}" hint-placeholder-val="{{ false }}"><div style="height:1px;background:#EEEEEE;margin:12px 24px"></div></sc-if>
+    <a href="{{it.href}}" aria-current="{{it.current}}" style="{{it.style}}">{{it.label}}</a>
+  </sc-for>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["PC_Home","PC_Customers","PC_Tags","PC_Segments","PC_Events","PC_Journey","PC_Loyalty","PC_Benefits","PC_Reports","PC_Org","PC_Templates","PC_Frequency","PC_Fields","PC_Privacy","PC_DataSources","PC_Audit"],"default":"PC_Customers"},"$preview":{"width":220,"height":936}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'PC_Customers';
+    const defs = [
+      ['PC_Home', '首页', 0], ['PC_Customers', '客户数据中心', 0], ['PC_Tags', '标签管理', 0], ['PC_Segments', '人群圈选', 0],
+      ['PC_Events', '活动管理', 0], ['PC_Journey', '邀约旅程', 0], ['PC_Loyalty', '等级规则', 0],
+      ['PC_Benefits', '权益目录', 0], ['PC_Reports', '报表中心', 0],
+      ['#settings', '系统设置', 2], ['PC_Org', '组织与账号', 1], ['PC_Templates', '消息模板', 1],
+      ['PC_Frequency', '频控与防扰', 1], ['PC_Fields', '字段与字典', 1], ['PC_Privacy', '隐私协议', 1],
+      ['PC_DataSources', '数据源监控', 1], ['PC_Audit', '审计日志', 1]
+    ];
+    const items = defs.map(([id, label, kind]) => {
+      const on = id === active;
+      let style;
+      if (kind === 2) style = 'display:block;padding:12px 27px 6px;font-size:12px;letter-spacing:0.1em;color:#737373;pointer-events:none';
+      else if (on) style = 'display:block;padding:' + (kind ? '9px 24px 9px 40px' : '12px 24px') + ';background:#E3F0EA;border-left:3px solid #323232;color:#323232;text-decoration:none;font-size:' + (kind ? '13px' : '14px');
+      else style = 'display:block;padding:' + (kind ? '9px 27px 9px 43px' : '12px 27px') + ';color:#737373;text-decoration:none;font-size:' + (kind ? '13px' : '14px');
+      return { label, href: kind === 2 ? '#settings' : id + '.dc.html', current: on ? 'page' : 'false', style, divider: kind === 2 };
+    });
+    return { items };
+  }
+}
+</script>
+</body>
+</html>

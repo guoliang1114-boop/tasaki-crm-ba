@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC 端 · 标签管理</title>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(../fonts/TasakiSans-Regular.woff2) format('woff2');font-weight:400}
+@font-face{font-family:'Tasaki Sans';src:url(../fonts/TasakiSans-Bold.woff2) format('woff2');font-weight:700}
+@font-face{font-family:'Tasaki Serif';src:url(../fonts/TasakiSerif-Regular.woff2) format('woff2');font-weight:400}
+body{margin:0}
+a{color:#323232;text-decoration:none}a:hover{color:#1A1A1A;text-decoration:underline}
+.b{font-family:inherit;font-size:14px;height:36px;padding:0 16px;border-radius:0;cursor:pointer;background:#FFFFFF;border:1px solid #323232;color:#323232;white-space:nowrap}
+.bp{background:#323232;color:#FFFFFF}
+.cd{background:#FFFFFF;padding:20px 24px;box-sizing:border-box}
+.t{width:100%;border-collapse:collapse;font-size:14px}
+.t th{background:#F5F5F5;color:#737373;font-size:12px;font-weight:400;text-align:left;padding:10px 16px;white-space:nowrap}
+.t td{padding:12px 16px;border-bottom:1px solid #EEEEEE;vertical-align:middle}
+.tg{display:inline-block;font-size:12px;padding:2px 8px;background:#F5F5F5;white-space:nowrap}
+.f{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#737373}
+.f input,.f select,.f textarea{height:34px;box-sizing:border-box;border:1px solid #E1E1E1;border-radius:0;font-family:inherit;font-size:13px;color:#323232;padding:0 10px;background:#FFFFFF}
+.sub{font-size:12px;color:#737373}
+</style>
+<script src="support.js"></script>
+</head>
+<body>
+<template id="dc-tpl">
+<div style="min-height:1000px;background:#F7F7F7;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;font-size:14px">
+  <header style="height:64px;box-sizing:border-box;background:#FFFFFF;border-bottom:3px solid #E3F0EA;display:flex;align-items:center;gap:24px;padding:0 24px">
+    <div style="display:flex;align-items:baseline;gap:12px"><span style="font-family:'Tasaki Serif',serif;font-size:22px;letter-spacing:0.3em">TASAKI</span><span style="font-size:12px;letter-spacing:0.2em;color:#737373">CRM</span></div>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px"><span aria-hidden="true" style="width:28px;height:28px;border-radius:50%;background:#E3F0EA;display:flex;align-items:center;justify-content:center;font-size:12px">林</span>林佳 · CRM 运营</div>
+  </header>
+  <div style="display:flex;flex-wrap:wrap;align-items:stretch">
+    <div style="flex:1 1 220px;max-width:220px;background:#FFFFFF"><dc-import name="PC_Nav" active="PC_Tags" hint-size="220px,936px"></dc-import></div>
+    <main style="flex:999 1 560px;min-width:0;padding:24px;box-sizing:border-box">
+<div class="sub">首页 / 标签管理</div>
+<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:8px">
+  <h1 style="margin:0;font-size:24px;font-weight:400">标签管理 <span style="font-size:14px;color:#737373">共 86 个标签</span></h1>
+  <div style="display:flex;gap:12px"><button type="button" class="b">新建分组</button><button type="button" class="b bp">新建标签</button></div>
+</div>
+
+<div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:20px;align-items:flex-start">
+  <nav aria-label="标签分组" class="cd" style="flex:1 1 200px;max-width:220px;padding:12px 0">
+    <template data-for list="{{groups}}" as="g" hint-placeholder-count="6"><button type="button" onClick="{{g.pick}}" style="{{g.style}}"><span>{{g.label}}</span><span style="color:#737373;font-size:12px">{{g.n}}</span></button></template>
+  </nav>
+
+  <div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:16px">
+    <section class="cd" style="padding:0">
+      <div style="overflow-x:auto"><table class="t" style="min-width:760px">
+        <thead><tr><th style="padding-left:24px">标签</th><th>类型</th><th style="text-align:right">覆盖人数</th><th>更新</th><th>负责人</th><th>状态</th><th style="text-align:right;padding-right:24px">操作</th></tr></thead>
+        <tbody>
+          <template data-for list="{{rows}}" as="r" hint-placeholder-count="6">
+            <tr style="{{r.bg}}">
+              <td style="padding-left:24px"><button type="button" onClick="{{r.pick}}" style="font-family:inherit;font-size:14px;background:none;border:0;padding:0;color:#323232;cursor:pointer;text-align:left">{{r.name}}</button></td>
+              <td><span style="{{r.typeStyle}}">{{r.type}}</span></td>
+              <td style="text-align:right;font-variant-numeric:tabular-nums">{{r.n}}</td>
+              <td class="sub" style="font-size:13px">{{r.freq}}</td>
+              <td>{{r.owner}}</td>
+              <td><span style="display:inline-flex;align-items:center;gap:6px;font-size:13px"><span style="{{r.dot}}"></span>{{r.status}}</span></td>
+              <td style="text-align:right;padding-right:24px;white-space:nowrap"><a href="#" style="font-size:13px">编辑</a><span style="color:#E1E1E1;margin:0 8px">|</span><a href="#" style="font-size:13px">停用</a></td>
+            </tr>
+          </template>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section class="cd">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+        <h2 style="margin:0;font-size:16px;font-weight:400">规则 · {{selName}}</h2>
+        <span class="sub">每日 02:00 重算 · 最近一次 12-08 02:14 成功</span>
+      </div>
+      <div style="margin-top:16px;display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><span class="tg" style="background:#323232;color:#FFFFFF">且</span>
+          <select aria-label="字段" style="height:34px;border:1px solid #E1E1E1;font-family:inherit;font-size:13px;padding:0 8px;border-radius:0;background:#FFFFFF"><option>近 12 个月购买材质</option></select>
+          <select aria-label="运算" style="height:34px;border:1px solid #E1E1E1;font-family:inherit;font-size:13px;padding:0 8px;border-radius:0;background:#FFFFFF"><option>包含任一</option></select>
+          <span class="tg">Akoya 珍珠</span><span class="tg">南洋珍珠</span><span class="tg">淡水珍珠</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><span class="tg" style="background:#323232;color:#FFFFFF">且</span>
+          <select aria-label="字段" style="height:34px;border:1px solid #E1E1E1;font-family:inherit;font-size:13px;padding:0 8px;border-radius:0;background:#FFFFFF"><option>珍珠品类消费占比</option></select>
+          <select aria-label="运算" style="height:34px;border:1px solid #E1E1E1;font-family:inherit;font-size:13px;padding:0 8px;border-radius:0;background:#FFFFFF"><option>≥</option></select>
+          <input aria-label="值" value="50%" style="height:34px;width:80px;box-sizing:border-box;border:1px solid #E1E1E1;font-family:inherit;font-size:13px;padding:0 8px">
+        </div>
+        <button type="button" style="align-self:flex-start;font-family:inherit;font-size:13px;background:none;border:0;padding:4px 0;color:#323232;cursor:pointer;border-bottom:1px solid #323232">+ 添加条件</button>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:12px;margin-top:16px"><button type="button" class="b">预估人数</button><button type="button" class="b bp">保存规则</button></div>
+    </section>
+  </div>
+</div>
+    </main>
+  </div>
+</div>
+</template>
+<template id="dc-comp-PC_Nav"><nav aria-label="主菜单" style="width:220px;min-height:936px;height:100%;background:#FFFFFF;border-right:1px solid #E1E1E1;padding:16px 0;box-sizing:border-box;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;font-size:14px;color:#323232">
+  <template data-for list="{{items}}" as="it" hint-placeholder-count="16">
+    <template data-if value="{{it.divider}}" hint-placeholder-val="{{ false }}"><div style="height:1px;background:#EEEEEE;margin:12px 24px"></div></template>
+    <a href="{{it.href}}" aria-current="{{it.current}}" style="{{it.style}}">{{it.label}}</a>
+  </template>
+</nav></template>
+<script type="text/x-dc" data-comp="PC_Nav" data-props='{"active":{"editor":"enum","options":["PC_Home","PC_Customers","PC_Tags","PC_Segments","PC_Events","PC_Journey","PC_Loyalty","PC_Benefits","PC_Reports","PC_Org","PC_Templates","PC_Frequency","PC_Fields","PC_Privacy","PC_DataSources","PC_Audit"],"default":"PC_Customers"},"$preview":{"width":220,"height":936}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'PC_Customers';
+    const defs = [
+      ['PC_Home', '首页', 0], ['PC_Customers', '客户数据中心', 0], ['PC_Tags', '标签管理', 0], ['PC_Segments', '人群圈选', 0],
+      ['PC_Events', '活动管理', 0], ['PC_Journey', '邀约旅程', 0], ['PC_Loyalty', '等级规则', 0],
+      ['PC_Benefits', '权益目录', 0], ['PC_Reports', '报表中心', 0],
+      ['#settings', '系统设置', 2], ['PC_Org', '组织与账号', 1], ['PC_Templates', '消息模板', 1],
+      ['PC_Frequency', '频控与防扰', 1], ['PC_Fields', '字段与字典', 1], ['PC_Privacy', '隐私协议', 1],
+      ['PC_DataSources', '数据源监控', 1], ['PC_Audit', '审计日志', 1]
+    ];
+    const items = defs.map(([id, label, kind]) => {
+      const on = id === active;
+      let style;
+      if (kind === 2) style = 'display:block;padding:12px 27px 6px;font-size:12px;letter-spacing:0.1em;color:#737373;pointer-events:none';
+      else if (on) style = 'display:block;padding:' + (kind ? '9px 24px 9px 40px' : '12px 24px') + ';background:#E3F0EA;border-left:3px solid #323232;color:#323232;text-decoration:none;font-size:' + (kind ? '13px' : '14px');
+      else style = 'display:block;padding:' + (kind ? '9px 27px 9px 43px' : '12px 27px') + ';color:#737373;text-decoration:none;font-size:' + (kind ? '13px' : '14px');
+      return { label, href: kind === 2 ? '#settings' : id + '.dc.html', current: on ? 'page' : 'false', style, divider: kind === 2 };
+    });
+    return { items };
+  }
+}
+</script>
+<script type="text/x-dc" id="dc-logic" data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { g: 1, sel: 0 }; }
+  renderVals() {
+    const gd = [['全部标签', 86], ['消费偏好', 18], ['基础属性', 12], ['行为偏好', 21], ['生命周期', 9], ['人工标签', 26]];
+    const groups = gd.map(([label, n], i) => {
+      const on = this.state.g === i;
+      return { label, n: String(n), pick: () => this.setState({ g: i }),
+        style: 'display:flex;justify-content:space-between;width:100%;font-family:inherit;font-size:14px;padding:10px 20px;border:0;cursor:pointer;text-align:left;color:#323232;background:' + (on ? '#E3F0EA' : '#FFFFFF') };
+    });
+    const rd = [['珍珠爱好者', '规则', '12,480', '每日', '林佳', 1], ['婚嫁意向', '规则', '3,216', '每日', '林佳', 1], ['K18 黄金偏好', '规则', '8,902', '每日', '高敏', 1], ['高客单（≥¥50k）', '规则', '4,371', '每日', '高敏', 1], ['偏好周末到店', '人工', '1,208', '实时', 'BA 录入', 1], ['樱花金关注', '规则', '—', '每日', '林佳', 0]];
+    const rows = rd.map((d, i) => ({
+      name: d[0], type: d[1], n: d[2], freq: d[3], owner: d[4], status: d[5] ? '启用' : '草稿',
+      typeStyle: 'display:inline-block;font-size:12px;padding:2px 8px;' + (d[1] === '规则' ? 'background:#F5F5F5' : 'border:1px solid #E1E1E1;color:#737373'),
+      dot: 'width:6px;height:6px;border-radius:50%;display:block;background:' + (d[5] ? '#3E7D62' : '#A5A5A5'),
+      bg: this.state.sel === i ? 'background:#F2F8F5' : '', pick: () => this.setState({ sel: i })
+    }));
+    return { groups, rows, selName: rd[this.state.sel][0] };
+  }
+}
+</script>
+<div id="dc-root"></div>
+</body>
+</html>

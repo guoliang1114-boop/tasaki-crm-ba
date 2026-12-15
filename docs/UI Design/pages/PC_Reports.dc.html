@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC 端 · 报表中心</title>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(../fonts/TasakiSans-Regular.woff2) format('woff2');font-weight:400}
+@font-face{font-family:'Tasaki Sans';src:url(../fonts/TasakiSans-Bold.woff2) format('woff2');font-weight:700}
+@font-face{font-family:'Tasaki Serif';src:url(../fonts/TasakiSerif-Regular.woff2) format('woff2');font-weight:400}
+body{margin:0}
+a{color:#323232;text-decoration:none}a:hover{color:#1A1A1A;text-decoration:underline}
+.b{font-family:inherit;font-size:14px;height:36px;padding:0 16px;border-radius:0;cursor:pointer;background:#FFFFFF;border:1px solid #323232;color:#323232;white-space:nowrap}
+.bp{background:#323232;color:#FFFFFF}
+.cd{background:#FFFFFF;padding:20px 24px;box-sizing:border-box}
+.t{width:100%;border-collapse:collapse;font-size:14px}
+.t th{background:#F5F5F5;color:#737373;font-size:12px;font-weight:400;text-align:left;padding:10px 16px;white-space:nowrap}
+.t td{padding:12px 16px;border-bottom:1px solid #EEEEEE;vertical-align:middle}
+.tg{display:inline-block;font-size:12px;padding:2px 8px;background:#F5F5F5;white-space:nowrap}
+.f{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#737373}
+.f input,.f select,.f textarea{height:34px;box-sizing:border-box;border:1px solid #E1E1E1;border-radius:0;font-family:inherit;font-size:13px;color:#323232;padding:0 10px;background:#FFFFFF}
+.sub{font-size:12px;color:#737373}
+</style>
+<script src="support.js"></script>
+</head>
+<body>
+<template id="dc-tpl">
+<div style="min-height:1000px;background:#F7F7F7;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;font-size:14px">
+  <header style="height:64px;box-sizing:border-box;background:#FFFFFF;border-bottom:3px solid #E3F0EA;display:flex;align-items:center;gap:24px;padding:0 24px">
+    <div style="display:flex;align-items:baseline;gap:12px"><span style="font-family:'Tasaki Serif',serif;font-size:22px;letter-spacing:0.3em">TASAKI</span><span style="font-size:12px;letter-spacing:0.2em;color:#737373">CRM</span></div>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px"><span aria-hidden="true" style="width:28px;height:28px;border-radius:50%;background:#E3F0EA;display:flex;align-items:center;justify-content:center;font-size:12px">林</span>林佳 · CRM 运营</div>
+  </header>
+  <div style="display:flex;flex-wrap:wrap;align-items:stretch">
+    <div style="flex:1 1 220px;max-width:220px;background:#FFFFFF"><dc-import name="PC_Nav" active="PC_Reports" hint-size="220px,936px"></dc-import></div>
+    <main style="flex:999 1 560px;min-width:0;padding:24px;box-sizing:border-box">
+<div class="sub">首页 / 报表中心</div>
+<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:8px">
+  <h1 style="margin:0;font-size:24px;font-weight:400">报表中心</h1>
+  <div style="display:flex;gap:12px"><select aria-label="时间范围" style="height:36px;border:1px solid #E1E1E1;border-radius:0;font-family:inherit;font-size:13px;padding:0 10px;background:#FFFFFF"><option>近 12 个月</option></select><button type="button" class="b">口径设置</button><button type="button" class="b">导出</button></div>
+</div>
+<div role="tablist" style="display:flex;gap:28px;margin-top:20px;border-bottom:1px solid #E1E1E1">
+  <template data-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{t.sel}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></template>
+</div>
+
+<template data-if value="{{t0}}" hint-placeholder-val="{{ true }}">
+  <section style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:16px">
+    <div class="cd"><div class="sub">会员总数</div><div style="font-size:30px;margin-top:6px">48,216</div><div style="font-size:12px;color:#2F6650;margin-top:4px">较去年同期 +17.0%</div></div>
+    <div class="cd"><div class="sub">近 12 个月活跃</div><div style="font-size:30px;margin-top:6px">21,940</div><div class="sub" style="margin-top:4px">活跃率 45.5%</div></div>
+    <div class="cd"><div class="sub">会员消费占比</div><div style="font-size:30px;margin-top:6px">78.4%</div><div class="sub" style="margin-top:4px">全渠道销售额</div></div>
+    <div class="cd"><div class="sub">复购率</div><div style="font-size:30px;margin-top:6px">36.2%</div><div class="sub" style="margin-top:4px">12 个月内 ≥ 2 单</div></div>
+  </section>
+  <section class="cd" style="margin-top:16px">
+    <h2 style="margin:0;font-size:16px;font-weight:400">会员总数 · 月末</h2>
+    <svg viewBox="0 0 900 240" role="img" aria-label="会员总数从 2026 年 1 月的 41,200 增长到 12 月的 48,216" style="width:100%;height:240px;margin-top:12px;font-family:inherit">
+      <line x1="60" y1="20" x2="880" y2="20" stroke="#EEEEEE"/><line x1="60" y1="100" x2="880" y2="100" stroke="#EEEEEE"/><line x1="60" y1="180" x2="880" y2="180" stroke="#EEEEEE"/><line x1="60" y1="210" x2="880" y2="210" stroke="#E1E1E1"/>
+      <text x="52" y="24" text-anchor="end" font-size="11" fill="#737373">50k</text><text x="52" y="104" text-anchor="end" font-size="11" fill="#737373">45k</text><text x="52" y="184" text-anchor="end" font-size="11" fill="#737373">40k</text>
+      <polyline points="{{pts}}" fill="none" stroke="#323232" stroke-width="2"/>
+      <template data-for list="{{months}}" as="m" hint-placeholder-count="12"><text x="{{m.x}}" y="230" text-anchor="middle" font-size="11" fill="#737373">{{m.label}}</text></template>
+      <circle cx="870" cy="{{lastY}}" r="4" fill="#323232"/><text x="866" y="{{labelY}}" text-anchor="end" font-size="12" fill="#323232">48,216</text>
+    </svg>
+  </section>
+</template>
+
+<template data-if value="{{t1}}" hint-placeholder-val="{{ false }}">
+  <section class="cd" style="margin-top:16px">
+    <h2 style="margin:0;font-size:16px;font-weight:400">活动漏斗 · 近 12 个月 18 场</h2>
+    <div style="display:flex;flex-direction:column;gap:14px;margin-top:20px">
+      <template data-for list="{{funnel}}" as="f" hint-placeholder-count="5"><div style="display:grid;grid-template-columns:96px 1fr 120px;gap:12px;align-items:center;font-size:13px"><span class="sub" style="font-size:13px">{{f.label}}</span><span style="height:28px;background:#F5F5F5;display:block"><span style="{{f.bar}}"></span></span><span style="text-align:right;font-variant-numeric:tabular-nums">{{f.v}} <span class="sub">{{f.r}}</span></span></div></template>
+    </div>
+  </section>
+</template>
+
+<template data-if value="{{t2}}" hint-placeholder-val="{{ false }}">
+  <section class="cd" style="margin-top:16px;padding:0"><div style="overflow-x:auto"><table class="t" style="min-width:760px">
+    <thead><tr><th style="padding-left:24px">BA</th><th>门店</th><th style="text-align:right">建档</th><th style="text-align:right">名下客户</th><th style="text-align:right">画像完整度</th><th style="text-align:right">名下产出</th><th style="text-align:right;padding-right:24px">活动转化</th></tr></thead>
+    <tbody>
+      <tr><td style="padding-left:24px">许雯</td><td>北京 SKP</td><td style="text-align:right">212</td><td style="text-align:right">168</td><td style="text-align:right">91%</td><td style="text-align:right">¥1,420 万</td><td style="text-align:right;padding-right:24px">38%</td></tr>
+      <tr><td style="padding-left:24px">王瑶</td><td>上海恒隆广场</td><td style="text-align:right">196</td><td style="text-align:right">126</td><td style="text-align:right">86%</td><td style="text-align:right">¥1,286 万</td><td style="text-align:right;padding-right:24px">30%</td></tr>
+      <tr><td style="padding-left:24px">高娜</td><td>上海恒隆广场</td><td style="text-align:right">174</td><td style="text-align:right">142</td><td style="text-align:right">78%</td><td style="text-align:right">¥968 万</td><td style="text-align:right;padding-right:24px">27%</td></tr>
+      <tr><td style="padding-left:24px">何敏</td><td>成都太古里</td><td style="text-align:right">158</td><td style="text-align:right">110</td><td style="text-align:right">83%</td><td style="text-align:right">¥842 万</td><td style="text-align:right;padding-right:24px">33%</td></tr>
+    </tbody></table></div></section>
+</template>
+
+<template data-if value="{{t3}}" hint-placeholder-val="{{ false }}">
+  <section style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:16px">
+    <template data-for list="{{rfm}}" as="r" hint-placeholder-count="8"><div class="cd" style="{{r.bg}}"><div style="font-size:15px">{{r.name}}</div><div style="font-size:26px;margin-top:8px;font-variant-numeric:tabular-nums">{{r.n}}</div><div class="sub" style="margin-top:4px">{{r.desc}}</div></div></template>
+  </section>
+</template>
+    </main>
+  </div>
+</div>
+</template>
+<template id="dc-comp-PC_Nav"><nav aria-label="主菜单" style="width:220px;min-height:936px;height:100%;background:#FFFFFF;border-right:1px solid #E1E1E1;padding:16px 0;box-sizing:border-box;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;font-size:14px;color:#323232">
+  <template data-for list="{{items}}" as="it" hint-placeholder-count="16">
+    <template data-if value="{{it.divider}}" hint-placeholder-val="{{ false }}"><div style="height:1px;background:#EEEEEE;margin:12px 24px"></div></template>
+    <a href="{{it.href}}" aria-current="{{it.current}}" style="{{it.style}}">{{it.label}}</a>
+  </template>
+</nav></template>
+<script type="text/x-dc" data-comp="PC_Nav" data-props='{"active":{"editor":"enum","options":["PC_Home","PC_Customers","PC_Tags","PC_Segments","PC_Events","PC_Journey","PC_Loyalty","PC_Benefits","PC_Reports","PC_Org","PC_Templates","PC_Frequency","PC_Fields","PC_Privacy","PC_DataSources","PC_Audit"],"default":"PC_Customers"},"$preview":{"width":220,"height":936}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'PC_Customers';
+    const defs = [
+      ['PC_Home', '首页', 0], ['PC_Customers', '客户数据中心', 0], ['PC_Tags', '标签管理', 0], ['PC_Segments', '人群圈选', 0],
+      ['PC_Events', '活动管理', 0], ['PC_Journey', '邀约旅程', 0], ['PC_Loyalty', '等级规则', 0],
+      ['PC_Benefits', '权益目录', 0], ['PC_Reports', '报表中心', 0],
+      ['#settings', '系统设置', 2], ['PC_Org', '组织与账号', 1], ['PC_Templates', '消息模板', 1],
+      ['PC_Frequency', '频控与防扰', 1], ['PC_Fields', '字段与字典', 1], ['PC_Privacy', '隐私协议', 1],
+      ['PC_DataSources', '数据源监控', 1], ['PC_Audit', '审计日志', 1]
+    ];
+    const items = defs.map(([id, label, kind]) => {
+      const on = id === active;
+      let style;
+      if (kind === 2) style = 'display:block;padding:12px 27px 6px;font-size:12px;letter-spacing:0.1em;color:#737373;pointer-events:none';
+      else if (on) style = 'display:block;padding:' + (kind ? '9px 24px 9px 40px' : '12px 24px') + ';background:#E3F0EA;border-left:3px solid #323232;color:#323232;text-decoration:none;font-size:' + (kind ? '13px' : '14px');
+      else style = 'display:block;padding:' + (kind ? '9px 27px 9px 43px' : '12px 27px') + ';color:#737373;text-decoration:none;font-size:' + (kind ? '13px' : '14px');
+      return { label, href: kind === 2 ? '#settings' : id + '.dc.html', current: on ? 'page' : 'false', style, divider: kind === 2 };
+    });
+    return { items };
+  }
+}
+</script>
+<script type="text/x-dc" id="dc-logic" data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 0 }; }
+  renderVals() {
+    const names = ['会员概览', '活动漏斗', 'BA 业绩', 'RFM 洞察'];
+    const tabs = names.map((label, i) => {
+      const on = this.state.tab === i;
+      return { label, sel: String(on), pick: () => this.setState({ tab: i }),
+        style: 'font-family:inherit;font-size:14px;background:none;border:0;padding:12px 0;margin-bottom:-1px;cursor:pointer;' + (on ? 'color:#323232;border-bottom:2px solid #323232' : 'color:#737373;border-bottom:2px solid transparent') };
+    });
+    const vals = [41200, 41620, 42010, 42580, 43120, 43690, 44210, 44980, 45640, 46420, 47310, 48216];
+    const y = v => 180 - (v - 40000) / 10000 * 160;
+    const x = i => 90 + i * 70.9;
+    const pts = vals.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ');
+    const months = vals.map((v, i) => ({ x: x(i).toFixed(1), label: (i + 1) + '月' }));
+    const fd = [['已邀约', 1860], ['已回执', 1312], ['确认出席', 986], ['实际签到', 874], ['7 日内购买', 268]];
+    const funnel = fd.map(([label, v], i) => ({ label, v: v.toLocaleString('en-US'), r: i ? Math.round(v / fd[i - 1][1] * 100) + '%' : '',
+      bar: 'display:block;height:28px;background:' + (i === 4 ? '#323232' : '#A5A5A5') + ';width:' + (v / 1860 * 100) + '%' }));
+    const rd = [['重要价值', '6,420', '近期 · 高频 · 高额', 1], ['重要发展', '4,118', '近期 · 低频 · 高额', 1], ['重要保持', '3,276', '久未到店 · 高频 · 高额', 2], ['重要挽留', '2,904', '久未到店 · 低频 · 高额', 2], ['一般价值', '8,812', '近期 · 高频 · 低额', 0], ['一般发展', '9,640', '近期 · 低频 · 低额', 0], ['一般保持', '5,402', '久未到店 · 高频 · 低额', 0], ['一般挽留', '7,644', '久未到店 · 低频 · 低额', 0]];
+    const rfm = rd.map(r => ({ name: r[0], n: r[1], desc: r[2], bg: r[3] === 1 ? 'background:#E3F0EA' : r[3] === 2 ? 'background:#F7EFE0' : '' }));
+    const t = this.state.tab, ly = y(vals[11]);
+    return { tabs, t0: t === 0, t1: t === 1, t2: t === 2, t3: t === 3, pts, months, lastY: ly.toFixed(1), labelY: (ly - 10).toFixed(1), funnel, rfm };
+  }
+}
+</script>
+<div id="dc-root"></div>
+</body>
+</html>

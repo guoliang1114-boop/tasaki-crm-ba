@@ -1,0 +1,60 @@
+<view wx:if="{{demo}}" class="demo-banner">体验模式 · 仅使用虚构资料，可在「我的」退出体验</view>
+<view class="hero workbench-hero">
+  <view class="wordmark">TASAKI</view>
+  <view class="title">{{user ? '您好，' + user.display_name : 'BA 工作台'}}</view>
+  <view class="muted">{{user.store || '门店导购'}}<text wx:if="{{date}}"> · {{date}}</text></view>
+</view>
+<view class="page">
+  <view wx:if="{{error}}" class="feedback error" bindtap="load">{{error}} 点此重试。</view>
+  <view wx:if="{{loading && !stats}}" class="feedback neutral">正在加载工作台…</view>
+  <view wx:if="{{stats || invitationSummary}}" class="panel stats workbench-stats">
+    <view class="stat"><view class="metric">{{!stats || stats.created_this_month == null ? '—' : stats.created_this_month}}</view><text class="muted stat-label">本月建档</text></view>
+    <view class="stat"><view class="metric">{{stats ? stats.customers : '—'}}</view><text class="muted stat-label">名下客户</text></view>
+    <view class="stat"><view class="metric">{{invitationSummary ? invitationSummary.responded + '/' + invitationSummary.total : '—'}}</view><text class="muted stat-label">邀约已回执</text></view>
+  </view>
+  <view class="panel shortcuts">
+    <navigator class="shortcut" url="/pages/new-customer/index">
+      <image class="shortcut-icon" src="/assets/navigation/new-customer.png" mode="aspectFit" />
+      <text>新客建档</text>
+    </navigator>
+    <navigator class="shortcut" open-type="switchTab" url="/pages/events/index">
+      <image class="shortcut-icon" src="/assets/navigation/scan.png" mode="aspectFit" />
+      <text>{{demo ? '体验签到' : '扫码签到'}}</text>
+    </navigator>
+    <navigator class="shortcut" open-type="switchTab" url="/pages/customers/index">
+      <image class="shortcut-icon" src="/assets/navigation/customers-active.png" mode="aspectFit" />
+      <text>我的客户</text>
+    </navigator>
+    <navigator class="shortcut" open-type="switchTab" url="/pages/account/index">
+      <image class="shortcut-icon" src="/assets/navigation/account-active.png" mode="aspectFit" />
+      <text>我的门店</text>
+    </navigator>
+  </view>
+  <view class="panel task-panel">
+    <view class="section-head">
+      <view class="heading">待办事项 <text wx:if="{{invitationSummary}}" class="muted">{{taskCount}} 项</text></view>
+      <navigator class="text-link" open-type="switchTab" url="/pages/events/index">查看活动 ›</navigator>
+    </view>
+    <view wx:if="{{!tasks.length && !loading && !error}}" class="muted">暂无未回执客户。</view>
+    <view class="row" wx:for="{{tasks}}" wx:key="key">
+      <navigator class="row-main" url="/pages/customer/index?id={{item.customerId}}">
+        <text class="avatar">{{item.initial}}</text>
+        <view class="row-grow">
+          <view class="row-title">{{item.name}}<text class="badge badge-tier">活动</text></view>
+          <view class="muted row-meta">{{item.title}} · 未回执</view>
+        </view>
+      </navigator>
+      <navigator class="button compact" url="/pages/contact/index?id={{item.customerId}}&activity={{item.eventId}}">联系客户</navigator>
+    </view>
+  </view>
+  <view wx:if="{{recent.length}}" class="panel">
+    <view class="heading">邀约进度</view>
+    <view class="progress-entry" wx:for="{{recent}}" wx:key="id">
+      <view class="section-head">
+        <view class="row-title">{{item.title}}</view><text class="muted">回执 {{item.responded}} / {{item.count}}</text>
+      </view>
+      <view class="progress-track"><view class="progress-fill" style="width: {{item.percent}}%;"></view></view>
+      <view class="muted progress-date">{{item.date}}</view>
+    </view>
+  </view>
+</view>

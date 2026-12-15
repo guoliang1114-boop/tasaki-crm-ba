@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>企微端 · 跟进记录</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(/_blob/ee24d5b84afaf456046929223d34209c) format('woff2');font-weight:400}
+body{margin:0}
+a{color:#323232;text-decoration:none}
+</style>
+</helmet>
+<div style="width:390px;height:1180px;box-sizing:border-box;position:relative;background:#F7F7F7;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;overflow:hidden">
+  <header style="height:52px;display:flex;align-items:center;justify-content:center;position:relative;background:#FFFFFF;border-bottom:1px solid #EEEEEE">
+    <a href="WeCom_Customer.dc.html" aria-label="返回" style="position:absolute;left:6px;top:4px;width:44px;height:44px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#323232" stroke-width="1.5" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <h1 style="margin:0;font-size:16px;font-weight:400">写跟进 · 陈女士</h1>
+  </header>
+
+  <section style="background:#FFFFFF;padding:16px 20px 20px">
+    <div style="font-size:12px;color:#737373">跟进方式</div>
+    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px">
+      <sc-for list="{{ways}}" as="w" hint-placeholder-count="4"><button type="button" aria-pressed="{{w.on}}" onClick="{{w.pick}}" style="{{w.style}}">{{w.label}}</button></sc-for>
+    </div>
+    <label style="display:block;font-size:12px;color:#737373;margin-top:20px">跟进内容
+      <textarea rows="4" style="display:block;width:100%;box-sizing:border-box;margin-top:8px;padding:10px 12px;border:1px solid #E1E1E1;border-radius:0;font-family:inherit;font-size:14px;line-height:22px;color:#323232;resize:none">纪念日前致电，客户对 balance 新款耳环感兴趣，周六下午到店试戴。</textarea>
+    </label>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+      <span style="font-size:12px;padding:4px 10px;background:#F5F5F5">#有购买意向</span><span style="font-size:12px;padding:4px 10px;background:#F5F5F5">#预约到店</span><span style="font-size:12px;padding:4px 10px;border:1px dashed #A5A5A5;color:#737373">+ 话题</span>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:20px">
+      <label style="font-size:12px;color:#737373">下次跟进<input type="text" value="12 月 13 日 14:00" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;height:34px;border:0;border-bottom:1px solid #A5A5A5;font-family:inherit;font-size:14px;color:#323232;background:none;outline:none"></label>
+      <label style="font-size:12px;color:#737373">提醒方式<select style="display:block;width:100%;margin-top:4px;height:34px;border:0;border-bottom:1px solid #A5A5A5;border-radius:0;font-family:inherit;font-size:14px;color:#323232;background:none"><option>提前 1 小时</option><option>当天 9:00</option></select></label>
+    </div>
+    <button type="button" style="margin-top:20px;width:100%;height:44px;border:1px solid #323232;background:#323232;color:#FFFFFF;border-radius:0;font-family:inherit;font-size:15px">保存跟进</button>
+  </section>
+
+  <section style="margin-top:10px;background:#FFFFFF;padding:16px 20px">
+    <h2 style="margin:0;font-size:15px;font-weight:400">历史跟进</h2>
+    <ol style="list-style:none;margin:14px 0 0;padding:0 0 0 18px;border-left:1px solid #E1E1E1">
+      <li style="position:relative;padding-bottom:18px"><span aria-hidden="true" style="position:absolute;left:-23px;top:4px;width:9px;height:9px;border-radius:50%;background:#323232"></span><div style="font-size:12px;color:#737373">11-20 · 企微消息 · 王瑶</div><div style="font-size:14px;line-height:22px;margin-top:3px">询问 balance 项链现货，已为客户预留至 11-30。</div></li>
+      <li style="position:relative;padding-bottom:18px"><span aria-hidden="true" style="position:absolute;left:-23px;top:4px;width:9px;height:9px;border-radius:50%;background:#FFFFFF;border:1px solid #323232;box-sizing:border-box"></span><div style="font-size:12px;color:#737373">10-02 · 电话 · 王瑶</div><div style="font-size:14px;line-height:22px;margin-top:3px">国庆问候；客户提到女儿明年升学，考虑礼物。</div></li>
+      <li style="position:relative;padding-bottom:6px"><span aria-hidden="true" style="position:absolute;left:-23px;top:4px;width:9px;height:9px;border-radius:50%;background:#FFFFFF;border:1px solid #323232;box-sizing:border-box"></span><div style="font-size:12px;color:#737373">09-14 · 到店 · 王瑶</div><div style="font-size:14px;line-height:22px;margin-top:3px">珍珠项链重穿保养，核销年度礼遇。</div></li>
+    </ol>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { w: 1 }; }
+  renderVals() {
+    const ways = ['企微消息', '电话', '到店', '其他'].map((label, i) => {
+      const on = this.state.w === i;
+      return { label, on: String(on), pick: () => this.setState({ w: i }),
+        style: 'font-family:inherit;font-size:13px;height:40px;border-radius:0;cursor:pointer;' + (on ? 'background:#323232;color:#FFFFFF;border:1px solid #323232' : 'background:#FFFFFF;color:#323232;border:1px solid #E1E1E1') };
+    });
+    return { ways };
+  }
+}
+</script>
+</body>
+</html>

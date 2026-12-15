@@ -1,0 +1,43 @@
+<view wx:if="{{checking}}" class="page"><view class="feedback neutral">正在验证登录会话…</view></view>
+<block wx:else>
+  <view class="welcome-hero">
+    <view class="wordmark">TASAKI</view>
+    <view class="title">BA 工作台</view>
+    <view class="muted welcome-audience">正式工作台仅限内部员工使用</view>
+    <navigator class="button primary welcome-action" url="/pages/employee-login/index">员工登录</navigator>
+    <button class="button demo-entry" bindtap="startDemo">免登录体验工作台</button>
+    <view class="demo-caption">使用虚构资料练习建档、跟进和签到，退出体验后清空。</view>
+  </view>
+  <view class="page welcome-content">
+    <view wx:if="{{error}}" class="feedback error">{{error}}</view>
+    <view class="panel welcome-overview">
+      <view class="heading">工作台功能</view>
+      <view class="row welcome-feature">
+        <image class="welcome-icon" src="/assets/navigation/new-customer.png" mode="aspectFit" />
+        <view class="row-grow">
+          <view>客户档案</view>
+          <view class="muted row-meta">新客建档、查找客户和查看档案</view>
+        </view>
+      </view>
+      <view class="row welcome-feature">
+        <image class="welcome-icon" src="/assets/navigation/events-active.png" mode="aspectFit" />
+        <view class="row-grow">
+          <view>活动与签到</view>
+          <view class="muted row-meta">查看邀约回执，扫码核销签到</view>
+        </view>
+      </view>
+      <view class="row welcome-feature">
+        <image class="welcome-icon" src="/assets/navigation/customers-active.png" mode="aspectFit" />
+        <view class="row-grow">
+          <view>客户跟进</view>
+          <view class="muted row-meta">联系客户并记录沟通结果</view>
+        </view>
+      </view>
+    </view>
+    <view class="muted welcome-help">如需开通 BA 账号，请联系门店管理员</view>
+    <view class="welcome-links">
+      <navigator url="/pages/service-agreement/index">用户服务协议</navigator>
+      <navigator url="/pages/privacy-policy/index">隐私政策</navigator>
+    </view>
+  </view>
+</block>

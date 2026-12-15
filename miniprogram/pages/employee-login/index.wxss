@@ -1,0 +1,6 @@
+.login-page { padding: 72rpx 42rpx 64rpx; }
+.login-panel { padding: 48rpx 40rpx; border-bottom: 6rpx solid var(--mint); }
+.login-panel .wordmark { margin-bottom: 32rpx; }
+.login-audience { margin: 12rpx 0 32rpx; }
+.login-panel .feedback { margin: 22rpx 0 0; }
+.login-panel .login-submit { margin: 32rpx 0 0; width: 100%; }

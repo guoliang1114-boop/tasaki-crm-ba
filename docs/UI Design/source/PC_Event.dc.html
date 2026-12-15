@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>PC 端 · 活动 RSVP 看板</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(/_blob/ee24d5b84afaf456046929223d34209c) format('woff2');font-weight:400}
+@font-face{font-family:'Tasaki Sans';src:url(/_blob/7e431478356e4f6a1bda7c1e83bc5e66) format('woff2');font-weight:700}
+@font-face{font-family:'Tasaki Serif';src:url(/_blob/5ccd7c9a1296218467017d9d42da185c) format('woff2');font-weight:400}
+body{margin:0}
+a{color:#323232;text-decoration:none}a:hover{color:#1A1A1A;text-decoration:underline}
+</style>
+</helmet>
+<div style="min-height:1000px;background:#F7F7F7;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;font-size:14px">
+
+  <header style="height:64px;box-sizing:border-box;background:#FFFFFF;border-bottom:3px solid #E3F0EA;display:flex;align-items:center;gap:24px;padding:0 24px">
+    <div style="display:flex;align-items:baseline;gap:12px"><span style="font-family:'Tasaki Serif',serif;font-size:22px;letter-spacing:0.3em">TASAKI</span><span style="font-size:12px;letter-spacing:0.2em;color:#737373">CRM</span></div>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px"><span aria-hidden="true" style="width:28px;height:28px;border-radius:50%;background:#E3F0EA;display:flex;align-items:center;justify-content:center;font-size:12px">林</span>林佳 · CRM 运营</div>
+  </header>
+
+  <div style="display:flex;flex-wrap:wrap;align-items:stretch">
+    <div style="flex:1 1 220px;max-width:220px;background:#FFFFFF"><dc-import name="PC_Nav" active="PC_Events" hint-size="220px,936px"></dc-import></div>
+
+    <main style="flex:999 1 560px;min-width:0;padding:24px;box-sizing:border-box">
+      <div style="font-size:12px;color:#737373"><a href="PC_Events.dc.html" style="color:#737373">活动管理</a> / 珠韵华章</div>
+      <div style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:8px">
+        <div>
+          <h1 style="margin:0;font-size:24px;font-weight:400">珠韵华章 · 新系列私享鉴赏会 <span style="font-size:12px;padding:2px 8px;background:#E3F0EA;vertical-align:4px">邀约中</span></h1>
+          <div style="font-size:13px;color:#737373;margin-top:6px">2026-12-20 14:00–17:00 · 上海恒隆广场精品店 · 容量 80 人 · 人群包「沪 VIC + 珍珠偏好」</div>
+        </div>
+        <div style="display:flex;gap:12px">
+          <button type="button" style="font-family:inherit;font-size:14px;height:40px;padding:0 18px;background:#FFFFFF;border:1px solid #323232;color:#323232;border-radius:0">导出名单</button>
+          <button type="button" style="font-family:inherit;font-size:14px;height:40px;padding:0 18px;background:#323232;border:1px solid #323232;color:#FFFFFF;border-radius:0">提醒未回执</button>
+        </div>
+      </div>
+
+      <!-- KPIs -->
+      <section aria-label="关键指标" style="margin-top:20px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px">
+        <div style="background:#FFFFFF;padding:20px 24px"><div style="font-size:12px;color:#737373">已邀约</div><div style="font-size:32px;margin-top:6px;font-variant-numeric:tabular-nums">120</div><div style="font-size:12px;color:#737373;margin-top:4px">送达 118 · 频控拦截 2</div></div>
+        <div style="background:#FFFFFF;padding:20px 24px"><div style="font-size:12px;color:#737373">已回执</div><div style="font-size:32px;margin-top:6px;font-variant-numeric:tabular-nums">86</div><div style="font-size:12px;color:#3E7D62;margin-top:4px">回执率 72.9%</div></div>
+        <div style="background:#FFFFFF;padding:20px 24px"><div style="font-size:12px;color:#737373">确认出席（含同伴）</div><div style="font-size:32px;margin-top:6px;font-variant-numeric:tabular-nums">64 <span style="font-size:16px;color:#737373">+ 18</span></div><div style="font-size:12px;color:#B70000;margin-top:4px">超出容量 2 人 · 需候补</div></div>
+        <div style="background:#FFFFFF;padding:20px 24px"><div style="font-size:12px;color:#737373">未回执</div><div style="font-size:32px;margin-top:6px;font-variant-numeric:tabular-nums">32</div><div style="font-size:12px;color:#737373;margin-top:4px">已超 48 小时 21 位</div></div>
+      </section>
+
+      <div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:16px">
+        <!-- Funnel -->
+        <section style="flex:1 1 420px;min-width:0;background:#FFFFFF;padding:20px 24px">
+          <h2 style="margin:0;font-size:16px;font-weight:400">邀约漏斗</h2>
+          <div style="margin-top:16px;display:flex;flex-direction:column;gap:12px">
+            <sc-for list="{{funnel}}" as="f" hint-placeholder-count="5">
+              <div style="display:grid;grid-template-columns:88px 1fr 96px;align-items:center;gap:12px;font-size:13px">
+                <span style="color:#737373">{{f.label}}</span>
+                <span style="height:24px;background:#F5F5F5;display:block"><span style="{{f.bar}}"></span></span>
+                <span style="text-align:right;font-variant-numeric:tabular-nums">{{f.value}} <span style="color:#737373;font-size:12px">{{f.rate}}</span></span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="font-size:12px;color:#737373;margin-top:14px">签到与转化将于活动当天开始统计</div>
+        </section>
+
+        <!-- By BA -->
+        <section style="flex:1 1 420px;min-width:0;background:#FFFFFF;padding:20px 24px">
+          <h2 style="margin:0;font-size:16px;font-weight:400">BA 跟进进度</h2>
+          <table style="width:100%;border-collapse:collapse;margin-top:12px;font-size:13px">
+            <thead><tr style="background:#F5F5F5;color:#737373;font-size:12px;text-align:left"><th style="padding:10px 12px;font-weight:400">BA</th><th style="padding:10px 12px;font-weight:400;text-align:right">邀约</th><th style="padding:10px 12px;font-weight:400;text-align:right">回执</th><th style="padding:10px 12px;font-weight:400;text-align:right">未回执</th></tr></thead>
+            <tbody>
+              <tr><td style="padding:10px 12px;border-bottom:1px solid #EEEEEE">王瑶</td><td style="padding:10px 12px;border-bottom:1px solid #EEEEEE;text-align:right">20</td><td style="padding:10px 12px;border-bottom:1px solid #EEEEEE;text-align:right">12</td><td style="padding:10px 12px;border-bottom:1px solid #EEEEEE;text-align:right">8</td></tr>
+              <tr><td style="padding:10px 12px;border-bottom:1px solid #EEEEEE">许雯</td><td style="padding:10px 12px;border-bottom:1px solid #EEEEEE;text-align:right">34</td><td style="padding:10px 12px;border-bottom:1px solid #EEEEEE;text-align:right">29</td><td style="padding:10px 12px;border-bottom:1px solid #EEEEEE;text-align:right">5</td></tr>
+              <tr><td style="padding:10px 12px;border-bottom:1px solid #EEEEEE">高娜</td><td style="padding:10px 12px;border-bottom:1px solid #EEEEEE;text-align:right">38</td><td style="padding:10px 12px;border-bottom:1px solid #EEEEEE;text-align:right">27</td><td style="padding:10px 12px;border-bottom:1px solid #EEEEEE;text-align:right">11</td></tr>
+              <tr><td style="padding:10px 12px;border-bottom:1px solid #EEEEEE">徐琪</td><td style="padding:10px 12px;border-bottom:1px solid #EEEEEE;text-align:right">28</td><td style="padding:10px 12px;border-bottom:1px solid #EEEEEE;text-align:right">18</td><td style="padding:10px 12px;border-bottom:1px solid #EEEEEE;text-align:right">8</td></tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+
+      <!-- Guest list -->
+      <section style="margin-top:16px;background:#FFFFFF;padding:20px 24px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+          <h2 style="margin:0;font-size:16px;font-weight:400">宾客名单</h2>
+          <div role="tablist" style="display:flex;gap:20px;font-size:13px">
+            <span style="border-bottom:2px solid #323232;padding-bottom:4px">全部 120</span><span style="color:#737373">出席 64</span><span style="color:#737373">待定 9</span><span style="color:#737373">婉拒 13</span><span style="color:#737373">未回执 32</span><span style="color:#737373">候补 2</span>
+          </div>
+        </div>
+        <div style="overflow-x:auto;margin-top:12px">
+          <table style="width:100%;min-width:760px;border-collapse:collapse;font-size:14px">
+            <thead><tr style="background:#F5F5F5;color:#737373;font-size:12px;text-align:left"><th style="padding:10px 16px;font-weight:400">客户</th><th style="padding:10px 16px;font-weight:400">BA</th><th style="padding:10px 16px;font-weight:400">回执</th><th style="padding:10px 16px;font-weight:400">同伴</th><th style="padding:10px 16px;font-weight:400">回执时间</th><th style="padding:10px 16px;font-weight:400;text-align:right">操作</th></tr></thead>
+            <tbody>
+              <tr><td style="padding:14px 16px;border-bottom:1px solid #EEEEEE">陈女士 <span style="font-size:11px;color:#7A6432;border:1px solid #B59A5B;padding:1px 5px">VIC</span></td><td style="padding:14px 16px;border-bottom:1px solid #EEEEEE">王瑶</td><td style="padding:14px 16px;border-bottom:1px solid #EEEEEE"><span style="font-size:12px;padding:2px 8px;background:#E6F0EB;color:#2F6650">出席</span></td><td style="padding:14px 16px;border-bottom:1px solid #EEEEEE">1</td><td style="padding:14px 16px;border-bottom:1px solid #EEEEEE;color:#737373">12-05 20:14</td><td style="padding:14px 16px;border-bottom:1px solid #EEEEEE;text-align:right"><a href="#" style="font-size:13px">查看</a></td></tr>
+              <tr><td style="padding:14px 16px;border-bottom:1px solid #EEEEEE">刘女士 <span style="font-size:11px;color:#7A6432;border:1px solid #B59A5B;padding:1px 5px">VIC</span></td><td style="padding:14px 16px;border-bottom:1px solid #EEEEEE">许雯</td><td style="padding:14px 16px;border-bottom:1px solid #EEEEEE"><span style="font-size:12px;padding:2px 8px;background:#F7EFE0;color:#7D5A1A">待定</span></td><td style="padding:14px 16px;border-bottom:1px solid #EEEEEE">—</td><td style="padding:14px 16px;border-bottom:1px solid #EEEEEE;color:#737373">12-06 11:02</td><td style="padding:14px 16px;border-bottom:1px solid #EEEEEE;text-align:right"><a href="#" style="font-size:13px">查看</a></td></tr>
+              <tr><td style="padding:14px 16px;border-bottom:1px solid #EEEEEE">李先生</td><td style="padding:14px 16px;border-bottom:1px solid #EEEEEE">王瑶</td><td style="padding:14px 16px;border-bottom:1px solid #EEEEEE"><span style="font-size:12px;padding:2px 8px;border:1px solid #E1E1E1;color:#737373">未回执 · 52h</span></td><td style="padding:14px 16px;border-bottom:1px solid #EEEEEE">—</td><td style="padding:14px 16px;border-bottom:1px solid #EEEEEE;color:#737373">—</td><td style="padding:14px 16px;border-bottom:1px solid #EEEEEE;text-align:right"><a href="#" style="font-size:13px">提醒 BA</a></td></tr>
+              <tr><td style="padding:14px 16px;border-bottom:1px solid #EEEEEE">吴女士</td><td style="padding:14px 16px;border-bottom:1px solid #EEEEEE">高娜</td><td style="padding:14px 16px;border-bottom:1px solid #EEEEEE"><span style="font-size:12px;padding:2px 8px;background:#F5F5F5;color:#737373">婉拒</span></td><td style="padding:14px 16px;border-bottom:1px solid #EEEEEE">—</td><td style="padding:14px 16px;border-bottom:1px solid #EEEEEE;color:#737373">12-04 09:40</td><td style="padding:14px 16px;border-bottom:1px solid #EEEEEE;text-align:right"><a href="#" style="font-size:13px">查看</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const steps = [['已邀约', 120], ['已送达', 118], ['已回执', 86], ['确认出席', 64], ['已签到', 0]];
+    const funnel = steps.map(([label, v], i) => ({
+      label, value: i === 4 ? '—' : String(v), rate: i === 0 || i === 4 ? '' : Math.round(v / 120 * 100) + '%',
+      bar: 'display:block;height:24px;width:' + (v / 120 * 100) + '%;background:' + (i === 3 ? '#323232' : '#A5A5A5')
+    }));
+    return { funnel };
+  }
+}
+</script>
+</body>
+</html>

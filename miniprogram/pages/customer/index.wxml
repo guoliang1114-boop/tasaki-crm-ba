@@ -1,0 +1,75 @@
+<view wx:if="{{demo}}" class="demo-banner">体验模式 · 仅显示虚构资料</view>
+<view wx:if="{{customer && profile}}" class="hero profile-hero">
+  <view class="row-main">
+    <text class="avatar avatar-large">{{customer.initial}}</text>
+    <view class="row-grow">
+      <view class="title">{{customer.name}}<text wx:if="{{customer.badge}}" class="badge badge-tier {{customer.badge === 'VIC' ? 'badge-gold' : ''}}">{{customer.badge}}</text></view>
+      <view wx:if="{{customer.phone}}" class="muted row-meta">{{customer.phone}}</view>
+    </view>
+  </view>
+  <view class="stats profile-stats">
+    <view class="stat"><view class="metric">{{profile.total}}</view><text class="muted stat-label">累计消费</text></view>
+    <view class="stat"><view class="metric">{{profile.orders}}</view><text class="muted stat-label">消费笔数</text></view>
+    <view class="stat"><view class="metric profile-date">{{profile.recent}}</view><text class="muted stat-label">最近消费</text></view>
+  </view>
+</view>
+<scroll-view wx:if="{{profile}}" class="line-tabs" scroll-x enhanced show-scrollbar="{{false}}">
+  <view class="line-tabs-inner">
+    <button wx:for="{{tabs}}" wx:key="id" class="line-tab {{tab === item.id ? 'active' : ''}}" bindtap="pickTab" data-id="{{item.id}}" aria-pressed="{{tab === item.id}}">{{item.label}}</button>
+  </view>
+</scroll-view>
+<view class="page-flush {{customer && profile ? 'with-dock' : ''}}">
+  <view wx:if="{{loading && !profile}}" class="feedback neutral">正在加载客户档案…</view>
+  <view wx:if="{{error}}" class="feedback error" bindtap="load">{{error}} 点此重试。</view>
+  <block wx:if="{{customer && profile}}">
+    <block wx:if="{{tab === 'overview'}}">
+      <view class="panel-full">
+        <view class="heading">偏好画像</view>
+        <view wx:if="{{profile.tags.length}}" class="profile-tags">
+          <text wx:for="{{profile.tags}}" wx:key="id" class="profile-tag">{{item.name}}</text>
+        </view>
+        <view wx:else class="muted">暂无标签</view>
+      </view>
+      <view class="panel-full">
+        <view class="heading">纪念日</view>
+        <view class="row"><text>生日</text><text class="muted">{{customer.birthdayLabel}}</text></view>
+        <view wx:if="{{customer.notes}}" class="field">
+          <view class="heading">客户备注</view><view class="muted code-note">{{customer.notes}}</view>
+        </view>
+      </view>
+    </block>
+    <view wx:if="{{tab === 'purchases'}}" class="panel-full">
+      <view class="heading">消费记录</view>
+      <view wx:if="{{!profile.purchases.length}}" class="muted">暂无消费记录。</view>
+      <view class="row" wx:for="{{profile.purchases}}" wx:key="id">
+        <view class="row-grow"><view>{{item.item_name}}</view><view class="muted row-meta">{{item.date}}<text wx:if="{{item.store}}"> · {{item.store}}</text></view></view>
+        <text class="row-side">{{item.money}}</text>
+      </view>
+    </view>
+    <view wx:if="{{tab === 'services'}}" class="panel-full">
+      <view class="heading">服务记录</view>
+      <view wx:if="{{!profile.services.length}}" class="muted">暂无服务记录。</view>
+      <view class="row" wx:for="{{profile.services}}" wx:key="id">
+        <view class="row-grow"><view>{{item.service}}</view><view class="muted row-meta">{{item.date}}<text wx:if="{{item.store}}"> · {{item.store}}</text></view></view>
+        <text class="row-side muted">{{item.label}}</text>
+      </view>
+    </view>
+    <view wx:if="{{tab === 'overview' || tab === 'timeline'}}" class="panel-full">
+      <view class="heading">互动时间线</view>
+      <view wx:if="{{!profile.timeline.length}}" class="muted">暂无互动记录。</view>
+      <view wx:else class="timeline">
+        <block wx:for="{{profile.timeline}}" wx:key="key">
+          <view class="timeline-item" wx:if="{{tab === 'timeline' || index < 4}}">
+            <view class="timeline-dot" aria-hidden="true"></view>
+            <view class="muted">{{item.date}} · {{item.label}}</view>
+            <view class="code-note timeline-content">{{item.title}}</view>
+          </view>
+        </block>
+      </view>
+    </view>
+  </block>
+</view>
+<view wx:if="{{customer && profile}}" class="dock customer-actions">
+  <navigator class="button {{demo ? 'primary' : ''}}" url="/pages/contact/index?id={{id}}">话术与跟进</navigator>
+  <button wx:if="{{!demo}}" class="button primary" bindtap="chat" loading="{{opening}}" disabled="{{opening}}">{{opening ? '正在打开' : '企微聊天'}}</button>
+</view>

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>企微端 · 客户建档</title>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(../fonts/TasakiSans-Regular.woff2) format('woff2');font-weight:400}
+body{margin:0}
+a{color:#323232;text-decoration:none}
+.fl{display:block;font-size:12px;color:#737373;margin-top:20px}
+.fl input,.fl select{display:block;width:100%;box-sizing:border-box;margin-top:4px;height:36px;border:0;border-bottom:1px solid #A5A5A5;border-radius:0;font-family:inherit;font-size:15px;color:#323232;background:none;outline:none;padding:0}
+.req{color:#B70000}
+</style>
+<script src="support.js"></script>
+</head>
+<body>
+<template id="dc-tpl">
+<div style="width:390px;height:1180px;box-sizing:border-box;position:relative;background:#FFFFFF;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;overflow:hidden">
+  <header style="height:52px;display:flex;align-items:center;justify-content:center;position:relative;border-bottom:1px solid #EEEEEE">
+    <a href="WeCom_Customers.dc.html" aria-label="返回" style="position:absolute;left:6px;top:4px;width:44px;height:44px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#323232" stroke-width="1.5" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <h1 style="margin:0;font-size:16px;font-weight:400">新客建档</h1>
+  </header>
+
+  <section style="padding:4px 24px 0">
+    <div style="display:flex;align-items:flex-end;gap:12px">
+      <label class="fl" style="flex:1">手机号 <span class="req">*</span><input type="tel" value="{{phone}}" aria-describedby="dupmsg"></label>
+      <div role="group" aria-label="演示查重结果" style="display:flex;gap:6px">
+        <button type="button" onClick="{{setNew}}" style="font-family:inherit;font-size:12px;height:32px;padding:0 10px;border-radius:0;border:1px solid #E1E1E1;background:#FFFFFF;color:#323232">新号码</button>
+        <button type="button" onClick="{{setDup}}" style="font-family:inherit;font-size:12px;height:32px;padding:0 10px;border-radius:0;border:1px solid #E1E1E1;background:#FFFFFF;color:#323232">已存在</button>
+      </div>
+    </div>
+    <template data-if value="{{dup}}" hint-placeholder-val="{{ false }}">
+      <div id="dupmsg" role="alert" style="margin-top:12px;padding:14px 16px;background:#FAE5E5;font-size:13px;line-height:20px">
+        <div style="color:#B70000">该手机号已建档</div>
+        <div style="color:#323232;margin-top:4px">刘女士 · VIC · 归属 北京 SKP / 张晴</div>
+        <div style="display:flex;gap:16px;margin-top:10px"><a href="#" style="border-bottom:1px solid #323232">申请协同服务</a><a href="#" style="color:#737373">查看建档规则</a></div>
+      </div>
+    </template>
+    <template data-if value="{{notDup}}" hint-placeholder-val="{{ true }}">
+      <div id="dupmsg" style="margin-top:10px;font-size:12px;color:#3E7D62;display:flex;align-items:center;gap:6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3E7D62" stroke-width="2" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>未找到重复档案，可继续建档</div>
+    </template>
+
+    <div role="radiogroup" aria-label="称呼" style="display:flex;gap:24px;margin-top:24px;font-size:14px">
+      <label style="display:flex;gap:8px;align-items:center"><input type="radio" name="t" checked style="accent-color:#323232;width:16px;height:16px">女士</label>
+      <label style="display:flex;gap:8px;align-items:center"><input type="radio" name="t" style="accent-color:#323232;width:16px;height:16px">先生</label>
+    </div>
+    <label class="fl">姓氏 <span class="req">*</span><input type="text" value="何"></label>
+    <label class="fl">客户来源<select><option>自然到店</option><option>老客转介绍</option><option>品牌活动</option><option>线上预约</option></select></label>
+
+    <div style="font-size:12px;color:#737373;margin-top:24px">购买意向（可多选）</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+      <template data-for list="{{intents}}" as="p" hint-placeholder-count="6"><button type="button" aria-pressed="{{p.on}}" onClick="{{p.toggle}}" style="{{p.style}}">{{p.label}}</button></template>
+    </div>
+    <label class="fl">预算区间<select><option>¥20,000 – ¥50,000</option><option>¥50,000 – ¥100,000</option><option>¥100,000 以上</option></select></label>
+    <label class="fl">备注<input type="text" value="明年 5 月婚期，喜欢简约款"></label>
+  </section>
+
+  <div style="position:absolute;left:0;right:0;bottom:0;padding:12px 24px 24px;background:#FFFFFF;box-shadow:0 -1px 0 #EEEEEE">
+    <button type="button" disabled="{{dup}}" style="{{saveStyle}}">保存并发送入会邀请</button>
+    <div style="font-size:11px;color:#737373;text-align:center;margin-top:8px">保存后客户将收到小程序入会卡片，授权后完成建档</div>
+  </div>
+</div>
+</template>
+<script type="text/x-dc" id="dc-logic" data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { dup: false, on: { 1: 1 } }; }
+  renderVals() {
+    const dup = this.state.dup;
+    const labels = ['珍珠', '婚戒', '订婚戒指', '礼赠', '钻石', '保养'];
+    const intents = labels.map((label, i) => {
+      const on = !!this.state.on[i];
+      return { label, on: String(on), toggle: () => { const s = Object.assign({}, this.state.on); if (s[i]) delete s[i]; else s[i] = 1; this.setState({ on: s }); },
+        style: 'font-family:inherit;font-size:13px;height:34px;padding:0 14px;border-radius:0;cursor:pointer;' + (on ? 'background:#323232;color:#FFFFFF;border:1px solid #323232' : 'background:#FFFFFF;color:#323232;border:1px solid #E1E1E1') };
+    });
+    return {
+      dup, notDup: !dup, intents, phone: dup ? '139 1102 8890' : '186 2177 4031',
+      setDup: () => this.setState({ dup: true }), setNew: () => this.setState({ dup: false }),
+      saveStyle: 'width:100%;height:48px;border:1px solid #323232;background:#323232;color:#FFFFFF;border-radius:0;font-family:inherit;font-size:15px;opacity:' + (dup ? '0.4' : '1')
+    };
+  }
+}
+</script>
+<div id="dc-root"></div>
+</body>
+</html>

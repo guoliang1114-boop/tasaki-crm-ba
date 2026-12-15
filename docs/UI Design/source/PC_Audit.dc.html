@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>PC 端 · 审计日志</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(/_blob/ee24d5b84afaf456046929223d34209c) format('woff2');font-weight:400}
+@font-face{font-family:'Tasaki Sans';src:url(/_blob/7e431478356e4f6a1bda7c1e83bc5e66) format('woff2');font-weight:700}
+@font-face{font-family:'Tasaki Serif';src:url(/_blob/5ccd7c9a1296218467017d9d42da185c) format('woff2');font-weight:400}
+body{margin:0}
+a{color:#323232;text-decoration:none}a:hover{color:#1A1A1A;text-decoration:underline}
+.b{font-family:inherit;font-size:14px;height:36px;padding:0 16px;border-radius:0;cursor:pointer;background:#FFFFFF;border:1px solid #323232;color:#323232;white-space:nowrap}
+.bp{background:#323232;color:#FFFFFF}
+.cd{background:#FFFFFF;padding:20px 24px;box-sizing:border-box}
+.t{width:100%;border-collapse:collapse;font-size:14px}
+.t th{background:#F5F5F5;color:#737373;font-size:12px;font-weight:400;text-align:left;padding:10px 16px;white-space:nowrap}
+.t td{padding:12px 16px;border-bottom:1px solid #EEEEEE;vertical-align:middle}
+.tg{display:inline-block;font-size:12px;padding:2px 8px;background:#F5F5F5;white-space:nowrap}
+.f{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#737373}
+.f input,.f select,.f textarea{height:34px;box-sizing:border-box;border:1px solid #E1E1E1;border-radius:0;font-family:inherit;font-size:13px;color:#323232;padding:0 10px;background:#FFFFFF}
+.sub{font-size:12px;color:#737373}
+</style>
+</helmet>
+<div style="min-height:1000px;background:#F7F7F7;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;font-size:14px">
+  <header style="height:64px;box-sizing:border-box;background:#FFFFFF;border-bottom:3px solid #E3F0EA;display:flex;align-items:center;gap:24px;padding:0 24px">
+    <div style="display:flex;align-items:baseline;gap:12px"><span style="font-family:'Tasaki Serif',serif;font-size:22px;letter-spacing:0.3em">TASAKI</span><span style="font-size:12px;letter-spacing:0.2em;color:#737373">CRM</span></div>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px"><span aria-hidden="true" style="width:28px;height:28px;border-radius:50%;background:#E3F0EA;display:flex;align-items:center;justify-content:center;font-size:12px">林</span>林佳 · CRM 运营</div>
+  </header>
+  <div style="display:flex;flex-wrap:wrap;align-items:stretch">
+    <div style="flex:1 1 220px;max-width:220px;background:#FFFFFF"><dc-import name="PC_Nav" active="PC_Audit" hint-size="220px,936px"></dc-import></div>
+    <main style="flex:999 1 560px;min-width:0;padding:24px;box-sizing:border-box">
+<div class="sub">系统设置 / 审计日志</div>
+<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:8px">
+  <h1 style="margin:0;font-size:24px;font-weight:400">审计日志</h1>
+  <button type="button" class="b">导出日志</button>
+</div>
+
+<section class="cd" style="margin-top:20px;display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-end">
+  <label class="f" style="width:200px">时间<select><option>近 7 天</option><option>近 30 天</option></select></label>
+  <label class="f" style="width:200px">操作人<input placeholder="姓名 / 账号"></label>
+  <label class="f" style="width:200px">风险等级<select><option>全部</option><option>高</option><option>中</option></select></label>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <sc-for list="{{chips}}" as="c" hint-placeholder-count="5"><button type="button" aria-pressed="{{c.on}}" onClick="{{c.pick}}" style="{{c.style}}">{{c.label}}</button></sc-for>
+  </div>
+</section>
+
+<section class="cd" style="padding:0;margin-top:16px">
+  <div style="overflow-x:auto"><table class="t" style="min-width:900px">
+    <thead><tr><th style="padding-left:24px">时间</th><th>操作人</th><th>动作</th><th>对象</th><th>详情</th><th>风险</th><th style="padding-right:24px">IP</th></tr></thead>
+    <tbody>
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+        <tr><td style="padding-left:24px;white-space:nowrap;font-variant-numeric:tabular-nums">{{r.t}}</td><td>{{r.who}}</td><td><span class="tg">{{r.act}}</span></td><td>{{r.obj}}</td><td class="sub" style="font-size:13px">{{r.detail}}</td><td><span style="{{r.riskStyle}}">{{r.risk}}</span></td><td class="sub" style="font-size:13px;padding-right:24px">{{r.ip}}</td></tr>
+      </sc-for>
+    </tbody>
+  </table></div>
+  <div style="padding:14px 24px;font-size:12px;color:#737373">日志保留 3 年，不可修改或删除</div>
+</section>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { f: '全部' }; }
+  renderVals() {
+    const d = [
+      ['12-08 10:12', '林佳', '导出客户', '人群包「沪 VIC + 珍珠偏好」', '1,284 条 · 含手机号脱敏', '高', '10.2.**.18'],
+      ['12-08 09:40', '王瑶', '查看手机号', '陈思雨 M8800 1234 5678', '客户 360° 详情', '中', '10.2.**.45'],
+      ['12-07 18:22', '高敏', '修改等级规则', '等级规则 v5（草稿）', 'L2 门槛 ¥50,000 → ¥60,000', '高', '10.2.**.31'],
+      ['12-07 16:05', '林佳', '合并会员', '陈思雨 ⇄ 陈思雨（电商）', '保留 M8800 1234 5678', '高', '10.2.**.18'],
+      ['12-07 11:30', '周岚', '停用账号', 'BA 沈蓉', '64 位客户转交高娜', '中', '10.2.**.27'],
+      ['12-06 15:48', '王瑶', '查看手机号', '李先生 M8800 4410 2276', '企微端客户详情', '中', '移动端'],
+      ['12-06 10:02', '陈蕾', '发布协议', '隐私政策 v3.2', '触发重新授权', '中', '10.2.**.09'],
+      ['12-05 20:14', '系统', '自动打标', '活动出席标签', '64 位客户', '低', '—']
+    ];
+    const kinds = ['全部', '导出客户', '查看手机号', '修改等级规则', '合并会员'];
+    const chips = kinds.map(label => {
+      const on = this.state.f === label;
+      return { label, on: String(on), pick: () => this.setState({ f: label }),
+        style: 'font-family:inherit;font-size:13px;height:34px;padding:0 12px;border-radius:0;cursor:pointer;' + (on ? 'background:#323232;color:#FFFFFF;border:1px solid #323232' : 'background:#FFFFFF;color:#323232;border:1px solid #E1E1E1') };
+    });
+    const rows = d.filter(x => this.state.f === '全部' || x[2] === this.state.f).map(x => ({ t: x[0], who: x[1], act: x[2], obj: x[3], detail: x[4], risk: x[5], ip: x[6],
+      riskStyle: 'display:inline-block;font-size:12px;padding:2px 8px;' + (x[5] === '高' ? 'background:#FAE5E5;color:#B70000' : x[5] === '中' ? 'background:#F7EFE0;color:#7D5A1A' : 'background:#F5F5F5;color:#737373') }));
+    return { chips, rows };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+.account-hero .title { font-size: 39rpx; }
+.account-icon { width: 54rpx; height: 54rpx; }
+.account-section { margin-bottom: 16rpx; }
+.account-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18rpx; margin-bottom: 24rpx; }
+.account-metric { background: #fff; padding: 26rpx 30rpx; }
+.account-metric .metric { margin-top: 10rpx; }
+.store-value { max-width: 75%; text-align: right; }
+.logout-button { width: 100%; }

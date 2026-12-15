@@ -1,0 +1,31 @@
+<view wx:if="{{demo}}" class="demo-banner">体验模式 · 退出体验后清空本次操作</view>
+<view class="hero account-hero">
+  <view wx:if="{{user}}" class="row-main">
+    <view class="avatar avatar-large"><image src="/assets/navigation/account-active.png" mode="aspectFit" class="account-icon" /></view>
+    <view class="row-grow">
+      <view class="title">{{user.display_name}}</view>
+      <view class="muted row-meta">门店导购<text wx:if="{{user.store}}"> · {{user.store}}</text></view>
+      <view class="muted row-meta">{{user.username}}</view>
+    </view>
+  </view>
+  <view wx:else class="title">我的</view>
+</view>
+<view class="page">
+  <view wx:if="{{loading && !user}}" class="feedback neutral">正在加载员工资料…</view>
+  <view wx:if="{{error}}" class="feedback error" bindtap="load">{{error}} 点此重试。</view>
+  <block wx:if="{{stats}}">
+    <view class="heading account-section">客户统计</view>
+    <view class="account-metrics">
+      <view class="account-metric"><view class="muted">名下客户</view><view class="metric">{{stats.customers}}</view></view>
+      <view class="account-metric"><view class="muted">会员</view><view class="metric">{{stats.members}}</view></view>
+      <view class="account-metric"><view class="muted">潜客</view><view class="metric">{{stats.prospects}}</view></view>
+    </view>
+  </block>
+  <view wx:if="{{store}}" class="panel">
+    <view class="heading">我的门店</view>
+    <view class="row"><text>门店</text><text class="row-side muted">{{store.name}}</text></view>
+    <view wx:if="{{store.address}}" class="row"><text>地址</text><text class="muted store-value">{{store.address}}</text></view>
+    <view wx:if="{{store.phone}}" class="row"><text>电话</text><text class="muted store-value">{{store.phone}}</text></view>
+  </view>
+  <button class="button logout-button" bindtap="logout" disabled="{{pending}}" loading="{{pending}}">{{demo ? '退出体验' : '退出登录'}}</button>
+</view>

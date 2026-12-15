@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小程序 · 活动邀请函</title>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(../fonts/TasakiSans-Regular.woff2) format('woff2');font-weight:400}
+@font-face{font-family:'Tasaki Sans';src:url(../fonts/TasakiSans-Bold.woff2) format('woff2');font-weight:700}
+@font-face{font-family:'Tasaki Serif';src:url(../fonts/TasakiSerif-Regular.woff2) format('woff2');font-weight:400}
+@font-face{font-family:'Tasaki Serif';src:url(../fonts/TasakiSerif-Bold.woff2) format('woff2');font-weight:700}
+body{margin:0}
+a{color:#323232;text-decoration:none}a:hover{color:#1A1A1A}
+.dot{position:absolute;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFFFFF,#D8D8DE)}
+</style>
+<script src="support.js"></script>
+</head>
+<body>
+<template id="dc-tpl">
+<div style="width:390px;height:1180px;box-sizing:border-box;position:relative;background:#FFFFFF;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;overflow:hidden">
+
+  <header style="height:56px;display:flex;align-items:center;justify-content:center;position:relative;background:#FFFFFF">
+    <a href="Main.dc.html" aria-label="返回" style="position:absolute;left:8px;top:6px;width:44px;height:44px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#323232" stroke-width="1.5" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <div style="font-family:'Tasaki Serif',serif;font-size:24px;letter-spacing:0.32em;padding-left:0.32em;color:#1A1A1A">TASAKI</div>
+    <div aria-hidden="true" style="position:absolute;right:12px;top:12px;width:87px;height:32px;border-radius:16px;border:1px solid #E1E1E1;display:flex;align-items:center;justify-content:space-around"><span style="font-size:16px;letter-spacing:2px;line-height:1">•••</span><span style="width:1px;height:18px;background:#E1E1E1"></span><span style="width:14px;height:14px;border-radius:50%;border:2px solid #323232;box-sizing:border-box"></span></div>
+  </header>
+
+  <!-- Key visual -->
+  <div style="height:300px;background:#141B24;position:relative;color:#FFFFFF;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:36px;box-sizing:border-box">
+    <span class="dot" style="left:40px;top:40px;width:10px;height:10px"></span><span class="dot" style="left:300px;top:30px;width:12px;height:12px"></span><span class="dot" style="left:120px;top:110px;width:8px;height:8px"></span><span class="dot" style="left:330px;top:150px;width:9px;height:9px"></span><span class="dot" style="left:70px;top:200px;width:12px;height:12px"></span><span class="dot" style="left:240px;top:90px;width:7px;height:7px"></span>
+    <div style="font-size:11px;letter-spacing:0.3em;color:#C9D3DC">PRIVATE VIEWING</div>
+    <h1 style="margin:10px 0 0;font-size:30px;font-weight:400;letter-spacing:0.12em;border-bottom:1px solid #FFFFFF;padding-bottom:6px">珠韵华章</h1>
+    <div style="font-size:13px;color:#C9D3DC;margin-top:12px">新系列私享鉴赏会</div>
+  </div>
+
+  <section style="padding:28px 24px 0">
+    <p style="margin:0;font-size:15px;line-height:26px">尊敬的陈女士：</p>
+    <p style="margin:8px 0 0;font-size:14px;line-height:24px;color:#323232">诚邀您莅临 TASAKI 精品店，先于发布鉴赏「珠韵华章」新系列作品。我们已为您预留席位。</p>
+
+    <dl style="margin:24px 0 0;padding:0;border-top:1px solid #EEEEEE;font-size:14px">
+      <div style="display:flex;padding:14px 0;border-bottom:1px solid #EEEEEE"><dt style="width:72px;color:#737373">时间</dt><dd style="margin:0;flex:1">2026 年 12 月 20 日（周六）14:00–17:00</dd></div>
+      <div style="display:flex;padding:14px 0;border-bottom:1px solid #EEEEEE"><dt style="width:72px;color:#737373">地点</dt><dd style="margin:0;flex:1">上海恒隆广场 TASAKI 精品店<br><a href="#map" style="font-size:12px;color:#737373;border-bottom:1px solid #A5A5A5">查看地图 ›</a></dd></div>
+      <div style="display:flex;padding:14px 0;border-bottom:1px solid #EEEEEE"><dt style="width:72px;color:#737373">接待</dt><dd style="margin:0;flex:1">专属顾问 王瑶</dd></div>
+    </dl>
+  </section>
+
+  <!-- RSVP -->
+  <section style="padding:28px 24px 0">
+    <h2 style="margin:0;font-size:18px;font-weight:400">您的回执</h2>
+    <div role="radiogroup" aria-label="出席意向" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px">
+      <template data-for list="{{opts}}" as="o" hint-placeholder-count="3">
+        <button type="button" role="radio" aria-checked="{{o.on}}" onClick="{{o.pick}}" style="{{o.style}}">{{o.label}}</button>
+      </template>
+    </div>
+
+    <template data-if value="{{attending}}" hint-placeholder-val="{{ true }}">
+      <div style="margin-top:22px;display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-top:1px solid #EEEEEE;border-bottom:1px solid #EEEEEE">
+        <div><div style="font-size:14px">携伴出席（+1）</div><div style="font-size:12px;color:#737373;margin-top:2px">可登记 1 位同伴</div></div>
+        <button type="button" role="switch" aria-checked="{{plusOne}}" aria-label="携伴出席" onClick="{{togglePlus}}" style="{{switchStyle}}"><span style="{{knobStyle}}"></span></button>
+      </div>
+      <template data-if value="{{plusOne}}" hint-placeholder-val="{{ false }}">
+        <label style="display:block;margin-top:18px;font-size:12px;color:#737373">同伴姓名
+          <input type="text" placeholder="请输入同伴姓名" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;height:32px;border:0;border-bottom:1px solid #A5A5A5;font-family:inherit;font-size:14px;color:#323232;outline:none;background:none">
+        </label>
+      </template>
+    </template>
+  </section>
+
+  <!-- Bottom action -->
+  <div style="position:absolute;left:0;right:0;bottom:0;padding:14px 24px 28px;background:#FFFFFF;box-shadow:0 -1px 0 #EEEEEE">
+    <a href="Mini_CheckIn.dc.html" style="display:flex;align-items:center;justify-content:center;height:48px;background:#323232;color:#FFFFFF;font-size:15px;letter-spacing:0.1em">确认回执</a>
+    <div style="font-size:12px;color:#737373;text-align:center;margin-top:10px">回执后可在「我的 › 我的预约」查看签到码</div>
+  </div>
+</div>
+</template>
+<script type="text/x-dc" id="dc-logic" data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { choice: 'yes', plusOne: true }; }
+  renderVals() {
+    const base = 'font-family:inherit;font-size:14px;height:44px;border-radius:0;cursor:pointer;';
+    const opts = [['yes','出席'],['maybe','待定'],['no','婉拒']].map(([id,label]) => {
+      const on = this.state.choice === id;
+      return { label, on: on ? 'true' : 'false', pick: () => this.setState({ choice: id }),
+        style: base + (on ? 'background:#323232;color:#FFFFFF;border:1px solid #323232' : 'background:#FFFFFF;color:#323232;border:1px solid #E1E1E1') };
+    });
+    const p = this.state.plusOne;
+    return {
+      opts, attending: this.state.choice === 'yes', plusOne: p,
+      togglePlus: () => this.setState({ plusOne: !p }),
+      switchStyle: 'width:48px;height:28px;border-radius:100px;border:0;padding:2px;cursor:pointer;display:flex;align-items:center;background:' + (p ? '#323232' : '#E1E1E1') + ';justify-content:' + (p ? 'flex-end' : 'flex-start'),
+      knobStyle: 'width:24px;height:24px;border-radius:50%;background:#FFFFFF;display:block'
+    };
+  }
+}
+</script>
+<div id="dc-root"></div>
+</body>
+</html>

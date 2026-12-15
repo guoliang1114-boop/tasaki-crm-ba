@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小程序 · 消息订阅管理</title>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(../fonts/TasakiSans-Regular.woff2) format('woff2');font-weight:400}
+body{margin:0}
+a{color:#323232;text-decoration:none}
+</style>
+<script src="support.js"></script>
+</head>
+<body>
+<template id="dc-tpl">
+<div style="width:390px;height:1180px;box-sizing:border-box;position:relative;background:#F7F7F7;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;overflow:hidden">
+  <header style="height:56px;display:flex;align-items:center;justify-content:center;position:relative">
+    <a href="Mini_Profile.dc.html" aria-label="返回" style="position:absolute;left:8px;top:6px;width:44px;height:44px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#323232" stroke-width="1.5" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <h1 style="margin:0;font-size:17px;font-weight:400">通知设置</h1>
+    <div aria-hidden="true" style="position:absolute;right:12px;top:12px;width:87px;height:32px;border-radius:16px;border:1px solid #E1E1E1;background:#FFFFFF;display:flex;align-items:center;justify-content:space-around"><span style="font-size:16px;letter-spacing:2px;line-height:1">•••</span><span style="width:1px;height:18px;background:#E1E1E1"></span><span style="width:14px;height:14px;border-radius:50%;border:2px solid #323232;box-sizing:border-box"></span></div>
+  </header>
+
+  <p style="margin:12px 24px 0;font-size:13px;line-height:22px;color:#737373">选择您希望收到的通知。服务类通知（预约、签到）与您的操作相关，建议保持开启。</p>
+
+  <template data-for list="{{groups}}" as="g" hint-placeholder-count="2">
+    <section style="margin:20px 0 0;background:#FFFFFF;padding:4px 24px">
+      <h2 style="margin:0;padding:14px 0 6px;font-size:12px;font-weight:400;letter-spacing:0.1em;color:#737373">{{g.title}}</h2>
+      <template data-for list="{{g.items}}" as="it" hint-placeholder-count="3">
+        <div style="display:flex;align-items:center;gap:16px;padding:16px 0;border-top:1px solid #F0F0F0">
+          <div style="flex:1"><div style="font-size:15px">{{it.label}}</div><div style="font-size:12px;color:#737373;margin-top:4px">{{it.desc}}</div></div>
+          <button type="button" role="switch" aria-checked="{{it.on}}" aria-label="{{it.label}}" onClick="{{it.toggle}}" style="{{it.sw}}"><span style="width:24px;height:24px;border-radius:50%;background:#FFFFFF;display:block"></span></button>
+        </div>
+      </template>
+    </section>
+  </template>
+
+  <section style="margin:20px 0 0;background:#FFFFFF;padding:16px 24px;display:flex;justify-content:space-between;align-items:center;font-size:15px">
+    <span>免打扰时段</span><span style="font-size:13px;color:#737373">22:00 – 次日 9:00 ›</span>
+  </section>
+
+  <p style="margin:24px 24px 0;font-size:12px;line-height:20px;color:#737373">TASAKI 承诺每位会员 7 天内最多收到 2 条推荐类消息。您可随时在此退订，退订即时生效。</p>
+</div>
+</template>
+<script type="text/x-dc" id="dc-logic" data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { off: { 4: 1 } }; }
+  renderVals() {
+    const defs = [
+      ['服务通知', [['预约与到店提醒', '预约确认、改期与前一日提醒'], ['活动签到与回执', '邀请函回执确认、活动当日提醒'], ['订单与售后进度', '保养、维修进度更新']]],
+      ['礼遇与资讯', [['生日与纪念日礼遇', '专属礼遇领取提醒'], ['新品与活动邀请', '新系列发布、品牌活动'], ['品牌故事', '珍珠与工艺故事，每月不超过 1 次']]]
+    ];
+    let k = 0;
+    const groups = defs.map(([title, list]) => ({
+      title,
+      items: list.map(([label, desc]) => {
+        const i = k++, on = !this.state.off[i];
+        return { label, desc, on: String(on),
+          toggle: () => { const s = Object.assign({}, this.state.off); if (s[i]) delete s[i]; else s[i] = 1; this.setState({ off: s }); },
+          sw: 'flex:none;width:48px;height:28px;border-radius:100px;border:0;padding:2px;cursor:pointer;display:flex;align-items:center;background:' + (on ? '#323232' : '#E1E1E1') + ';justify-content:' + (on ? 'flex-end' : 'flex-start') };
+      })
+    }));
+    return { groups };
+  }
+}
+</script>
+<div id="dc-root"></div>
+</body>
+</html>

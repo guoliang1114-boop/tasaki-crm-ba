@@ -12,7 +12,9 @@ function cameraMessage(error: unknown) {
   return '无法启动摄像头，请关闭扫码并重试。';
 }
 
-export function QrScanner({ onRead, onClose }: { onRead: (token: string) => void; onClose: () => void }) {
+export function QrScanner({ onRead, onClose, title = '对准客户签到二维码' }: {
+  onRead: (token: string) => void; onClose: () => void; title?: string;
+}) {
   const preview = useRef<HTMLVideoElement>(null);
   const read = useRef(onRead);
   const [ready, setReady] = useState(false);
@@ -85,7 +87,7 @@ export function QrScanner({ onRead, onClose }: { onRead: (token: string) => void
     return stop;
   }, []);
 
-  return <Section title="对准客户签到二维码" action={<button type="button" className="text-button" onClick={onClose}>关闭</button>}>
+  return <Section title={title} action={<button type="button" className="text-button" onClick={onClose}>关闭</button>}>
     <video ref={preview} className="qr-preview" muted playsInline autoPlay hidden={Boolean(error)} aria-label="摄像头预览" />
     {error ? <Feedback error>{error}</Feedback> : !ready && <Feedback>正在打开摄像头…</Feedback>}
   </Section>;

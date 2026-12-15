@@ -1,0 +1,4 @@
+.contact-hero .title { font-size: 39rpx; }
+.channel-options { display: flex; gap: 12rpx; }
+.channel-options .tab { flex: 1 1 0; min-width: 0; min-height: 75rpx; padding: 4rpx; }
+.follow-up-save { width: 100%; margin-top: 26rpx; }

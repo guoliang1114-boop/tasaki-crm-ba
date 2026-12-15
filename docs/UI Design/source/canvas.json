@@ -1,0 +1,522 @@
+{
+"v": 3,
+"createdOnFiles": {
+"v": 1,
+"at": "2026-12-08T02:00:00Z"
+},
+"title": "TASAKI CRM 三端页面设计",
+"launch": {
+"view": "canvas",
+"page": "mini"
+},
+"pages": [
+{
+"id": "mini",
+"name": "微信小程序 · 消费者"
+},
+{
+"id": "wecom",
+"name": "企业微信 · BA"
+},
+{
+"id": "pc",
+"name": "PC 管理后台"
+}
+],
+"boards": {
+"Main.dc.html": {
+"x": 0,
+"y": 0,
+"w": 390,
+"h": 1180,
+"title": "W2 会员中心",
+"page": "mini",
+"is_interactive": true
+},
+"Mini_Join.dc.html": {
+"x": 470,
+"y": 0,
+"w": 390,
+"h": 1180,
+"title": "W1 授权入会",
+"page": "mini",
+"is_interactive": true
+},
+"Mini_Profile.dc.html": {
+"x": 940,
+"y": 0,
+"w": 390,
+"h": 1180,
+"title": "W5 个人资料与纪念日",
+"page": "mini",
+"is_interactive": true
+},
+"Mini_Works.dc.html": {
+"x": 1410,
+"y": 0,
+"w": 390,
+"h": 1180,
+"title": "W6 我的作品档案",
+"page": "mini",
+"is_interactive": true
+},
+"Mini_Booking.dc.html": {
+"x": 1880,
+"y": 0,
+"w": 390,
+"h": 1180,
+"title": "W7 服务预约",
+"page": "mini",
+"is_interactive": true
+},
+"Mini_Invite.dc.html": {
+"x": 0,
+"y": 1500,
+"w": 390,
+"h": 1180,
+"title": "W3 活动邀请函 RSVP",
+"page": "mini",
+"is_interactive": true
+},
+"Mini_CheckIn.dc.html": {
+"x": 470,
+"y": 1500,
+"w": 390,
+"h": 900,
+"title": "W4 签到码",
+"page": "mini",
+"is_interactive": true
+},
+"Mini_Advisor.dc.html": {
+"x": 940,
+"y": 1500,
+"w": 390,
+"h": 1180,
+"title": "W8 专属顾问名片",
+"page": "mini",
+"is_interactive": true
+},
+"Mini_Subscribe.dc.html": {
+"x": 1410,
+"y": 1500,
+"w": 390,
+"h": 1180,
+"title": "W9 消息订阅管理",
+"page": "mini",
+"is_interactive": true
+},
+"WeCom_Workbench.dc.html": {
+"x": 0,
+"y": 0,
+"w": 390,
+"h": 1180,
+"title": "E1 工作台首页",
+"page": "wecom",
+"is_interactive": true
+},
+"WeCom_Customers.dc.html": {
+"x": 470,
+"y": 0,
+"w": 390,
+"h": 1180,
+"title": "名下客户列表",
+"page": "wecom",
+"is_interactive": true
+},
+"WeCom_Customer.dc.html": {
+"x": 940,
+"y": 0,
+"w": 390,
+"h": 1180,
+"title": "E4 客户 360°",
+"page": "wecom",
+"is_interactive": true
+},
+"WeCom_NewCustomer.dc.html": {
+"x": 1410,
+"y": 0,
+"w": 390,
+"h": 1180,
+"title": "E2 客户建档",
+"page": "wecom",
+"is_interactive": true
+},
+"WeCom_Tagging.dc.html": {
+"x": 1880,
+"y": 0,
+"w": 390,
+"h": 1180,
+"title": "E3 画像补录",
+"page": "wecom",
+"is_interactive": true
+},
+"WeCom_FollowUp.dc.html": {
+"x": 0,
+"y": 1500,
+"w": 390,
+"h": 1180,
+"title": "E5 跟进记录",
+"page": "wecom",
+"is_interactive": true
+},
+"WeCom_Materials.dc.html": {
+"x": 470,
+"y": 1500,
+"w": 390,
+"h": 1180,
+"title": "E6 素材库",
+"page": "wecom",
+"is_interactive": true
+},
+"WeCom_Event.dc.html": {
+"x": 940,
+"y": 1500,
+"w": 390,
+"h": 1180,
+"title": "E7 活动协同",
+"page": "wecom",
+"is_interactive": true
+},
+"WeCom_Performance.dc.html": {
+"x": 1410,
+"y": 1500,
+"w": 390,
+"h": 1180,
+"title": "E8 个人业绩看板",
+"page": "wecom",
+"is_interactive": true
+},
+"WeCom_Notices.dc.html": {
+"x": 1880,
+"y": 1500,
+"w": 390,
+"h": 1180,
+"title": "E9 客户归属提示",
+"page": "wecom",
+"is_interactive": true
+},
+"PC_Customers.dc.html": {
+"x": 0,
+"y": 0,
+"w": 1440,
+"h": 1000,
+"title": "P1 客户数据中心",
+"page": "pc",
+"expand": "fill",
+"is_interactive": true
+},
+"PC_CustomerDetail.dc.html": {
+"x": 1520,
+"y": 0,
+"w": 1440,
+"h": 1000,
+"title": "P1 客户 360° 详情",
+"page": "pc",
+"expand": "fill",
+"is_interactive": true
+},
+"PC_Merge.dc.html": {
+"x": 3040,
+"y": 0,
+"w": 1440,
+"h": 1000,
+"title": "P1 合并去重（OneID 仲裁）",
+"page": "pc",
+"expand": "fill",
+"is_interactive": true
+},
+"PC_Tags.dc.html": {
+"x": 0,
+"y": 1400,
+"w": 1440,
+"h": 1000,
+"title": "P2 标签管理",
+"page": "pc",
+"expand": "fill",
+"is_interactive": true
+},
+"PC_Segments.dc.html": {
+"x": 1520,
+"y": 1400,
+"w": 1440,
+"h": 1000,
+"title": "P3 人群圈选",
+"page": "pc",
+"expand": "fill",
+"is_interactive": true
+},
+"PC_Events.dc.html": {
+"x": 3040,
+"y": 1400,
+"w": 1440,
+"h": 1000,
+"title": "P4 活动列表",
+"page": "pc",
+"expand": "fill",
+"is_interactive": true
+},
+"PC_EventNew.dc.html": {
+"x": 0,
+"y": 2800,
+"w": 1440,
+"h": 1000,
+"title": "P4 新建活动",
+"page": "pc",
+"expand": "fill",
+"is_interactive": true
+},
+"PC_Event.dc.html": {
+"x": 1520,
+"y": 2800,
+"w": 1440,
+"h": 1000,
+"title": "P4 活动 RSVP 看板",
+"page": "pc",
+"expand": "fill",
+"is_interactive": true
+},
+"PC_Journey.dc.html": {
+"x": 3040,
+"y": 2800,
+"w": 1440,
+"h": 1000,
+"title": "P5 邀约旅程配置",
+"page": "pc",
+"expand": "fill",
+"is_interactive": true
+},
+"PC_Loyalty.dc.html": {
+"x": 0,
+"y": 4200,
+"w": 1440,
+"h": 1000,
+"title": "P6 等级规则与试运行",
+"page": "pc",
+"expand": "fill",
+"is_interactive": true
+},
+"PC_Benefits.dc.html": {
+"x": 1520,
+"y": 4200,
+"w": 1440,
+"h": 1000,
+"title": "6.3 权益目录",
+"page": "pc",
+"expand": "fill",
+"is_interactive": true
+},
+"PC_Reports.dc.html": {
+"x": 3040,
+"y": 4200,
+"w": 1440,
+"h": 1000,
+"title": "P7 报表中心",
+"page": "pc",
+"expand": "fill",
+"is_interactive": true
+},
+"PC_Org.dc.html": {
+"x": 0,
+"y": 5600,
+"w": 1440,
+"h": 1000,
+"title": "6.1 组织与账号",
+"page": "pc",
+"expand": "fill",
+"is_interactive": true
+},
+"PC_Templates.dc.html": {
+"x": 1520,
+"y": 5600,
+"w": 1440,
+"h": 1000,
+"title": "6.4 消息模板",
+"page": "pc",
+"expand": "fill",
+"is_interactive": true
+},
+"PC_Frequency.dc.html": {
+"x": 3040,
+"y": 5600,
+"w": 1440,
+"h": 1000,
+"title": "6.5 频控与防扰",
+"page": "pc",
+"expand": "fill",
+"is_interactive": true
+},
+"PC_Fields.dc.html": {
+"x": 0,
+"y": 7000,
+"w": 1440,
+"h": 1000,
+"title": "6.6 / 6.7 字段与数据字典",
+"page": "pc",
+"expand": "fill",
+"is_interactive": true
+},
+"PC_Privacy.dc.html": {
+"x": 1520,
+"y": 7000,
+"w": 1440,
+"h": 1000,
+"title": "6.8 隐私协议管理",
+"page": "pc",
+"expand": "fill",
+"is_interactive": true
+},
+"PC_DataSources.dc.html": {
+"x": 3040,
+"y": 7000,
+"w": 1440,
+"h": 1000,
+"title": "6.9 数据源监控",
+"page": "pc",
+"expand": "fill",
+"is_interactive": true
+},
+"PC_Audit.dc.html": {
+"x": 0,
+"y": 8400,
+"w": 1440,
+"h": 1000,
+"title": "6.10 审计日志",
+"page": "pc",
+"expand": "fill",
+"is_interactive": true
+},
+"PC_Nav.dc.html": {
+"x": 1520,
+"y": 8400,
+"w": 220,
+"h": 936,
+"title": "组件 · PC 侧边导航",
+"page": "pc",
+"is_interactive": true
+},
+"PC_Login.dc.html": {
+"x": 4560,
+"y": 0,
+"w": 1440,
+"h": 900,
+"title": "PC 登录",
+"page": "pc",
+"expand": "fill",
+"is_interactive": true
+},
+"PC_Home.dc.html": {
+"x": 4560,
+"y": 1400,
+"w": 1440,
+"h": 1000,
+"title": "PC 首页 · 工作台",
+"page": "pc",
+"expand": "fill",
+"is_interactive": true
+},
+"Mini_Appointments.dc.html": {
+"x": 1880,
+"y": 1500,
+"w": 390,
+"h": 1180,
+"title": "我的预约",
+"page": "mini",
+"is_interactive": true
+}
+},
+"order": [
+"Main.dc.html",
+"Mini_Join.dc.html",
+"Mini_Profile.dc.html",
+"Mini_Works.dc.html",
+"Mini_Booking.dc.html",
+"Mini_Invite.dc.html",
+"Mini_CheckIn.dc.html",
+"Mini_Advisor.dc.html",
+"Mini_Subscribe.dc.html",
+"WeCom_Workbench.dc.html",
+"WeCom_Customers.dc.html",
+"WeCom_Customer.dc.html",
+"WeCom_NewCustomer.dc.html",
+"WeCom_Tagging.dc.html",
+"WeCom_FollowUp.dc.html",
+"WeCom_Materials.dc.html",
+"WeCom_Event.dc.html",
+"WeCom_Performance.dc.html",
+"WeCom_Notices.dc.html",
+"PC_Customers.dc.html",
+"PC_CustomerDetail.dc.html",
+"PC_Merge.dc.html",
+"PC_Tags.dc.html",
+"PC_Segments.dc.html",
+"PC_Events.dc.html",
+"PC_EventNew.dc.html",
+"PC_Event.dc.html",
+"PC_Journey.dc.html",
+"PC_Loyalty.dc.html",
+"PC_Benefits.dc.html",
+"PC_Reports.dc.html",
+"PC_Org.dc.html",
+"PC_Templates.dc.html",
+"PC_Frequency.dc.html",
+"PC_Fields.dc.html",
+"PC_Privacy.dc.html",
+"PC_DataSources.dc.html",
+"PC_Audit.dc.html",
+"PC_Nav.dc.html",
+"Mini_Appointments.dc.html",
+"PC_Login.dc.html",
+"PC_Home.dc.html"
+],
+"notes": {
+"t1": {
+"x": 0,
+"y": -300,
+"text": "微信小程序 · 消费者端",
+"kind": "title1",
+"maxW": 2270,
+"page": "mini"
+},
+"n1": {
+"x": 2350,
+"y": 0,
+"w": 320,
+"text": "规范来源：TASAKI UI 设计规范（PC 端 + 小程序端）。主色 #323232，点缀薄荷绿 #E3F0EA，直角、细线图标、大留白。会员等级只展示身份名称，不展示内部数字。",
+"fill": "teal",
+"page": "mini"
+},
+"t2": {
+"x": 0,
+"y": -300,
+"text": "企业微信 · BA 工作台",
+"kind": "title1",
+"maxW": 2270,
+"page": "wecom"
+},
+"n2": {
+"x": 2350,
+"y": 0,
+"w": 320,
+"text": "BA 端原则：少一步操作，多一分成交。录入 ≤ 3 步；数据范围仅限名下客户。",
+"fill": "teal",
+"page": "wecom"
+},
+"t3": {
+"x": 0,
+"y": -300,
+"text": "PC 管理后台 · 总部 / CRM / 管理员",
+"kind": "title1",
+"maxW": 6000,
+"page": "pc"
+},
+"n3": {
+"x": 1820,
+"y": 8400,
+"w": 360,
+"text": "P9 BA 的 PC 视图：复用「客户数据中心」与「客户 360° 详情」，数据范围按登录 BA 限定为名下客户，隐藏合并去重与导出。6.11 报表口径配置（P2）放在报表中心右上角「口径设置」。",
+"fill": "yellow",
+"page": "pc"
+}
+},
+"designSystems": []
+}

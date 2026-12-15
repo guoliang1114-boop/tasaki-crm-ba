@@ -1,0 +1,12 @@
+.workbench-hero .title { margin-top: 22rpx; }
+.workbench-stats { padding: 34rpx 12rpx; }
+.shortcuts { display: flex; padding: 26rpx 8rpx; }
+.shortcut { display: flex; flex: 1; min-height: 86rpx; flex-direction: column; align-items: center; justify-content: center; gap: 10rpx; font-size: 24rpx; }
+.shortcut-icon { width: 50rpx; height: 50rpx; }
+.task-panel .section-head { border-bottom: 2rpx solid var(--line); padding-bottom: 18rpx; margin-bottom: 0; }
+.task-panel > .muted { padding-top: 12rpx; }
+.progress-entry { padding-top: 24rpx; }
+.progress-entry .section-head { margin-bottom: 10rpx; }
+.progress-track { background: var(--line); height: 12rpx; }
+.progress-fill { background: var(--ink); height: 100%; }
+.progress-date { margin-top: 8rpx; }

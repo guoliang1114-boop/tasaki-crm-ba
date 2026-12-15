@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>PC 端 · 客户 360° 详情</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(/_blob/ee24d5b84afaf456046929223d34209c) format('woff2');font-weight:400}
+@font-face{font-family:'Tasaki Sans';src:url(/_blob/7e431478356e4f6a1bda7c1e83bc5e66) format('woff2');font-weight:700}
+@font-face{font-family:'Tasaki Serif';src:url(/_blob/5ccd7c9a1296218467017d9d42da185c) format('woff2');font-weight:400}
+body{margin:0}
+a{color:#323232;text-decoration:none}a:hover{color:#1A1A1A;text-decoration:underline}
+.b{font-family:inherit;font-size:14px;height:36px;padding:0 16px;border-radius:0;cursor:pointer;background:#FFFFFF;border:1px solid #323232;color:#323232;white-space:nowrap}
+.bp{background:#323232;color:#FFFFFF}
+.cd{background:#FFFFFF;padding:20px 24px;box-sizing:border-box}
+.t{width:100%;border-collapse:collapse;font-size:14px}
+.t th{background:#F5F5F5;color:#737373;font-size:12px;font-weight:400;text-align:left;padding:10px 16px;white-space:nowrap}
+.t td{padding:12px 16px;border-bottom:1px solid #EEEEEE;vertical-align:middle}
+.tg{display:inline-block;font-size:12px;padding:2px 8px;background:#F5F5F5;white-space:nowrap}
+.f{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#737373}
+.f input,.f select,.f textarea{height:34px;box-sizing:border-box;border:1px solid #E1E1E1;border-radius:0;font-family:inherit;font-size:13px;color:#323232;padding:0 10px;background:#FFFFFF}
+.sub{font-size:12px;color:#737373}
+</style>
+</helmet>
+<div style="min-height:1000px;background:#F7F7F7;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;font-size:14px">
+  <header style="height:64px;box-sizing:border-box;background:#FFFFFF;border-bottom:3px solid #E3F0EA;display:flex;align-items:center;gap:24px;padding:0 24px">
+    <div style="display:flex;align-items:baseline;gap:12px"><span style="font-family:'Tasaki Serif',serif;font-size:22px;letter-spacing:0.3em">TASAKI</span><span style="font-size:12px;letter-spacing:0.2em;color:#737373">CRM</span></div>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px"><span aria-hidden="true" style="width:28px;height:28px;border-radius:50%;background:#E3F0EA;display:flex;align-items:center;justify-content:center;font-size:12px">林</span>林佳 · CRM 运营</div>
+  </header>
+  <div style="display:flex;flex-wrap:wrap;align-items:stretch">
+    <div style="flex:1 1 220px;max-width:220px;background:#FFFFFF"><dc-import name="PC_Nav" active="PC_Customers" hint-size="220px,936px"></dc-import></div>
+    <main style="flex:999 1 560px;min-width:0;padding:24px;box-sizing:border-box">
+<div class="sub"><a href="PC_Customers.dc.html" style="color:#737373">客户数据中心</a> / 陈思雨</div>
+<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:8px">
+  <h1 style="margin:0;font-size:24px;font-weight:400">陈思雨 <span style="font-size:12px;letter-spacing:0.1em;color:#7A6432;border:1px solid #B59A5B;padding:2px 8px;vertical-align:4px">VIC</span></h1>
+  <div style="display:flex;gap:12px"><button type="button" class="b">转移归属</button><button type="button" class="b">加入人群包</button><button type="button" class="b bp">编辑资料</button></div>
+</div>
+
+<div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:20px;align-items:flex-start">
+  <aside style="flex:1 1 300px;max-width:320px;display:flex;flex-direction:column;gap:16px">
+    <section class="cd" style="text-align:center">
+      <div aria-hidden="true" style="width:72px;height:72px;border-radius:50%;background:#E3F0EA;margin:0 auto;display:flex;align-items:center;justify-content:center;font-size:26px">陈</div>
+      <div style="font-size:18px;margin-top:12px">陈思雨 女士</div>
+      <div class="sub" style="margin-top:4px">会员号 M8800 1234 5678 · 入会 2021-06</div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:20px;text-align:left">
+        <div><div class="sub">累计消费</div><div style="font-size:18px;margin-top:2px">¥286,000</div></div>
+        <div><div class="sub">近 12 个月</div><div style="font-size:18px;margin-top:2px">¥96,500</div></div>
+        <div><div class="sub">订单数</div><div style="font-size:18px;margin-top:2px">6</div></div>
+        <div><div class="sub">RFM 分层</div><div style="font-size:18px;margin-top:2px">重要价值</div></div>
+      </div>
+    </section>
+    <section class="cd">
+      <h2 style="margin:0;font-size:15px;font-weight:400">归属与身份</h2>
+      <dl style="margin:12px 0 0;font-size:13px;display:grid;grid-template-columns:72px 1fr;row-gap:10px">
+        <dt class="sub">归属 BA</dt><dd style="margin:0">王瑶 · 恒隆广场</dd>
+        <dt class="sub">手机号</dt><dd style="margin:0">138****5678 <a href="#" style="font-size:12px;color:#737373">查看</a></dd>
+        <dt class="sub">OneID</dt><dd style="margin:0">手机号 · unionid · POS 会员号</dd>
+        <dt class="sub">授权</dt><dd style="margin:0">隐私政策 v3.2 · 2026-10-03</dd>
+      </dl>
+    </section>
+    <section class="cd">
+      <h2 style="margin:0;font-size:15px;font-weight:400">标签</h2>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><span class="tg">Akoya 珍珠</span><span class="tg">balance 系列</span><span class="tg">K18 黄金</span><span class="tg">高频到店</span><span class="tg">活动积极</span><span class="tg">纪念日 12-10</span></div>
+    </section>
+  </aside>
+
+  <section class="cd" style="flex:999 1 560px;min-width:0;padding:0">
+    <div role="tablist" style="display:flex;gap:28px;padding:0 24px;border-bottom:1px solid #EEEEEE">
+      <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button type="button" role="tab" aria-selected="{{t.sel}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></sc-for>
+    </div>
+    <div style="padding:20px 24px">
+      <sc-if value="{{isBuy}}" hint-placeholder-val="{{ true }}">
+        <div style="overflow-x:auto"><table class="t" style="min-width:640px">
+          <thead><tr><th>日期</th><th>作品</th><th>材质</th><th>门店</th><th style="text-align:right">金额</th></tr></thead>
+          <tbody>
+            <tr><td>2026-11-28</td><td>balance 项链</td><td>K18 黄金 · Akoya</td><td>恒隆广场</td><td style="text-align:right">¥42,000</td></tr>
+            <tr><td>2025-03-16</td><td>balance plus 戒指</td><td>K18 白金 · Akoya</td><td>恒隆广场</td><td style="text-align:right">¥54,500</td></tr>
+            <tr><td>2024-12-21</td><td>danger 耳环</td><td>樱花金 · Akoya</td><td>国金中心</td><td style="text-align:right">¥38,000</td></tr>
+            <tr><td>2023-05-08</td><td>basic 珍珠项链</td><td>Akoya 7.5mm</td><td>恒隆广场</td><td style="text-align:right">¥46,500</td></tr>
+            <tr><td>2021-12-10</td><td>bridal 结婚对戒</td><td>铂金</td><td>恒隆广场</td><td style="text-align:right">¥68,000</td></tr>
+            <tr><td>2021-12-10</td><td>chants 耳环</td><td>K18 黄金 · 钻石</td><td>恒隆广场</td><td style="text-align:right">¥37,000</td></tr>
+          </tbody>
+        </table></div>
+      </sc-if>
+      <sc-if value="{{isTimeline}}" hint-placeholder-val="{{ false }}">
+        <ol style="list-style:none;margin:0;padding:0 0 0 20px;border-left:1px solid #E1E1E1">
+          <li style="position:relative;padding-bottom:20px"><span aria-hidden="true" style="position:absolute;left:-25px;top:4px;width:9px;height:9px;border-radius:50%;background:#323232"></span><div class="sub">2026-12-05 · 活动</div><div style="margin-top:4px">珠韵华章鉴赏会回执：出席，携伴 1 位</div></li>
+          <li style="position:relative;padding-bottom:20px"><span aria-hidden="true" style="position:absolute;left:-25px;top:4px;width:9px;height:9px;border-radius:50%;background:#FFFFFF;border:1px solid #323232;box-sizing:border-box"></span><div class="sub">2026-11-28 · 消费</div><div style="margin-top:4px">balance 项链 ¥42,000 · 恒隆广场</div></li>
+          <li style="position:relative;padding-bottom:20px"><span aria-hidden="true" style="position:absolute;left:-25px;top:4px;width:9px;height:9px;border-radius:50%;background:#FFFFFF;border:1px solid #323232;box-sizing:border-box"></span><div class="sub">2026-11-20 · 跟进 · 王瑶</div><div style="margin-top:4px">询问 balance 项链现货，已预留至 11-30</div></li>
+          <li style="position:relative"><span aria-hidden="true" style="position:absolute;left:-25px;top:4px;width:9px;height:9px;border-radius:50%;background:#FFFFFF;border:1px solid #323232;box-sizing:border-box"></span><div class="sub">2026-09-14 · 服务</div><div style="margin-top:4px">珍珠项链重穿保养 · 核销年度礼遇</div></li>
+        </ol>
+      </sc-if>
+      <sc-if value="{{isOther}}" hint-placeholder-val="{{ false }}">
+        <div style="overflow-x:auto"><table class="t" style="min-width:640px">
+          <thead><tr><th>日期</th><th>服务</th><th>作品</th><th>经办</th><th>状态</th></tr></thead>
+          <tbody>
+            <tr><td>2026-09-14</td><td>珍珠项链重穿</td><td>basic 珍珠项链</td><td>王瑶</td><td><span class="tg">已完成 · 礼遇核销</span></td></tr>
+            <tr><td>2025-08-02</td><td>戒指尺寸调整</td><td>balance plus 戒指</td><td>王瑶</td><td><span class="tg">已完成</span></td></tr>
+            <tr><td>2024-04-19</td><td>清洁保养</td><td>chants 耳环</td><td>许雯</td><td><span class="tg">已完成</span></td></tr>
+          </tbody>
+        </table></div>
+      </sc-if>
+    </div>
+  </section>
+</div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 0 }; }
+  renderVals() {
+    const names = ['消费记录', '服务记录', '时间线'];
+    const tabs = names.map((label, i) => {
+      const on = this.state.tab === i;
+      return { label, sel: String(on), pick: () => this.setState({ tab: i }),
+        style: 'font-family:inherit;font-size:14px;background:none;border:0;padding:16px 0 14px;margin-bottom:-1px;cursor:pointer;' + (on ? 'color:#323232;border-bottom:2px solid #323232' : 'color:#737373;border-bottom:2px solid transparent') };
+    });
+    const t = this.state.tab;
+    return { tabs, isBuy: t === 0, isOther: t === 1, isTimeline: t === 2 };
+  }
+}
+</script>
+</body>
+</html>

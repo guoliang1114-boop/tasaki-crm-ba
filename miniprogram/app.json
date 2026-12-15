@@ -1,0 +1,34 @@
+{
+  "pages": [
+    "pages/login/index",
+    "pages/employee-login/index",
+    "pages/workbench/index",
+    "pages/customers/index",
+    "pages/new-customer/index",
+    "pages/service-agreement/index",
+    "pages/privacy-policy/index",
+    "pages/customer/index",
+    "pages/contact/index",
+    "pages/events/index",
+    "pages/account/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "TASAKI BA",
+    "navigationBarBackgroundColor": "#FFFFFF",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#F7F7F7"
+  },
+  "tabBar": {
+    "backgroundColor": "#FFFFFF",
+    "color": "#737373",
+    "selectedColor": "#323232",
+    "list": [
+      { "pagePath": "pages/workbench/index", "text": "工作台", "iconPath": "assets/navigation/workbench.png", "selectedIconPath": "assets/navigation/workbench-active.png" },
+      { "pagePath": "pages/customers/index", "text": "客户", "iconPath": "assets/navigation/customers.png", "selectedIconPath": "assets/navigation/customers-active.png" },
+      { "pagePath": "pages/events/index", "text": "活动", "iconPath": "assets/navigation/events.png", "selectedIconPath": "assets/navigation/events-active.png" },
+      { "pagePath": "pages/account/index", "text": "我的", "iconPath": "assets/navigation/account.png", "selectedIconPath": "assets/navigation/account-active.png" }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

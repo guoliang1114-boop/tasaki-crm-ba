@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>PC 端 · 频控与防扰</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(/_blob/ee24d5b84afaf456046929223d34209c) format('woff2');font-weight:400}
+@font-face{font-family:'Tasaki Sans';src:url(/_blob/7e431478356e4f6a1bda7c1e83bc5e66) format('woff2');font-weight:700}
+@font-face{font-family:'Tasaki Serif';src:url(/_blob/5ccd7c9a1296218467017d9d42da185c) format('woff2');font-weight:400}
+body{margin:0}
+a{color:#323232;text-decoration:none}a:hover{color:#1A1A1A;text-decoration:underline}
+.b{font-family:inherit;font-size:14px;height:36px;padding:0 16px;border-radius:0;cursor:pointer;background:#FFFFFF;border:1px solid #323232;color:#323232;white-space:nowrap}
+.bp{background:#323232;color:#FFFFFF}
+.cd{background:#FFFFFF;padding:20px 24px;box-sizing:border-box}
+.t{width:100%;border-collapse:collapse;font-size:14px}
+.t th{background:#F5F5F5;color:#737373;font-size:12px;font-weight:400;text-align:left;padding:10px 16px;white-space:nowrap}
+.t td{padding:12px 16px;border-bottom:1px solid #EEEEEE;vertical-align:middle}
+.tg{display:inline-block;font-size:12px;padding:2px 8px;background:#F5F5F5;white-space:nowrap}
+.f{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#737373}
+.f input,.f select,.f textarea{height:34px;box-sizing:border-box;border:1px solid #E1E1E1;border-radius:0;font-family:inherit;font-size:13px;color:#323232;padding:0 10px;background:#FFFFFF}
+.sub{font-size:12px;color:#737373}
+</style>
+</helmet>
+<div style="min-height:1000px;background:#F7F7F7;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;font-size:14px">
+  <header style="height:64px;box-sizing:border-box;background:#FFFFFF;border-bottom:3px solid #E3F0EA;display:flex;align-items:center;gap:24px;padding:0 24px">
+    <div style="display:flex;align-items:baseline;gap:12px"><span style="font-family:'Tasaki Serif',serif;font-size:22px;letter-spacing:0.3em">TASAKI</span><span style="font-size:12px;letter-spacing:0.2em;color:#737373">CRM</span></div>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px"><span aria-hidden="true" style="width:28px;height:28px;border-radius:50%;background:#E3F0EA;display:flex;align-items:center;justify-content:center;font-size:12px">林</span>林佳 · CRM 运营</div>
+  </header>
+  <div style="display:flex;flex-wrap:wrap;align-items:stretch">
+    <div style="flex:1 1 220px;max-width:220px;background:#FFFFFF"><dc-import name="PC_Nav" active="PC_Frequency" hint-size="220px,936px"></dc-import></div>
+    <main style="flex:999 1 560px;min-width:0;padding:24px;box-sizing:border-box">
+<div class="sub">系统设置 / 频控与防扰</div>
+<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:8px">
+  <h1 style="margin:0;font-size:24px;font-weight:400">频控与防扰</h1>
+  <button type="button" class="b bp">保存</button>
+</div>
+<div class="sub" style="margin-top:6px">规则对所有自动旅程与群发生效；BA 一对一聊天不受限，但会提示近期触达次数。</div>
+
+<div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:20px;align-items:flex-start">
+  <div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:16px">
+    <section class="cd">
+      <h2 style="margin:0;font-size:16px;font-weight:400">全局频率上限</h2>
+      <div style="display:flex;flex-direction:column;gap:14px;margin-top:16px;font-size:14px">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">每位客户 <input aria-label="天数" value="7" style="width:56px;height:34px;box-sizing:border-box;border:1px solid #E1E1E1;text-align:center;font-family:inherit;font-size:14px"> 天内，营销类消息不超过 <input aria-label="条数" value="2" style="width:56px;height:34px;box-sizing:border-box;border:1px solid #E1E1E1;text-align:center;font-family:inherit;font-size:14px"> 条</div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">每位客户 <input aria-label="天数" value="30" style="width:56px;height:34px;box-sizing:border-box;border:1px solid #E1E1E1;text-align:center;font-family:inherit;font-size:14px"> 天内，活动邀约不超过 <input aria-label="条数" value="1" style="width:56px;height:34px;box-sizing:border-box;border:1px solid #E1E1E1;text-align:center;font-family:inherit;font-size:14px"> 场</div>
+        <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" checked style="accent-color:#323232;width:16px;height:16px">服务类消息（预约、签到、售后）不计入上限</label>
+      </div>
+    </section>
+
+    <section class="cd">
+      <h2 style="margin:0;font-size:16px;font-weight:400">免打扰时段</h2>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:16px;font-size:14px;flex-wrap:wrap"><input aria-label="开始" value="22:00" style="width:80px;height:34px;box-sizing:border-box;border:1px solid #E1E1E1;text-align:center;font-family:inherit"> 至次日 <input aria-label="结束" value="09:00" style="width:80px;height:34px;box-sizing:border-box;border:1px solid #E1E1E1;text-align:center;font-family:inherit"><span class="sub">时段内产生的消息顺延至 09:00 发送</span></div>
+      <div aria-hidden="true" style="position:relative;height:28px;margin-top:20px;background:#F5F5F5">
+        <span style="position:absolute;left:0;width:37.5%;top:0;bottom:0;background:#323232"></span>
+        <span style="position:absolute;left:91.7%;right:0;top:0;bottom:0;background:#323232"></span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:#737373;margin-top:6px"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+    </section>
+
+    <section class="cd" style="padding:0">
+      <div style="padding:16px 24px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #EEEEEE"><h2 style="margin:0;font-size:16px;font-weight:400">黑白名单</h2><button type="button" class="b" style="height:32px">添加</button></div>
+      <div style="overflow-x:auto"><table class="t" style="min-width:600px">
+        <thead><tr><th style="padding-left:24px">客户</th><th>名单</th><th>原因</th><th>添加人</th><th>到期</th></tr></thead>
+        <tbody>
+          <tr><td style="padding-left:24px">刘女士 · VIC</td><td><span class="tg">白名单</span></td><td>VIC 专属活动不受邀约频控</td><td>林佳</td><td>2027-06-30</td></tr>
+          <tr><td style="padding-left:24px">M8800 3392 ****</td><td><span class="tg" style="background:#FAE5E5;color:#B70000">黑名单</span></td><td>客户投诉，要求不再联系</td><td>周岚</td><td>永久</td></tr>
+          <tr><td style="padding-left:24px">P0000 1180 ****</td><td><span class="tg" style="background:#FAE5E5;color:#B70000">黑名单</span></td><td>疑似转售</td><td>林佳</td><td>永久</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+  </div>
+
+  <aside class="cd" style="flex:1 1 280px;max-width:320px">
+    <h2 style="margin:0;font-size:16px;font-weight:400">近 7 天拦截</h2>
+    <div style="font-size:36px;margin-top:8px">146</div>
+    <div class="sub">占计划发送 2.1%</div>
+    <ul style="list-style:none;margin:16px 0 0;padding:0;font-size:13px">
+      <li style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #EEEEEE"><span>超出 7 天 2 条</span><span>98</span></li>
+      <li style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #EEEEEE"><span>免打扰顺延</span><span>31</span></li>
+      <li style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #EEEEEE"><span>已退订</span><span>14</span></li>
+      <li style="display:flex;justify-content:space-between;padding:10px 0"><span>黑名单</span><span>3</span></li>
+    </ul>
+  </aside>
+</div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

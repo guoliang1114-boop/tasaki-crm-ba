@@ -1,0 +1,39 @@
+<view wx:if="{{demo}}" class="demo-banner">体验模式 · 仅显示虚构资料</view>
+<view class="hero customer-heading">
+  <view class="section-head">
+    <view class="title">我的客户</view>
+    <text wx:if="{{!loading && !error}}" class="muted">{{term || filter !== 'all' ? '符合条件' : '名下'}} {{count}} 位</text>
+  </view>
+  <view class="search-field">
+    <view class="search-icon" aria-hidden="true"></view>
+    <input class="search-input" aria-label="搜索客户" placeholder="姓名 / 手机号后四位" value="{{term}}" bindinput="search" maxlength="120" confirm-type="search" />
+  </view>
+  <view class="tabs filter-tabs">
+    <button wx:for="{{tabs}}" wx:key="id" size="mini" class="tab {{filter === item.id ? 'active' : ''}}" bindtap="pickFilter" data-id="{{item.id}}" aria-pressed="{{filter === item.id}}">{{item.label}}</button>
+  </view>
+</view>
+<view class="page-flush customer-list">
+  <view wx:if="{{error}}" class="feedback error" bindtap="load">{{error}} 点此重试。</view>
+  <view wx:elif="{{loading}}" class="feedback neutral">正在加载客户…</view>
+  <view wx:elif="{{!rows.length}}" class="feedback neutral">没有符合条件的客户。</view>
+  <block wx:else>
+    <view class="list-meta"><text>本页 {{rows.length}} 位</text><text>按最近更新排序</text></view>
+    <view class="customer-rows">
+      <navigator class="row customer-row" wx:for="{{rows}}" wx:key="id" url="/pages/customer/index?id={{item.id}}">
+        <view class="row-main">
+          <text class="avatar">{{item.initial}}</text>
+          <view class="row-grow">
+            <view class="row-title">{{item.name}}<text wx:if="{{item.badge}}" class="badge badge-tier {{item.badge === 'VIC' ? 'badge-gold' : ''}}">{{item.badge}}</text></view>
+            <view wx:if="{{item.phone}}" class="muted row-meta">{{item.phone}}</view>
+          </view>
+        </view>
+        <view class="row-side customer-meta"><text class="muted">{{item.updatedLabel}}</text><text class="chevron" aria-hidden="true">›</text></view>
+      </navigator>
+    </view>
+  </block>
+  <view wx:if="{{!loading && (previous || next)}}" class="pager">
+    <button size="mini" class="button compact pager-button" bindtap="turnPage" data-delta="-1" disabled="{{!previous}}">上一页</button>
+    <text class="muted pager-number">第 {{page}} 页</text>
+    <button size="mini" class="button compact pager-button" bindtap="turnPage" data-delta="1" disabled="{{!next}}">下一页</button>
+  </view>
+</view>

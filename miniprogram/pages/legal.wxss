@@ -1,0 +1,10 @@
+page { background: #fff; }
+.legal-page { padding: 38rpx 44rpx calc(56rpx + env(safe-area-inset-bottom)); }
+.legal-brand { font: 32rpx Georgia, serif; letter-spacing: 8rpx; }
+.legal-title { margin-top: 30rpx; font-size: 42rpx; line-height: 1.35; }
+.legal-meta { margin-top: 14rpx; padding-bottom: 30rpx; border-bottom: 2rpx solid var(--line); color: var(--muted); font-size: 23rpx; line-height: 1.7; }
+.legal-section { margin-top: 32rpx; }
+.legal-heading { font-size: 30rpx; font-weight: 500; line-height: 1.55; }
+.legal-paragraph { margin-top: 12rpx; color: #525252; font-size: 27rpx; line-height: 1.85; text-align: justify; overflow-wrap: anywhere; }
+.legal-link { display: inline; color: var(--ink); text-decoration: underline; text-underline-offset: 4rpx; }
+.legal-footer { margin-top: 42rpx; padding-top: 24rpx; border-top: 2rpx solid var(--line); color: var(--muted); font-size: 23rpx; line-height: 1.7; }

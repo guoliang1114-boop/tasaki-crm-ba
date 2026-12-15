@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>小程序 · 会员中心</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(/_blob/ee24d5b84afaf456046929223d34209c) format('woff2');font-weight:400}
+@font-face{font-family:'Tasaki Sans';src:url(/_blob/7e431478356e4f6a1bda7c1e83bc5e66) format('woff2');font-weight:700}
+@font-face{font-family:'Tasaki Serif';src:url(/_blob/5ccd7c9a1296218467017d9d42da185c) format('woff2');font-weight:400}
+@font-face{font-family:'Tasaki Serif';src:url(/_blob/47dc49f5753e0e6a6e50c10f99ac2599) format('woff2');font-weight:700}
+body{margin:0}
+a{color:#323232;text-decoration:none}a:hover{color:#1A1A1A}
+.pearl{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFFFFF 0%,#F4F2F0 35%,#D9D6D8 75%,#C9C6CC 100%);box-shadow:0 4px 8px rgba(0,0,0,0.08)}
+</style>
+</helmet>
+<div style="width:390px;height:1180px;box-sizing:border-box;position:relative;background:#FFFFFF;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;overflow:hidden">
+
+  <!-- Nav bar -->
+  <header style="height:56px;display:flex;align-items:center;justify-content:center;position:relative;background:#F7F7F7">
+    <div style="font-family:'Tasaki Serif',serif;font-size:26px;letter-spacing:0.32em;padding-left:0.32em;color:#1A1A1A">TASAKI</div>
+    <div aria-hidden="true" style="position:absolute;right:12px;top:12px;width:87px;height:32px;border-radius:16px;border:1px solid #E1E1E1;background:#FFFFFF;display:flex;align-items:center;justify-content:space-around">
+      <span style="font-size:16px;letter-spacing:2px;line-height:1">•••</span><span style="width:1px;height:18px;background:#E1E1E1"></span><span style="width:14px;height:14px;border-radius:50%;border:2px solid #323232;box-sizing:border-box"></span>
+    </div>
+  </header>
+
+  <!-- Hero: balance pearls -->
+  <div style="height:200px;background:#F7F7F7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0">
+    <div style="display:flex;gap:2px"><div class="pearl"></div><div class="pearl"></div><div class="pearl"></div><div class="pearl"></div><div class="pearl"></div></div>
+    <div style="width:186px;height:4px;background:linear-gradient(90deg,#C8A45C,#E6CF96,#C8A45C)"></div>
+  </div>
+
+  <!-- Greeting / member card -->
+  <section style="margin:-36px 16px 0;position:relative;background:#FFFFFF;box-shadow:0 2px 12px rgba(0,0,0,0.06);padding:24px 24px 20px;text-align:center">
+    <div style="font-size:12px;letter-spacing:0.2em;color:#737373">TASAKI MEMBER</div>
+    <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px">
+      <h1 style="margin:0;font-size:22px;font-weight:400">陈女士，您好</h1>
+      <a href="Mini_Profile.dc.html" aria-label="编辑资料" style="display:flex"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#323232" stroke-width="1.5" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></a>
+    </div>
+    <div style="width:40px;height:1px;background:#B59A5B;margin:14px auto 12px"></div>
+    <div style="font-size:12px;color:#737373">入会于 2021 年 · 上海恒隆广场精品店</div>
+  </section>
+
+  <!-- Three entries -->
+  <nav aria-label="我的服务" style="margin:28px 16px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:4px solid #E3F0EA;padding-bottom:18px">
+    <a href="Mini_Appointments.dc.html" style="display:flex;flex-direction:column;align-items:center;gap:10px;font-size:14px">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#323232" stroke-width="1.2" aria-hidden="true"><rect x="4" y="5" width="16" height="15"/><path d="M4 9h16M8 3v4M16 3v4M8 13h8M8 16h5"/></svg>我的预约</a>
+    <a href="Mini_Works.dc.html" style="display:flex;flex-direction:column;align-items:center;gap:10px;font-size:14px;border-left:1px solid #E3F0EA;border-right:1px solid #E3F0EA">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#323232" stroke-width="1.2" aria-hidden="true"><path d="M12 3l8 4.5-8 4.5-8-4.5L12 3z"/><path d="M4 12l8 4.5 8-4.5M4 16.5L12 21l8-4.5"/></svg>我的作品</a>
+    <a href="Mini_Profile.dc.html" style="display:flex;flex-direction:column;align-items:center;gap:10px;font-size:14px">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#323232" stroke-width="1.2" aria-hidden="true"><circle cx="12" cy="13" r="7"/><circle cx="12" cy="13" r="2.2"/><path d="M9 4h6"/></svg>纪念日</a>
+  </nav>
+
+  <!-- Invitation teaser -->
+  <a href="Mini_Invite.dc.html" style="margin:24px 16px 0;display:flex;align-items:center;gap:16px;padding:18px 20px;background:#1F2A35;color:#FFFFFF">
+    <div style="flex:1">
+      <div style="font-size:11px;letter-spacing:0.2em;color:#C9D3DC">INVITATION</div>
+      <div style="font-size:16px;margin-top:6px">您有 1 份专属邀请函</div>
+      <div style="font-size:12px;color:#C9D3DC;margin-top:4px">珠韵华章 · 新系列私享鉴赏会</div>
+    </div>
+    <span style="font-size:13px;border-bottom:1px solid #FFFFFF;padding-bottom:2px">查看 ›</span>
+  </a>
+
+  <!-- Benefits -->
+  <section style="margin:32px 16px 0">
+    <div style="display:flex;justify-content:space-between;align-items:baseline">
+      <h2 style="margin:0;font-size:18px;font-weight:400">我的礼遇</h2>
+      <a href="#all" style="font-size:13px">全部 ›</a>
+    </div>
+    <ul style="list-style:none;margin:14px 0 0;padding:0;border-top:1px solid #EEEEEE">
+      <li style="display:flex;align-items:center;gap:14px;padding:16px 0;border-bottom:1px solid #EEEEEE">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#323232" stroke-width="1.2" aria-hidden="true"><rect x="4" y="9" width="16" height="11"/><path d="M3 9h18M12 9v11M12 9c-2-4-6-4-6-1.5S10 9 12 9zm0 0c2-4 6-4 6-1.5S14 9 12 9z"/></svg>
+        <div style="flex:1"><div style="font-size:14px">生日礼遇</div><div style="font-size:12px;color:#737373;margin-top:2px">3 月 12 日前可至任一精品店领取</div></div>
+        <span style="font-size:12px;padding:3px 8px;border:1px solid #323232">可使用</span>
+      </li>
+      <li style="display:flex;align-items:center;gap:14px;padding:16px 0;border-bottom:1px solid #EEEEEE">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#323232" stroke-width="1.2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>
+        <div style="flex:1"><div style="font-size:14px">新品优先鉴赏</div><div style="font-size:12px;color:#737373;margin-top:2px">新系列发布前为您预留鉴赏时段</div></div>
+        <span style="font-size:12px;padding:3px 8px;border:1px solid #323232">可使用</span>
+      </li>
+      <li style="display:flex;align-items:center;gap:14px;padding:16px 0;border-bottom:1px solid #EEEEEE">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#323232" stroke-width="1.2" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+        <div style="flex:1"><div style="font-size:14px">珍珠项链免费重穿</div><div style="font-size:12px;color:#737373;margin-top:2px">每年 1 次 · 已于 2026 年 9 月使用</div></div>
+        <span style="font-size:12px;padding:3px 8px;background:#F5F5F5;color:#737373">已使用</span>
+      </li>
+    </ul>
+  </section>
+
+  <!-- Advisor -->
+  <section style="margin:28px 16px 0;padding:20px;border:1px solid #E1E1E1;display:flex;align-items:center;gap:14px">
+    <div aria-hidden="true" style="width:48px;height:48px;border-radius:50%;background:#E3F0EA;display:flex;align-items:center;justify-content:center;font-size:18px">王</div>
+    <div style="flex:1"><div style="font-size:12px;color:#737373">您的专属顾问</div><div style="font-size:15px;margin-top:2px">王瑶 · 恒隆广场精品店</div></div>
+    <a href="Mini_Advisor.dc.html" style="font-size:13px;height:36px;padding:0 14px;border:1px solid #323232;display:flex;align-items:center">添加顾问</a>
+  </section>
+
+  <!-- TabBar -->
+  <nav aria-label="主导航" style="position:absolute;left:0;right:0;bottom:0;height:72px;background:#FFFFFF;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;font-size:11px;color:#737373;box-shadow:0 -1px 0 #F0F0F0">
+    <a href="#home" style="display:flex;flex-direction:column;align-items:center;gap:4px;color:#737373"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="#A5A5A5" stroke-width="1.2" aria-hidden="true"><circle cx="5" cy="6" r="2"/><circle cx="9.5" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="18.5" cy="6" r="2"/><circle cx="23" cy="6" r="1.8"/><path d="M3 8.5h22"/><circle cx="13" cy="16" r="6"/></svg>首页</a>
+    <a href="#cat" style="display:flex;flex-direction:column;align-items:center;gap:4px;color:#737373"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#A5A5A5" stroke-width="1.2" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 5h7M14 9h7M14 15h7M14 19h7"/></svg>分类</a>
+    <a href="#bag" style="display:flex;flex-direction:column;align-items:center;gap:4px;color:#737373"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#A5A5A5" stroke-width="1.2" aria-hidden="true"><path d="M5 8h14l-1 13H6L5 8z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg>购物袋</a>
+    <a href="#cs" style="display:flex;flex-direction:column;align-items:center;gap:4px;color:#737373"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#A5A5A5" stroke-width="1.2" aria-hidden="true"><path d="M4 5h16v11H10l-4 4v-4H4V5z"/><path d="M8 9h8M8 12h5"/></svg>客服</a>
+    <a href="#me" aria-current="page" style="display:flex;flex-direction:column;align-items:center;gap:4px;color:#323232"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#323232" stroke-width="1.2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7H4z" fill="#E3F0EA"/></svg>我的</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

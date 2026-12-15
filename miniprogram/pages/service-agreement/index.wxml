@@ -1,0 +1,55 @@
+<view class="legal-page">
+  <view class="legal-brand">TASAKI</view>
+  <view class="legal-title">用户服务协议</view>
+  <view class="legal-meta"><view>更新日期：2026年12月10日</view><view>生效日期：2026年12月10日</view></view>
+
+  <view class="legal-section">
+    <view class="legal-heading">一、协议的适用范围</view>
+    <view class="legal-paragraph">访客可免登录体验工作台。体验时请仅使用虚构资料，不得填写真实客户信息。以下员工账号和门店业务要求适用于正式工作台。</view>
+    <view class="legal-paragraph">本协议由使用 TASAKI BA 小程序的门店导购及其他获授权工作人员（以下简称“用户”）与本小程序运营者共同缔结。小程序运营主体以微信客户端公示的主体信息为准。用户登录或使用本小程序，即表示已阅读、理解并同意本协议及《隐私政策》。</view>
+  </view>
+
+  <view class="legal-section">
+    <view class="legal-heading">二、服务内容</view>
+    <view class="legal-paragraph">本小程序为品牌门店提供客户建档、客户资料查询、跟进记录、活动签到及相关客户关系管理服务。具体功能以实际页面为准，仅限经授权的工作人员在履行工作职责时使用。</view>
+  </view>
+
+  <view class="legal-section">
+    <view class="legal-heading">三、账号与使用规范</view>
+    <view class="legal-paragraph">用户应妥善保管账号及登录凭证，不得出借、转让账号或允许未授权人员使用。用户应保证录入的信息真实、准确、合法，不得录入与服务无关的信息，不得利用本小程序从事违法违规、侵害客户或其他第三方权益的行为。</view>
+  </view>
+
+  <view class="legal-section">
+    <view class="legal-heading">四、客户告知与授权</view>
+    <view class="legal-paragraph">用户在收集、录入客户个人信息前，应以清晰、易懂的方式向客户告知信息处理主体、收集范围、使用目的、处理方式、用途、保存期限及权利行使方式，并依法取得客户同意。未取得必要授权时，用户不得收集或提交客户信息。勾选建档页面的授权选项，即表示用户确认已履行上述告知义务并取得客户同意。</view>
+  </view>
+
+  <view class="legal-section">
+    <view class="legal-heading">五、个人信息保护</view>
+    <view class="legal-paragraph">本小程序按照合法、正当、必要和诚信原则处理个人信息，并采取与处理目的相适应的安全措施。具体收集范围、使用目的、存储方式及客户权利，请查看</view>
+    <navigator class="legal-link" url="/pages/privacy-policy/index">《隐私政策》</navigator>
+    <view class="legal-paragraph">。</view>
+  </view>
+
+  <view class="legal-section">
+    <view class="legal-heading">六、服务变更与中断</view>
+    <view class="legal-paragraph">因系统维护、网络故障、企业微信平台服务异常或其他合理原因，本小程序可能暂时中断部分服务。运营者将根据实际情况及时排查和恢复服务，但法律另有规定或双方另有约定的除外。</view>
+  </view>
+
+  <view class="legal-section">
+    <view class="legal-heading">七、知识产权</view>
+    <view class="legal-paragraph">本小程序涉及的品牌标识、界面设计、程序及相关内容的知识产权，归相应权利人所有。未经权利人许可，用户不得复制、传播、反向工程或用于本服务以外的用途。</view>
+  </view>
+
+  <view class="legal-section">
+    <view class="legal-heading">八、违约处理</view>
+    <view class="legal-paragraph">用户违反本协议、超出授权范围处理客户信息或侵犯第三方权益的，运营者有权视情况采取限制或停止服务等措施，并保留依法追究责任的权利。因用户自身违法行为造成的责任，由用户依法承担。</view>
+  </view>
+
+  <view class="legal-section">
+    <view class="legal-heading">九、协议更新与联系</view>
+    <view class="legal-paragraph">运营者可根据法律法规及服务变化更新本协议，并通过本页面公示。重大变更将以适当方式提示。用户如对本协议有疑问，可联系所属门店或 CRM 系统管理员，由管理员转交小程序运营者处理。</view>
+  </view>
+
+  <view class="legal-footer">请在使用服务前完整阅读本协议，尤其是客户授权、个人信息保护及违约处理条款。</view>
+</view>

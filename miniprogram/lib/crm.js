@@ -1,0 +1,136 @@
+const { apiOrigin } = require('./config');
+const { createDemo } = require('./demo');
+
+const key = 'tasaki.ba.session';
+const loginPage = '/pages/login/index';
+const workbench = '/pages/workbench/index';
+let demo = null;
+const messages = {
+  invalid_credentials: '账号或密码有误。',
+  invalid_phone: '请输入有效的手机号。境外号码请填写国际区号。',
+  customer_phone_exists: '该手机号已有档案，请勿重复建档。',
+  advisor_store_required: '请联系管理员为当前账号分配门店。',
+  ba_role_required: '请使用 CRM 中的门店导购账号。',
+  too_many_attempts: '登录过于频繁，请稍后再试。',
+  follow_up_conflict: '这条跟进已经保存，请返回客户档案查看。',
+  check_in_expired: '签到码已过期，请客户刷新后重扫。',
+  invalid_check_in_code: '签到码无效，请扫描客户出示的活动签到二维码。',
+  check_in_event_mismatch: '此签到码不属于当前场次。',
+  already_checked_in: '该客户已签到。',
+  check_in_unavailable: '当前无法签到，请核对活动时间和回执状态。',
+  wecom_unconfigured: '企微小程序的客户联系尚未配置，请联系管理员。',
+  wecom_staff_unlinked: '当前 CRM 账号未绑定企微成员，请联系管理员。',
+  wecom_staff_mismatch: '当前企微成员与登录的 CRM 账号不一致。',
+  wecom_not_configured: '请联系管理员在 CRM 集成设置中配置企业 ID 和企微应用 Secret。',
+  wecom_token_unavailable: '获取企微应用凭证失败，请管理员在 CRM 集成设置中测试自建应用连接。',
+  wecom_userid_not_set: '当前 CRM 员工尚未绑定企微账号，请管理员在员工账号中填写企微 UserID。',
+  wecom_user_mismatch: '当前企微成员与登录的 CRM 账号不一致，请切换到本人账号。',
+  wecom_corp_mismatch: '当前企业与 CRM 配置不一致，请切换到对应企业。',
+  wecom_contact_ambiguous: '该档案关联了多个企微好友，请先在 CRM 的「企微好友」中核对关联。',
+  wecom_login_rejected: '企微身份校验失败，请重新打开小程序后重试。',
+  wecom_unavailable: '暂时无法连接企业微信，请稍后重试。',
+};
+
+function getToken() {
+  return wx.getStorageSync(key) || '';
+}
+
+function startDemo() {
+  if (demo) return;
+  demo = createDemo();
+  wx.reLaunch({
+    url: workbench,
+    fail() {
+      demo = null;
+      wx.showToast({ title: '未能进入体验，请重试', icon: 'none' });
+    },
+  });
+}
+
+function isDemo() {
+  return demo !== null;
+}
+
+// 绑定页面的数据来源，避免退出体验后的延迟回调转而访问线上 CRM。
+function openWorkspace(page) {
+  if (!demo && !getToken()) {
+    wx.reLaunch({ url: loginPage });
+    return false;
+  }
+  page.demoSession = demo;
+  page.api = demo ? demo.request : api;
+  page.setData({ demo: isDemo() });
+  return true;
+}
+
+function api(path, options = {}) {
+  if (demo) return Promise.reject(new Error('请退出体验后再访问 CRM。'));
+  const token = options.public ? '' : getToken();
+  if (!options.public && !token) return Promise.reject(new Error('请先登录。'));
+  const method = options.method || (options.data === undefined ? 'GET' : 'POST');
+  return new Promise((resolve, reject) => {
+    wx.request({
+      url: `${apiOrigin}/api/${path}`,
+      method,
+      data: options.data,
+      timeout: 12000,
+      header: {
+        Accept: 'application/json',
+        ...(method === 'POST' && { 'content-type': 'application/json' }),
+        ...(token && { Authorization: `Bearer ${token}` }),
+      },
+      success(response) {
+        const status = response.statusCode;
+        const body = response.data;
+        if (status === 204) return resolve(null);
+        if (status >= 200 && status < 300 && body && typeof body === 'object') return resolve(body);
+        if (status === 401 && token && token === getToken()) {
+          wx.removeStorageSync(key);
+          if (!options.silentExpiry) wx.reLaunch({ url: loginPage });
+        }
+        const code = body && body.code;
+        const fallback = {
+          400: '请检查提交的内容。',
+          401: '登录已过期，请重新登录。',
+          403: '当前账号没有操作权限。',
+          404: typeof body === 'string' ? 'CRM 接口尚未部署，请联系管理员。' : '该记录不存在或不在您的名下。',
+          405: 'CRM 尚未开放此操作，请联系管理员。',
+          429: '请求过于频繁，请稍后重试。',
+        };
+        reject(new Error(messages[code] || fallback[status] || 'CRM 暂时无法访问，请稍后重试。'));
+      },
+      fail() { reject(new Error('无法连接 CRM，请检查网络后重试。')); },
+    });
+  });
+}
+
+async function signIn(username, password) {
+  const { token } = await api('ba/mini/auth/login/', { public: true, data: { username, password } });
+  if (!token) throw new Error('CRM 未返回登录会话，请联系管理员。');
+  wx.setStorageSync(key, token);
+}
+
+async function signOut() {
+  if (demo) {
+    const current = demo;
+    demo = null;
+    return new Promise((resolve, reject) => wx.reLaunch({
+      url: loginPage + '?from=demo',
+      success: resolve,
+      fail() {
+        demo = current;
+        reject(new Error('退出体验失败，请重试。'));
+      },
+    }));
+  }
+  const token = getToken();
+  try {
+    if (token) await api('ba/mini/auth/logout/', { data: {}, silentExpiry: true });
+  } catch (error) {
+    if (getToken() === token) throw error;
+  }
+  wx.removeStorageSync(key);
+  wx.reLaunch({ url: loginPage });
+}
+
+module.exports = { api, getToken, openWorkspace, startDemo, isDemo, signIn, signOut, workbench };

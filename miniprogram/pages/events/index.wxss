@@ -1,0 +1,15 @@
+.event-hero { background: var(--night); color: #fff; padding: 32rpx 38rpx 35rpx; }
+.event-condition { display: flex; justify-content: space-between; align-items: center; gap: 18rpx; }
+.event-picker { min-width: 0; }
+.event-switch { padding: 8rpx 14rpx; border: 2rpx solid #718091; color: #fff; font-size: 23rpx; }
+.event-status, .event-meta { color: #c9d3dc; font-size: 23rpx; }
+.event-status { flex-shrink: 0; }
+.event-title { margin-top: 22rpx; font-size: 39rpx; }
+.event-meta { margin-top: 8rpx; }
+.event-stats { margin-top: 30rpx; }
+.event-stats > .stat { border-color: #3b4857; }
+.event-stats .metric { font-size: 38rpx; }
+.event-stats .stat-label { color: #c9d3dc; font-size: 22rpx; }
+.event-list-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 20rpx; background: #fff; padding: 24rpx 38rpx 0; }
+.event-rows { padding-top: 4rpx; padding-bottom: 4rpx; }
+.event-empty { padding: 22rpx 0; }

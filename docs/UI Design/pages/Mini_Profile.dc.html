@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小程序 · 个人资料与纪念日</title>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(../fonts/TasakiSans-Regular.woff2) format('woff2');font-weight:400}
+body{margin:0}
+a{color:#323232;text-decoration:none}
+.fl{display:block;font-size:12px;color:#737373;margin-top:18px}
+.fl input,.fl select{display:block;width:100%;box-sizing:border-box;margin-top:4px;height:34px;border:0;border-bottom:1px solid #A5A5A5;border-radius:0;font-family:inherit;font-size:15px;color:#323232;background:none;outline:none;padding:0}
+</style>
+<script src="support.js"></script>
+</head>
+<body>
+<template id="dc-tpl">
+<div style="width:390px;height:1180px;box-sizing:border-box;position:relative;background:#FFFFFF;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;overflow:hidden">
+  <header style="height:56px;display:flex;align-items:center;justify-content:center;position:relative">
+    <a href="Main.dc.html" aria-label="返回" style="position:absolute;left:8px;top:6px;width:44px;height:44px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#323232" stroke-width="1.5" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <h1 style="margin:0;font-size:17px;font-weight:400">个人资料</h1>
+    <div aria-hidden="true" style="position:absolute;right:12px;top:12px;width:87px;height:32px;border-radius:16px;border:1px solid #E1E1E1;display:flex;align-items:center;justify-content:space-around"><span style="font-size:16px;letter-spacing:2px;line-height:1">•••</span><span style="width:1px;height:18px;background:#E1E1E1"></span><span style="width:14px;height:14px;border-radius:50%;border:2px solid #323232;box-sizing:border-box"></span></div>
+  </header>
+
+  <section style="padding:8px 32px 0">
+    <div role="radiogroup" aria-label="称呼" style="display:flex;gap:24px;margin-top:8px;font-size:14px">
+      <label style="display:flex;gap:8px;align-items:center"><input type="radio" name="t" checked style="accent-color:#323232;width:16px;height:16px">女士</label>
+      <label style="display:flex;gap:8px;align-items:center"><input type="radio" name="t" style="accent-color:#323232;width:16px;height:16px">先生</label>
+    </div>
+    <label class="fl">姓名<input type="text" value="陈思雨"></label>
+    <label class="fl">手机号<input type="text" value="138 **** 5678 · 已验证" readonly style="color:#737373"></label>
+    <label class="fl">生日<input type="text" value="03 月 12 日"></label>
+    <label class="fl">常去精品店<select><option>上海恒隆广场精品店</option><option>上海国金中心精品店</option></select></label>
+  </section>
+
+  <section style="padding:36px 32px 0">
+    <h2 style="margin:0;font-size:17px;font-weight:400">纪念日</h2>
+    <div style="font-size:12px;color:#737373;margin-top:4px">我们会在这些日子前为您准备心意</div>
+    <ul style="list-style:none;margin:12px 0 0;padding:0;border-top:1px solid #EEEEEE">
+      <li style="display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid #EEEEEE;font-size:14px"><span>结婚纪念日</span><span style="color:#737373">12 月 10 日 ›</span></li>
+      <li style="display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid #EEEEEE;font-size:14px"><span>女儿生日</span><span style="color:#737373">06 月 01 日 ›</span></li>
+    </ul>
+    <button type="button" style="margin-top:12px;width:100%;height:44px;border:1px dashed #A5A5A5;background:#FFFFFF;border-radius:0;font-family:inherit;font-size:14px;color:#323232">+ 添加纪念日</button>
+  </section>
+
+  <section style="padding:36px 32px 0">
+    <h2 style="margin:0;font-size:17px;font-weight:400">我的偏好</h2>
+    <div style="font-size:12px;color:#737373;margin-top:4px">可多选</div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:14px">
+      <template data-for list="{{prefs}}" as="p" hint-placeholder-count="8">
+        <button type="button" aria-pressed="{{p.on}}" onClick="{{p.toggle}}" style="{{p.style}}">{{p.label}}</button>
+      </template>
+    </div>
+  </section>
+
+  <div style="position:absolute;left:0;right:0;bottom:0;padding:14px 32px 28px;background:#FFFFFF;box-shadow:0 -1px 0 #EEEEEE">
+    <button type="button" style="width:100%;height:48px;border:1px solid #323232;background:#323232;color:#FFFFFF;border-radius:0;font-family:inherit;font-size:15px;letter-spacing:0.08em">保存</button>
+    <div style="text-align:center;font-size:11px;color:#737373;margin-top:10px">您的资料仅用于为您提供会员服务 · <a href="Mini_Subscribe.dc.html" style="color:#737373;border-bottom:1px solid #A5A5A5">通知设置</a></div>
+  </div>
+</div>
+</template>
+<script type="text/x-dc" id="dc-logic" data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { on: { 0: 1, 4: 1, 6: 1 } }; }
+  renderVals() {
+    const labels = ['珍珠', '钻石', '彩色宝石', '樱花金', '黄金', '婚嫁', '礼赠', '高级珠宝'];
+    const prefs = labels.map((label, i) => {
+      const on = !!this.state.on[i];
+      return { label, on: on ? 'true' : 'false',
+        toggle: () => { const s = Object.assign({}, this.state.on); if (s[i]) delete s[i]; else s[i] = 1; this.setState({ on: s }); },
+        style: 'font-family:inherit;font-size:13px;height:36px;padding:0 16px;border-radius:0;cursor:pointer;' + (on ? 'background:#323232;color:#FFFFFF;border:1px solid #323232' : 'background:#FFFFFF;color:#323232;border:1px solid #E1E1E1') };
+    });
+    return { prefs };
+  }
+}
+</script>
+<div id="dc-root"></div>
+</body>
+</html>

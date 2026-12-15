@@ -1,0 +1,63 @@
+<view wx:if="{{demo}}" class="demo-banner">体验跟进 · 请勿输入真实信息，不会联系客户</view>
+<view wx:if="{{customer}}" class="hero contact-hero">
+  <view class="row-main">
+    <text class="avatar">{{customer.initial}}</text>
+    <view class="row-grow">
+      <view class="title">{{customer.name}}</view>
+      <view wx:if="{{activity}}" class="muted row-meta">{{activity}}</view>
+    </view>
+  </view>
+</view>
+<view class="page-flush">
+  <view wx:if="{{loading}}" class="feedback neutral">正在加载客户档案…</view>
+  <view wx:if="{{error && !customer}}" class="feedback error">{{error}} <text wx:if="{{!loading}}" bindtap="load">点此重试</text></view>
+  <block wx:if="{{customer}}">
+    <view class="panel-full">
+      <view class="heading">企微单聊</view>
+      <view class="field">
+        <text class="label">{{activity ? '活动邀约话术' : '沟通话术'}}</text>
+        <textarea class="textarea" value="{{draft}}" bindinput="editDraft" maxlength="500" />
+      </view>
+      <view class="actions">
+        <button class="button" bindtap="copy" disabled="{{!draft}}">复制话术</button>
+        <button wx:if="{{!demo}}" class="button primary" bindtap="chat" disabled="{{!canChat || opening}}" loading="{{opening}}">打开企微会话</button>
+      </view>
+      <view wx:if="{{demo}}" class="muted field">可编辑话术并记录跟进。真实单聊需员工从企业微信工作台登录。</view>
+      <view wx:elif="{{!canChat}}" class="muted field">请从企业微信工作台进入以使用客户单聊。</view>
+      <view wx:if="{{notice}}" class="muted field">{{notice}}</view>
+      <view wx:if="{{contactError}}" class="feedback error field">{{contactError}}</view>
+    </view>
+    <view class="panel-full follow-up">
+      <view class="heading">记录跟进</view>
+      <view class="field">
+        <text class="label">跟进方式</text>
+        <view class="channel-options">
+          <button wx:for="{{channels}}" wx:key="value" class="tab {{channel === index ? 'active' : ''}}" data-channel="{{index}}" bindtap="chooseChannel" disabled="{{saving}}" aria-pressed="{{channel === index}}">{{item.label}}</button>
+        </view>
+      </view>
+      <view class="field">
+        <text class="label">跟进内容</text>
+        <textarea class="textarea" placeholder="填写本次沟通结果" value="{{note}}" bindinput="editNote" disabled="{{saving}}" maxlength="500" />
+      </view>
+      <view wx:if="{{error}}" class="feedback error field">{{error}}</view>
+      <button class="button primary follow-up-save" bindtap="save" disabled="{{saving}}" loading="{{saving}}">保存跟进</button>
+      <view wx:if="{{saved}}" class="field">
+        <view class="feedback">{{demo ? '已加入体验档案的时间线。' : '已保存到 CRM 客户时间线。'}}</view>
+        <button class="button" bindtap="viewProfile">查看客户档案</button>
+      </view>
+    </view>
+    <view class="panel-full">
+      <view class="heading">历史跟进</view>
+      <view wx:if="{{historyError}}" class="muted" bindtap="loadHistory">暂时无法加载历史跟进，点此重试。</view>
+      <view wx:elif="{{historyLoading}}" class="muted">正在加载历史跟进…</view>
+      <view wx:elif="{{!history.length}}" class="muted">暂无跟进记录。</view>
+      <view wx:else class="timeline">
+        <view class="timeline-item" wx:for="{{history}}" wx:key="key">
+          <view class="timeline-dot" aria-hidden="true"></view>
+          <view class="muted">{{item.detail}}</view>
+          <view class="code-note timeline-content">{{item.note}}</view>
+        </view>
+      </view>
+    </view>
+  </block>
+</view>

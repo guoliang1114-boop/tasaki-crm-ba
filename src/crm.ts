@@ -10,7 +10,9 @@ export type Profile = {
   tags: { id: number; name: string }[];
   purchases: { id: number; item_name: string; purchased_at: string; amount: string }[];
   services: { id: number; service: string; service_date: string; status: string }[];
-  timeline: { kind: string; at: string; title: string; meta?: { channel?: string; handled_by?: string | null } }[];
+  timeline: { kind: string; at: string; title: string; meta?: {
+    channel?: string; handled_by?: string | null; status?: string; starts_at?: string; store?: string;
+  } }[];
 };
 
 export class CrmError extends Error {

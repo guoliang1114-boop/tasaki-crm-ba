@@ -1,0 +1,18 @@
+.customer-form { display: block; min-height: 100vh; background: #fff; }
+.form-body { padding: 6rpx 44rpx 32rpx; }
+.required { color: #942e2e; }
+.form-input, .form-picker { border: 0; border-bottom: 2rpx solid var(--border); padding-right: 0; padding-left: 0; }
+.form-picker { display: flex; justify-content: space-between; align-items: center; }
+.salutations { display: flex; gap: 42rpx; margin-top: 36rpx; }
+.salutations label { display: flex; align-items: center; gap: 8rpx; }
+.salutations radio { transform: scale(.8); transform-origin: left center; }
+.intent-options .tab { width: auto; min-width: 0; margin: 0; padding: 0 24rpx; font-weight: 400; }
+.form-footer { border-top: 2rpx solid var(--line); padding: 26rpx 44rpx calc(28rpx + env(safe-area-inset-bottom)); }
+.full-width { width: 100%; }
+.consent-panel { margin-bottom: 24rpx; color: var(--muted); font-size: 24rpx; line-height: 1.65; }
+.consent-line { display: flex; align-items: flex-start; }
+.consent-checkbox { flex: 0 0 46rpx; padding-top: 2rpx; }
+.consent-checkbox checkbox { transform: scale(.82); transform-origin: left top; }
+.consent-copy { display: flex; flex-wrap: wrap; align-items: baseline; flex: 1; min-width: 0; }
+.consent-copy navigator { display: inline; color: var(--ink); text-decoration: underline; text-underline-offset: 4rpx; }
+.consent-note { padding-left: 46rpx; }

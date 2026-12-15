@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>小程序 · 我的预约</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(/_blob/ee24d5b84afaf456046929223d34209c) format('woff2');font-weight:400}
+body{margin:0}
+a{color:#323232;text-decoration:none}
+</style>
+</helmet>
+<div style="width:390px;height:1180px;box-sizing:border-box;position:relative;background:#F7F7F7;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;overflow:hidden">
+  <header style="background:#FFFFFF">
+    <div style="height:56px;display:flex;align-items:center;justify-content:center;position:relative">
+      <a href="Main.dc.html" aria-label="返回" style="position:absolute;left:8px;top:6px;width:44px;height:44px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#323232" stroke-width="1.5" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+      <h1 style="margin:0;font-size:17px;font-weight:400">我的预约</h1>
+      <div aria-hidden="true" style="position:absolute;right:12px;top:12px;width:87px;height:32px;border-radius:16px;border:1px solid #E1E1E1;display:flex;align-items:center;justify-content:space-around"><span style="font-size:16px;letter-spacing:2px;line-height:1">•••</span><span style="width:1px;height:18px;background:#E1E1E1"></span><span style="width:14px;height:14px;border-radius:50%;border:2px solid #323232;box-sizing:border-box"></span></div>
+    </div>
+    <div role="tablist" style="display:flex;justify-content:center;gap:40px;border-bottom:1px solid #EEEEEE">
+      <sc-for list="{{tabs}}" as="t" hint-placeholder-count="2"><button type="button" role="tab" aria-selected="{{t.sel}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></sc-for>
+    </div>
+  </header>
+
+  <sc-for list="{{items}}" as="it" hint-placeholder-count="3">
+    <article style="margin:12px 16px 0;background:#FFFFFF;padding:18px 20px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px;letter-spacing:0.1em;color:#737373">{{it.kind}}</span><span style="{{it.badge}}">{{it.status}}</span></div>
+      <h2 style="margin:10px 0 0;font-size:17px;font-weight:400">{{it.title}}</h2>
+      <div style="font-size:13px;color:#737373;margin-top:6px;line-height:20px">{{it.when}}<br>{{it.where}}</div>
+      <sc-if value="{{it.upcoming}}" hint-placeholder-val="{{ true }}">
+        <div style="display:flex;gap:10px;margin-top:16px">
+          <a href="{{it.primaryHref}}" style="flex:1;height:40px;display:flex;align-items:center;justify-content:center;background:#323232;color:#FFFFFF;font-size:13px">{{it.primary}}</a>
+          <a href="Mini_Booking.dc.html" style="flex:1;height:40px;display:flex;align-items:center;justify-content:center;border:1px solid #323232;font-size:13px">改期</a>
+        </div>
+      </sc-if>
+    </article>
+  </sc-for>
+
+  <div style="position:absolute;left:0;right:0;bottom:0;padding:14px 24px 28px;background:#FFFFFF;box-shadow:0 -1px 0 #EEEEEE">
+    <a href="Mini_Booking.dc.html" style="display:flex;align-items:center;justify-content:center;height:48px;background:#323232;color:#FFFFFF;font-size:15px;letter-spacing:0.08em">预约新服务</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 0 }; }
+  renderVals() {
+    const tabs = ['即将到来', '历史'].map((label, i) => {
+      const on = this.state.tab === i;
+      return { label, sel: String(on), pick: () => this.setState({ tab: i }),
+        style: 'font-family:inherit;font-size:14px;background:none;border:0;padding:12px 0;margin-bottom:-1px;cursor:pointer;' + (on ? 'color:#323232;border-bottom:2px solid #323232' : 'color:#737373;border-bottom:2px solid transparent') };
+    });
+    const up = [
+      ['PRIVATE VIEWING', '珠韵华章 · 私享鉴赏会', '12 月 20 日（周六）14:00–17:00 · 携伴 1 位', '上海恒隆广场精品店', '已确认', '查看签到码', 'Mini_CheckIn.dc.html'],
+      ['SERVICE', '保养清洁 · balance 项链', '12 月 12 日（周五）13:00', '上海恒隆广场精品店 · 顾问 王瑶', '已确认', '联系顾问', 'Mini_Advisor.dc.html']
+    ];
+    const past = [
+      ['SERVICE', '珍珠项链重穿', '2026 年 9 月 14 日', '上海恒隆广场精品店', '已完成'],
+      ['VISIT', '到店鉴赏', '2026 年 11 月 28 日', '上海恒隆广场精品店', '已完成'],
+      ['EVENT', 'balance 十五周年展', '2026 年 10 月 18 日', '上海恒隆广场', '已出席']
+    ];
+    const badge = (on) => 'font-size:12px;padding:2px 8px;' + (on ? 'background:#E3F0EA;color:#323232' : 'background:#F5F5F5;color:#737373');
+    const items = this.state.tab === 0
+      ? up.map(d => ({ kind: d[0], title: d[1], when: d[2], where: d[3], status: d[4], primary: d[5], primaryHref: d[6], upcoming: true, badge: badge(true) }))
+      : past.map(d => ({ kind: d[0], title: d[1], when: d[2], where: d[3], status: d[4], upcoming: false, badge: badge(false) }));
+    return { tabs, items };
+  }
+}
+</script>
+</body>
+</html>

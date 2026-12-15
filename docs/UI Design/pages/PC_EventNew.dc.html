@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC 端 · 新建活动</title>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(../fonts/TasakiSans-Regular.woff2) format('woff2');font-weight:400}
+@font-face{font-family:'Tasaki Sans';src:url(../fonts/TasakiSans-Bold.woff2) format('woff2');font-weight:700}
+@font-face{font-family:'Tasaki Serif';src:url(../fonts/TasakiSerif-Regular.woff2) format('woff2');font-weight:400}
+body{margin:0}
+a{color:#323232;text-decoration:none}a:hover{color:#1A1A1A;text-decoration:underline}
+.b{font-family:inherit;font-size:14px;height:36px;padding:0 16px;border-radius:0;cursor:pointer;background:#FFFFFF;border:1px solid #323232;color:#323232;white-space:nowrap}
+.bp{background:#323232;color:#FFFFFF}
+.cd{background:#FFFFFF;padding:20px 24px;box-sizing:border-box}
+.t{width:100%;border-collapse:collapse;font-size:14px}
+.t th{background:#F5F5F5;color:#737373;font-size:12px;font-weight:400;text-align:left;padding:10px 16px;white-space:nowrap}
+.t td{padding:12px 16px;border-bottom:1px solid #EEEEEE;vertical-align:middle}
+.tg{display:inline-block;font-size:12px;padding:2px 8px;background:#F5F5F5;white-space:nowrap}
+.f{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#737373}
+.f input,.f select,.f textarea{height:34px;box-sizing:border-box;border:1px solid #E1E1E1;border-radius:0;font-family:inherit;font-size:13px;color:#323232;padding:0 10px;background:#FFFFFF}
+.sub{font-size:12px;color:#737373}
+</style>
+<script src="support.js"></script>
+</head>
+<body>
+<template id="dc-tpl">
+<div style="min-height:1000px;background:#F7F7F7;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;font-size:14px">
+  <header style="height:64px;box-sizing:border-box;background:#FFFFFF;border-bottom:3px solid #E3F0EA;display:flex;align-items:center;gap:24px;padding:0 24px">
+    <div style="display:flex;align-items:baseline;gap:12px"><span style="font-family:'Tasaki Serif',serif;font-size:22px;letter-spacing:0.3em">TASAKI</span><span style="font-size:12px;letter-spacing:0.2em;color:#737373">CRM</span></div>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px"><span aria-hidden="true" style="width:28px;height:28px;border-radius:50%;background:#E3F0EA;display:flex;align-items:center;justify-content:center;font-size:12px">林</span>林佳 · CRM 运营</div>
+  </header>
+  <div style="display:flex;flex-wrap:wrap;align-items:stretch">
+    <div style="flex:1 1 220px;max-width:220px;background:#FFFFFF"><dc-import name="PC_Nav" active="PC_Events" hint-size="220px,936px"></dc-import></div>
+    <main style="flex:999 1 560px;min-width:0;padding:24px;box-sizing:border-box">
+<div class="sub"><a href="PC_Events.dc.html" style="color:#737373">活动管理</a> / 新建活动</div>
+<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:8px">
+  <h1 style="margin:0;font-size:24px;font-weight:400">新建活动</h1>
+  <div style="display:flex;gap:12px"><button type="button" class="b">存为草稿</button><a href="PC_Journey.dc.html" class="b bp" style="display:inline-flex;align-items:center;text-decoration:none">下一步：配置邀约旅程</a></div>
+</div>
+
+<ol aria-label="步骤" style="list-style:none;margin:20px 0 0;padding:0;display:flex;align-items:center;gap:12px;font-size:13px;flex-wrap:wrap">
+  <li style="display:flex;align-items:center;gap:8px"><span style="width:24px;height:24px;border-radius:50%;background:#323232;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-size:12px">1</span>活动信息</li>
+  <li aria-hidden="true" style="width:48px;height:1px;background:#E1E1E1"></li>
+  <li style="display:flex;align-items:center;gap:8px"><span style="width:24px;height:24px;border-radius:50%;background:#323232;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-size:12px">2</span>邀约人群</li>
+  <li aria-hidden="true" style="width:48px;height:1px;background:#E1E1E1"></li>
+  <li style="display:flex;align-items:center;gap:8px;color:#737373"><span style="width:24px;height:24px;border-radius:50%;border:1px solid #A5A5A5;display:flex;align-items:center;justify-content:center;font-size:12px;box-sizing:border-box">3</span>邀约旅程</li>
+</ol>
+
+<div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:20px;align-items:flex-start">
+  <div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:16px">
+    <section class="cd">
+      <h2 style="margin:0;font-size:16px;font-weight:400">活动信息</h2>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 24px;margin-top:16px">
+        <label class="f" style="grid-column:1 / -1">活动名称 <input value="珠韵华章 · 新系列私享鉴赏会"></label>
+        <label class="f">活动类型<select><option>新品鉴赏</option><option>VIC 专属</option><option>服务</option></select></label>
+        <label class="f">门店<select><option>上海恒隆广场精品店</option></select></label>
+        <label class="f">开始时间<input value="2026-12-20 14:00"></label>
+        <label class="f">结束时间<input value="2026-12-20 17:00"></label>
+        <label class="f">容量（人）<input value="80"></label>
+        <label class="f">回执截止<input value="2026-12-17 18:00"></label>
+      </div>
+      <div style="display:flex;gap:32px;margin-top:20px;flex-wrap:wrap;font-size:14px">
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" checked style="accent-color:#323232;width:16px;height:16px">允许携伴 +1</label>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" checked style="accent-color:#323232;width:16px;height:16px">满员后开启候补</label>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" checked style="accent-color:#323232;width:16px;height:16px">签到码核销</label>
+      </div>
+    </section>
+
+    <section class="cd">
+      <h2 style="margin:0;font-size:16px;font-weight:400">邀约人群</h2>
+      <div style="display:flex;flex-wrap:wrap;gap:16px 24px;margin-top:16px;align-items:flex-end">
+        <label class="f" style="flex:1 1 320px">人群包<select><option>沪 VIC + 珍珠偏好（1,284 人）</option></select></label>
+        <a href="PC_Segments.dc.html" style="font-size:13px;border-bottom:1px solid #323232;padding-bottom:2px;margin-bottom:8px">新建人群包</a>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:20px">
+        <div style="background:#F5F5F5;padding:14px 16px"><div class="sub">人群包人数</div><div style="font-size:22px;margin-top:4px">1,284</div></div>
+        <div style="background:#F5F5F5;padding:14px 16px"><div class="sub">按容量 1.5 倍邀约</div><div style="font-size:22px;margin-top:4px">120</div></div>
+        <div style="background:#F5F5F5;padding:14px 16px"><div class="sub">频控拦截预估</div><div style="font-size:22px;margin-top:4px">2</div></div>
+      </div>
+      <label class="f" style="margin-top:16px;max-width:320px">邀约优先级<select><option>VIC 优先，再按近 12 个月消费</option></select></label>
+    </section>
+  </div>
+
+  <aside class="cd" style="flex:1 1 300px;max-width:340px">
+    <div class="sub">邀请函预览</div>
+    <div style="margin-top:12px;border:1px solid #E1E1E1">
+      <div style="height:180px;background:#141B24;color:#FFFFFF;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:20px">
+        <div style="font-size:10px;letter-spacing:0.3em;color:#C9D3DC">PRIVATE VIEWING</div>
+        <div style="font-size:20px;letter-spacing:0.12em;margin-top:6px;border-bottom:1px solid #FFFFFF;padding-bottom:4px">珠韵华章</div>
+      </div>
+      <div style="padding:16px;font-size:12px;line-height:20px">尊敬的 {客户称呼}：<br>诚邀您莅临 TASAKI 精品店，先于发布鉴赏「珠韵华章」新系列作品。</div>
+      <div style="margin:0 16px 16px;height:36px;background:#323232;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-size:12px">回执</div>
+    </div>
+    <button type="button" class="b" style="width:100%;margin-top:12px">更换主视觉</button>
+  </aside>
+</div>
+    </main>
+  </div>
+</div>
+</template>
+<template id="dc-comp-PC_Nav"><nav aria-label="主菜单" style="width:220px;min-height:936px;height:100%;background:#FFFFFF;border-right:1px solid #E1E1E1;padding:16px 0;box-sizing:border-box;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;font-size:14px;color:#323232">
+  <template data-for list="{{items}}" as="it" hint-placeholder-count="16">
+    <template data-if value="{{it.divider}}" hint-placeholder-val="{{ false }}"><div style="height:1px;background:#EEEEEE;margin:12px 24px"></div></template>
+    <a href="{{it.href}}" aria-current="{{it.current}}" style="{{it.style}}">{{it.label}}</a>
+  </template>
+</nav></template>
+<script type="text/x-dc" data-comp="PC_Nav" data-props='{"active":{"editor":"enum","options":["PC_Home","PC_Customers","PC_Tags","PC_Segments","PC_Events","PC_Journey","PC_Loyalty","PC_Benefits","PC_Reports","PC_Org","PC_Templates","PC_Frequency","PC_Fields","PC_Privacy","PC_DataSources","PC_Audit"],"default":"PC_Customers"},"$preview":{"width":220,"height":936}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'PC_Customers';
+    const defs = [
+      ['PC_Home', '首页', 0], ['PC_Customers', '客户数据中心', 0], ['PC_Tags', '标签管理', 0], ['PC_Segments', '人群圈选', 0],
+      ['PC_Events', '活动管理', 0], ['PC_Journey', '邀约旅程', 0], ['PC_Loyalty', '等级规则', 0],
+      ['PC_Benefits', '权益目录', 0], ['PC_Reports', '报表中心', 0],
+      ['#settings', '系统设置', 2], ['PC_Org', '组织与账号', 1], ['PC_Templates', '消息模板', 1],
+      ['PC_Frequency', '频控与防扰', 1], ['PC_Fields', '字段与字典', 1], ['PC_Privacy', '隐私协议', 1],
+      ['PC_DataSources', '数据源监控', 1], ['PC_Audit', '审计日志', 1]
+    ];
+    const items = defs.map(([id, label, kind]) => {
+      const on = id === active;
+      let style;
+      if (kind === 2) style = 'display:block;padding:12px 27px 6px;font-size:12px;letter-spacing:0.1em;color:#737373;pointer-events:none';
+      else if (on) style = 'display:block;padding:' + (kind ? '9px 24px 9px 40px' : '12px 24px') + ';background:#E3F0EA;border-left:3px solid #323232;color:#323232;text-decoration:none;font-size:' + (kind ? '13px' : '14px');
+      else style = 'display:block;padding:' + (kind ? '9px 27px 9px 43px' : '12px 27px') + ';color:#737373;text-decoration:none;font-size:' + (kind ? '13px' : '14px');
+      return { label, href: kind === 2 ? '#settings' : id + '.dc.html', current: on ? 'page' : 'false', style, divider: kind === 2 };
+    });
+    return { items };
+  }
+}
+</script>
+<script type="text/x-dc" id="dc-logic" data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+<div id="dc-root"></div>
+</body>
+</html>

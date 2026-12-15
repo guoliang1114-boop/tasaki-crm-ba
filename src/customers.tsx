@@ -1,19 +1,21 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useCrm } from './crm';
+import { crm, CrmError, useCrm } from './crm';
 import type { Page, Profile } from './crm';
 import { createCustomer, matchCustomer, preferenceGroups } from './demo';
 import type { Customer, DemoState } from './demo';
 import { Avatar, Feedback, Icon, PageHeader, Search, Section, Selectors, money, shortDate } from './ui';
+import { QrScanner } from './qr-scanner';
 
 const filters = [['all', '全部'], ['vic', 'VIC'], ['member', '会员'], ['prospect', '潜客'], ['dormant', '沉睡']] as const;
 const liveFilters = [['all', '全部'], ['member', '会员'], ['prospect', '潜客'], ['fan', '关注']] as const;
 const status = { member: '会员', prospect: '潜客', fan: '关注' };
 const timelineKinds: Record<string, string> = {
-  purchase: '消费', service: '服务', event: '活动', follow_up: '跟进', consent: '授权', merge: '档案合并', created: '建档',
+  purchase: '消费', service: '服务', event: '活动', appointment: '到店预约', follow_up: '跟进', consent: '授权', merge: '档案合并', created: '建档',
 };
 const followUpChannels: Record<string, string> = { wecom: '企微消息', phone: '电话', in_store: '到店', other: '其他' };
+const appointmentStatuses: Record<string, string> = { confirmed: '已确认', cancelled: '已取消', completed: '已完成' };
 
 export function CustomerBadge({ customer }: { customer: Customer }) {
   const label = customer.level === 'vic' ? 'VIC' : customer.demo?.dormant ? '沉睡' : status[customer.status];
@@ -26,6 +28,28 @@ export function Customers({ demo, picking = false }: { demo?: DemoState; picking
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [page, setPage] = useState(1);
+  const [scanning, setScanning] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [scanError, setScanError] = useState('');
+  const navigate = useNavigate();
+
+  async function readMemberCode(token: string) {
+    setScanning(false);
+    setChecking(true);
+    try {
+      const { id } = await crm<{ id: number }>('customers/member-code/resolve/', undefined, { token });
+      navigate(`/customers/${id}`);
+    } catch (error) {
+      const messages: Record<string, string> = {
+        member_code_expired: '会员码已过期，请客户刷新后重试。',
+        invalid_member_code: '无法识别此会员码，请客户重新打开会员码。',
+      };
+      setScanError(error instanceof CrmError
+        ? messages[error.code ?? ''] || error.message : '会员码暂时无法读取，请重试。');
+    } finally {
+      setChecking(false);
+    }
+  }
   useEffect(() => {
     const timer = window.setTimeout(() => { setQuery(term.trim()); setPage(1); }, 250);
     return () => window.clearTimeout(timer);
@@ -44,6 +68,8 @@ export function Customers({ demo, picking = false }: { demo?: DemoState; picking
     <section className="overview-header customer-header">
       <div className="section-head"><h1>{picking ? '选择名下客户' : '我的客户'}</h1>
         {demo && <span className="muted">名下 {demo.customers.length} 位</span>}
+        {!demo && !picking && <button type="button" className="text-button" disabled={scanning || checking}
+          onClick={() => { setScanError(''); setScanning(true); }}>扫会员码</button>}
       </div>
       <Search label="搜索客户" value={term} set={setTerm} placeholder="姓名 / 手机号后四位" />
       <div className="customer-filters">
@@ -53,6 +79,9 @@ export function Customers({ demo, picking = false }: { demo?: DemoState; picking
         </Link>}
       </div>
     </section>
+    {scanning && <QrScanner title="对准客户会员码" onRead={(token) => void readMemberCode(token)} onClose={() => setScanning(false)} />}
+    {checking && <Feedback>正在查找会员档案…</Feedback>}
+    {scanError && <Feedback error>{scanError}</Feedback>}
     <div className="count-bar"><span>{count === undefined ? '客户列表' : `共 ${count} 位`}</span><span>按最近更新排序</span></div>
     {live.error && <Feedback error>{live.error} <button className="text-button" onClick={live.retry}>重试</button></Feedback>}
     {!visible && !live.error && <Feedback>正在加载客户…</Feedback>}
@@ -126,7 +155,10 @@ export function CustomerDetail({ demo }: { demo?: DemoState }) {
       {detail?.timeline.slice(0, tab === 'overview' ? 4 : undefined).map((row, index) => <RecordLine key={index}
         main={row.title} aside={shortDate(row.at)} detail={row.kind === 'follow_up'
           ? ['跟进', followUpChannels[row.meta?.channel ?? ''], row.meta?.handled_by].filter(Boolean).join(' · ')
-          : timelineKinds[row.kind] ?? row.kind} />)}
+          : row.kind === 'appointment'
+            ? ['到店预约', row.meta?.starts_at && row.meta.starts_at.slice(0, 16).replace('T', ' '),
+              row.meta?.store, appointmentStatuses[row.meta?.status ?? '']].filter(Boolean).join(' · ')
+            : timelineKinds[row.kind] ?? row.kind} />)}
       {!customer.demo?.followUps.length && !detail?.timeline.length && <p className="muted">暂无互动记录</p>}
     </Section>}
     {tab === 'purchase' && <Section title="消费记录">

@@ -1,0 +1,98 @@
+// 每次体验重新创建。只处理明确支持的操作，不依赖网络、账号或本地存储。
+function createDemo() {
+  const now = () => new Date().toISOString();
+  const started = now();
+  const store = { name: '体验精品店', address: '示例广场一层' };
+  const user = { display_name: '体验顾问', store: store.name };
+  const customers = [
+    { id: 1, name: '林女士', status: 'member', intents: ['珍珠', '礼赠'], notes: '偏好简约款式。' },
+    { id: 2, name: '方先生', status: 'prospect', intents: ['婚戒'] },
+    { id: 3, name: '苏女士', status: 'fan', intents: ['钻石'] },
+  ].map(row => ({ ...row, phone: '0000000100' + row.id, updated_at: started }));
+  const event = {
+    id: 1, name: '珍珠鉴赏会', location: store.name, starts_at: started, status: 'open',
+    guests: customers.map(({ id, name }, index) => ({ id, name, status: ['confirmed', 'invited', 'tentative'][index] })),
+  };
+  const history = new Map(customers.map(({ id }) => [id, [{ kind: 'created', at: started, title: '建立客户档案' }]]));
+  history.get(1).unshift({ kind: 'follow_up', at: started, title: '已确认参加珍珠鉴赏会。', meta: { channel: 'phone' } });
+
+  function profile(customer) {
+    const member = customer.status === 'member';
+    return {
+      summary: { total_spend: member ? 28000 : 0, orders: member ? 1 : 0, last_purchase_at: member ? started : null },
+      tags: customer.intents.map((name, id) => ({ id, name })),
+      purchases: member ? [{ id: 1, item_name: '珍珠耳环', purchased_at: started, amount: 28000, store: store.name }] : [],
+      services: member ? [{ id: 1, service: '珠宝养护', service_date: started, status: 'completed', store: store.name }] : [],
+      timeline: history.get(customer.id).slice(),
+    };
+  }
+
+  function list(query) {
+    const params = {};
+    for (const pair of query.split('&')) {
+      const [key, value] = pair.split('=');
+      if (value) params[key] = decodeURIComponent(value);
+    }
+    const q = params.q || '';
+    const rows = customers.filter(row => (!params.status || row.status === params.status)
+      && (row.name.includes(q) || row.phone.includes(q)));
+    const start = (Number(params.page || 1) - 1) * 10;
+    return { count: rows.length, results: rows.slice(start, start + 10), previous: start > 0, next: start + 10 < rows.length };
+  }
+
+  function create({ name, phone, salutation, intents, notes, source, budget }) {
+    if (customers.some(row => row.phone === phone)) throw new Error('该示例号码已建档。');
+    const id = customers.length + 1;
+    const at = now();
+    customers.unshift({
+      id, phone, name: name.endsWith(salutation) ? name : name + salutation, intents,
+      status: 'prospect', notes: [source, budget, notes].filter(Boolean).join(' · '), updated_at: at,
+    });
+    history.set(id, [{ kind: 'created', at, title: '建立客户档案' }]);
+    return { id };
+  }
+
+  async function request(path, { data, method = data === undefined ? 'GET' : 'POST' } = {}) {
+    const [route, query = ''] = path.split('?');
+    if (method === 'GET') {
+      if (route === 'ba/mini/auth/session/') return { user };
+      if (route === 'my-store/') return { store };
+      if (route === 'dashboard/') return {
+        customers: customers.length, created_this_month: customers.length,
+        members: customers.filter(row => row.status === 'member').length,
+        prospects: customers.filter(row => row.status === 'prospect').length,
+      };
+      if (route === 'campaigns/advisor-events/') return [{ ...event, guests: event.guests.map(guest => ({ ...guest })) }];
+      if (route === 'customers/') return list(query);
+    }
+    if (method === 'POST' && route === 'customers/') return create(data);
+    const match = /^customers\/(\d+)\/(profile\/|follow-ups\/)?$/.exec(route);
+    if (match) {
+      const id = Number(match[1]);
+      const index = customers.findIndex(row => row.id === id);
+      if (index < 0) throw new Error('未找到体验档案。');
+      const customer = customers[index];
+      if (method === 'GET' && !match[2]) return { ...customer };
+      if (method === 'GET' && match[2] === 'profile/') return profile(customer);
+      if (method === 'POST' && match[2] === 'follow-ups/') {
+        const at = now();
+        history.get(id).unshift({ kind: 'follow_up', at, title: data.note, meta: { channel: data.channel, handled_by: user.display_name } });
+        customers.splice(index, 1);
+        customers.unshift({ ...customer, updated_at: at });
+        return { id: history.get(id).length };
+      }
+    }
+    throw new Error('体验模式不支持此操作。');
+  }
+
+  function checkIn(eventId, guestId) {
+    const guest = event.guests.find(row => row.id === guestId);
+    if (eventId !== event.id || guest?.status !== 'confirmed') throw new Error('请选择已确认且未签到的示例客户。');
+    guest.status = 'attended';
+    history.get(guestId).unshift({ kind: 'event', at: now(), title: event.name + '签到' });
+  }
+
+  return { request, checkIn, nextPhone: () => String(1001 + customers.length).padStart(11, '0') };
+}
+
+module.exports = { createDemo };

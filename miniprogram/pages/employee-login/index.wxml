@@ -1,0 +1,21 @@
+<view class="page login-page">
+  <view class="panel login-panel">
+    <view class="wordmark">TASAKI</view>
+    <view class="title">员工登录</view>
+    <view class="muted login-audience">仅限内部员工使用</view>
+    <form bindsubmit="login">
+      <label class="field">
+        <text class="label">BA 账号</text>
+        <input class="input" name="username" placeholder="输入 BA 账号" maxlength="150" disabled="{{busy}}" />
+      </label>
+      <label class="field">
+        <text class="label">密码</text>
+        <input class="input" name="password" placeholder="输入密码" password maxlength="4096" disabled="{{busy}}" />
+      </label>
+      <view wx:if="{{error}}" class="feedback error">{{error}}</view>
+      <button class="button primary login-submit" form-type="submit" loading="{{busy}}" disabled="{{busy}}">登录</button>
+    </form>
+    <button class="button demo-entry" bindtap="startDemo" disabled="{{busy}}">免登录体验工作台</button>
+    <view class="demo-caption">无需账号，使用虚构资料体验。退出体验后清空。</view>
+  </view>
+</view>

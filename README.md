@@ -1,8 +1,16 @@
-# TASAKI CRM · 企业微信 BA H5
+# TASAKI CRM · 企业微信 BA
 
-面向门店导购的手机网页，使用 React、TypeScript 和 Vite，基于企业微信 BA 端设计稿实现。
+门店导购可以通过原生小程序访问 CRM。同仓库也提供手机 H5，使用 React、TypeScript 和 Vite。
 
-## 本地运行
+## 原生小程序
+
+用微信开发者工具导入本仓库，项目配置中的 AppID 为 `wwcdc8868fca0ff6a3`。入口为 `miniprogram/pages/login/index`。小程序默认请求 `https://tasaki.d2cgo.com/api/`，在小程序管理后台将该 HTTPS 域名添加为 `request` 合法域名。
+
+先部署支持 BA 小程序登录的 `tasaki-crm` 后端并执行数据库迁移。BA 使用 PC 后台的门店导购账号登录。点击活动的「扫码签到」会调用小程序摄像头。客户档案、活动回执、签到和跟进结果使用同一套 CRM 接口和数据库。
+
+在企微后台关联 BA 小程序，并确保测试员工在可见范围内且已开通客户联系。使用原生单聊前，在 CRM 员工资料中绑定企业微信成员 ID，并在 CRM 后端配置 `WECOM_CORP_ID` 和关联 BA 小程序的 `WECOM_MINI_APP_SECRET`。绑定到客户档案的企微联系人会直接打开单聊，其他客户由 BA 手动选择企微联系人。应用 Secret 只保存在后端。
+
+## H5 本地运行
 
 ```sh
 npm ci
@@ -17,13 +25,17 @@ npm run dev
 
 CRM 模式复用 Django 的账号会话，要求角色为 `advisor`（门店导购）。客户列表、档案详情、消费与服务记录、活动历史和客户统计由 CRM 返回，数据范围由后端校验。
 
+会员小程序与 BA 共用 CRM 客户档案。客户在小程序出示动态会员码后，可从「我的客户 → 扫会员码」打开该档案。小程序的到店预约、改期和取消可在客户的互动时间线中查看。
+
 活动协同从 `GET /api/campaigns/advisor-events/` 读取导购所在门店、名下客户关联的活动和回执。场次选择保存在页面链接中。扫码测试可用 `BA-DEMO-1`（第 1 场）或 `BA-DEMO-2-1`（第 2 场），只有对应场次能核销。
 
 ```sh
 npm run build
 ```
 
-生产构建输出至 `dist/`，默认使用 CRM 模式。部署时为 H5 提供 HTTPS，并在同源路径 `/api/` 转发 CRM 请求。扫到客户签到二维码后向 `POST /api/customer/check-in/redeem/` 提交凭证与当前活动 ID，CRM 需启用支持场次校验的会员小程序核销接口。企业微信免登、真实建档、画像、自动邀约提醒和素材发送仍需接入。
+生产构建输出至 `dist/`，默认使用 CRM 模式。部署时为 H5 提供 HTTPS，并在同源路径 `/api/` 转发到 `https://tasaki.d2cgo.com`，保留 `/api/` 路径。在 CRM 后端的 `DJANGO_CSRF_TRUSTED_ORIGINS` 中追加 `https://tasakiwechat.d2cgo.com`。扫到客户签到二维码后向 `POST /api/customer/check-in/redeem/` 提交凭证与当前活动 ID，CRM 需启用支持场次校验的会员小程序核销接口。企业微信免登、真实建档、画像、自动邀约提醒和素材发送仍需接入。
+
+Nginx 模板位于 `deploy/nginx/tasakiwechat.d2cgo.com.conf`。将 `dist/` 部署到模板配置的目录，并确认 `proxy_ssl_trusted_certificate` 指向服务器的系统 CA 证书集合，然后检查配置并重载。
 
 ## 企微客户联系
 

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC 端 · 人群圈选</title>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(../fonts/TasakiSans-Regular.woff2) format('woff2');font-weight:400}
+@font-face{font-family:'Tasaki Sans';src:url(../fonts/TasakiSans-Bold.woff2) format('woff2');font-weight:700}
+@font-face{font-family:'Tasaki Serif';src:url(../fonts/TasakiSerif-Regular.woff2) format('woff2');font-weight:400}
+body{margin:0}
+a{color:#323232;text-decoration:none}a:hover{color:#1A1A1A;text-decoration:underline}
+.b{font-family:inherit;font-size:14px;height:36px;padding:0 16px;border-radius:0;cursor:pointer;background:#FFFFFF;border:1px solid #323232;color:#323232;white-space:nowrap}
+.bp{background:#323232;color:#FFFFFF}
+.cd{background:#FFFFFF;padding:20px 24px;box-sizing:border-box}
+.t{width:100%;border-collapse:collapse;font-size:14px}
+.t th{background:#F5F5F5;color:#737373;font-size:12px;font-weight:400;text-align:left;padding:10px 16px;white-space:nowrap}
+.t td{padding:12px 16px;border-bottom:1px solid #EEEEEE;vertical-align:middle}
+.tg{display:inline-block;font-size:12px;padding:2px 8px;background:#F5F5F5;white-space:nowrap}
+.f{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#737373}
+.f input,.f select,.f textarea{height:34px;box-sizing:border-box;border:1px solid #E1E1E1;border-radius:0;font-family:inherit;font-size:13px;color:#323232;padding:0 10px;background:#FFFFFF}
+.sub{font-size:12px;color:#737373}
+</style>
+<script src="support.js"></script>
+</head>
+<body>
+<template id="dc-tpl">
+<div style="min-height:1000px;background:#F7F7F7;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;font-size:14px">
+  <header style="height:64px;box-sizing:border-box;background:#FFFFFF;border-bottom:3px solid #E3F0EA;display:flex;align-items:center;gap:24px;padding:0 24px">
+    <div style="display:flex;align-items:baseline;gap:12px"><span style="font-family:'Tasaki Serif',serif;font-size:22px;letter-spacing:0.3em">TASAKI</span><span style="font-size:12px;letter-spacing:0.2em;color:#737373">CRM</span></div>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px"><span aria-hidden="true" style="width:28px;height:28px;border-radius:50%;background:#E3F0EA;display:flex;align-items:center;justify-content:center;font-size:12px">林</span>林佳 · CRM 运营</div>
+  </header>
+  <div style="display:flex;flex-wrap:wrap;align-items:stretch">
+    <div style="flex:1 1 220px;max-width:220px;background:#FFFFFF"><dc-import name="PC_Nav" active="PC_Segments" hint-size="220px,936px"></dc-import></div>
+    <main style="flex:999 1 560px;min-width:0;padding:24px;box-sizing:border-box">
+<div class="sub">首页 / 人群圈选 / 新建人群包</div>
+<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:8px">
+  <h1 style="margin:0;font-size:24px;font-weight:400">新建人群包</h1>
+  <div style="display:flex;gap:12px"><button type="button" class="b">取消</button><button type="button" class="b bp">保存人群包</button></div>
+</div>
+
+<div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:20px;align-items:flex-start">
+  <div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:16px">
+    <section class="cd" style="display:flex;flex-wrap:wrap;gap:16px 24px">
+      <label class="f" style="flex:1 1 280px">人群包名称<input value="沪 VIC + 珍珠偏好"></label>
+      <label class="f" style="flex:1 1 280px">用途<select><option>活动邀约 · 珠韵华章</option><option>日常运营</option></select></label>
+    </section>
+
+    <section class="cd">
+      <h2 style="margin:0;font-size:16px;font-weight:400">满足以下 <span style="border-bottom:1px solid #323232">全部</span> 条件</h2>
+      <div style="margin-top:16px;padding:16px;border:1px solid #E1E1E1;display:flex;flex-direction:column;gap:10px">
+        <div class="sub">条件组 1</div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><span class="tg">会员身份</span><span class="sub">属于</span><span class="tg" style="background:#323232;color:#FFFFFF">VIC</span><span class="tg" style="background:#323232;color:#FFFFFF">会员</span></div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><span class="tg">归属门店</span><span class="sub">属于</span><span class="tg" style="background:#323232;color:#FFFFFF">上海恒隆广场</span><span class="tg" style="background:#323232;color:#FFFFFF">上海国金中心</span></div>
+      </div>
+      <div style="margin:10px 0;font-size:12px;color:#737373;text-align:center">且</div>
+      <div style="padding:16px;border:1px solid #E1E1E1;display:flex;flex-direction:column;gap:10px">
+        <div class="sub">条件组 2 · 满足任一</div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><span class="tg">标签</span><span class="sub">包含</span><span class="tg" style="background:#323232;color:#FFFFFF">珍珠爱好者</span></div>
+        <div style="font-size:12px;color:#737373">或</div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><span class="tg">近 24 个月购买系列</span><span class="sub">包含</span><span class="tg" style="background:#323232;color:#FFFFFF">balance</span><span class="tg" style="background:#323232;color:#FFFFFF">basic</span></div>
+      </div>
+      <div style="margin:10px 0;font-size:12px;color:#737373;text-align:center">排除</div>
+      <div style="padding:16px;border:1px dashed #A5A5A5;display:flex;flex-direction:column;gap:12px">
+        <label style="display:flex;gap:10px;align-items:center;font-size:14px;cursor:pointer"><input type="checkbox" checked="{{ex1}}" onChange="{{t1}}" style="accent-color:#323232;width:16px;height:16px">近 30 天已被活动邀约触达</label>
+        <label style="display:flex;gap:10px;align-items:center;font-size:14px;cursor:pointer"><input type="checkbox" checked="{{ex2}}" onChange="{{t2}}" style="accent-color:#323232;width:16px;height:16px">已退订「新品与活动邀请」</label>
+        <label style="display:flex;gap:10px;align-items:center;font-size:14px;cursor:pointer"><input type="checkbox" checked="{{ex3}}" onChange="{{t3}}" style="accent-color:#323232;width:16px;height:16px">黑名单客户</label>
+      </div>
+      <div style="display:flex;gap:16px;margin-top:16px"><button type="button" style="font-family:inherit;font-size:13px;background:none;border:0;padding:4px 0;border-bottom:1px solid #323232;cursor:pointer;color:#323232">+ 添加条件组</button></div>
+    </section>
+  </div>
+
+  <aside class="cd" style="flex:1 1 300px;max-width:340px">
+    <div class="sub">预估人数</div>
+    <div style="font-size:40px;margin-top:6px;font-variant-numeric:tabular-nums">{{count}}</div>
+    <div class="sub" style="margin-top:4px">占全量会员 {{pct}} · 12-08 10:32 计算</div>
+    <div style="margin-top:20px;display:flex;flex-direction:column;gap:12px">
+      <template data-for list="{{split}}" as="s" hint-placeholder-count="3">
+        <div><div style="display:flex;justify-content:space-between;font-size:13px"><span>{{s.label}}</span><span style="font-variant-numeric:tabular-nums">{{s.v}}</span></div><div style="height:4px;background:#EEEEEE;margin-top:6px"><div style="{{s.bar}}"></div></div></div>
+      </template>
+    </div>
+    <div style="height:1px;background:#EEEEEE;margin:20px 0"></div>
+    <label style="display:flex;justify-content:space-between;align-items:center;font-size:14px">自动更新<input type="checkbox" checked style="accent-color:#323232;width:16px;height:16px"></label>
+    <div class="sub" style="margin-top:6px">每日 03:00 按条件重新圈选</div>
+  </aside>
+</div>
+    </main>
+  </div>
+</div>
+</template>
+<template id="dc-comp-PC_Nav"><nav aria-label="主菜单" style="width:220px;min-height:936px;height:100%;background:#FFFFFF;border-right:1px solid #E1E1E1;padding:16px 0;box-sizing:border-box;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;font-size:14px;color:#323232">
+  <template data-for list="{{items}}" as="it" hint-placeholder-count="16">
+    <template data-if value="{{it.divider}}" hint-placeholder-val="{{ false }}"><div style="height:1px;background:#EEEEEE;margin:12px 24px"></div></template>
+    <a href="{{it.href}}" aria-current="{{it.current}}" style="{{it.style}}">{{it.label}}</a>
+  </template>
+</nav></template>
+<script type="text/x-dc" data-comp="PC_Nav" data-props='{"active":{"editor":"enum","options":["PC_Home","PC_Customers","PC_Tags","PC_Segments","PC_Events","PC_Journey","PC_Loyalty","PC_Benefits","PC_Reports","PC_Org","PC_Templates","PC_Frequency","PC_Fields","PC_Privacy","PC_DataSources","PC_Audit"],"default":"PC_Customers"},"$preview":{"width":220,"height":936}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'PC_Customers';
+    const defs = [
+      ['PC_Home', '首页', 0], ['PC_Customers', '客户数据中心', 0], ['PC_Tags', '标签管理', 0], ['PC_Segments', '人群圈选', 0],
+      ['PC_Events', '活动管理', 0], ['PC_Journey', '邀约旅程', 0], ['PC_Loyalty', '等级规则', 0],
+      ['PC_Benefits', '权益目录', 0], ['PC_Reports', '报表中心', 0],
+      ['#settings', '系统设置', 2], ['PC_Org', '组织与账号', 1], ['PC_Templates', '消息模板', 1],
+      ['PC_Frequency', '频控与防扰', 1], ['PC_Fields', '字段与字典', 1], ['PC_Privacy', '隐私协议', 1],
+      ['PC_DataSources', '数据源监控', 1], ['PC_Audit', '审计日志', 1]
+    ];
+    const items = defs.map(([id, label, kind]) => {
+      const on = id === active;
+      let style;
+      if (kind === 2) style = 'display:block;padding:12px 27px 6px;font-size:12px;letter-spacing:0.1em;color:#737373;pointer-events:none';
+      else if (on) style = 'display:block;padding:' + (kind ? '9px 24px 9px 40px' : '12px 24px') + ';background:#E3F0EA;border-left:3px solid #323232;color:#323232;text-decoration:none;font-size:' + (kind ? '13px' : '14px');
+      else style = 'display:block;padding:' + (kind ? '9px 27px 9px 43px' : '12px 27px') + ';color:#737373;text-decoration:none;font-size:' + (kind ? '13px' : '14px');
+      return { label, href: kind === 2 ? '#settings' : id + '.dc.html', current: on ? 'page' : 'false', style, divider: kind === 2 };
+    });
+    return { items };
+  }
+}
+</script>
+<script type="text/x-dc" id="dc-logic" data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { ex1: true, ex2: true, ex3: true } }
+  renderVals() {
+    const st = this.state;
+    let n = 1520;
+    if (st.ex1) n -= 168; if (st.ex2) n -= 52; if (st.ex3) n -= 16;
+    const parts = [['恒隆广场', 0.62], ['国金中心', 0.38]];
+    const tiers = [['VIC', 0.31], ['会员', 0.69]];
+    const split = parts.concat(tiers).map(([label, r]) => ({ label, v: Math.round(n * r).toLocaleString('en-US'),
+      bar: 'height:4px;background:#323232;width:' + Math.round(r * 100) + '%' }));
+    return {
+      ex1: st.ex1, ex2: st.ex2, ex3: st.ex3,
+      t1: () => this.setState({ ex1: !st.ex1 }), t2: () => this.setState({ ex2: !st.ex2 }), t3: () => this.setState({ ex3: !st.ex3 }),
+      count: n.toLocaleString('en-US'), pct: (n / 48216 * 100).toFixed(1) + '%', split
+    };
+  }
+}
+</script>
+<div id="dc-root"></div>
+</body>
+</html>

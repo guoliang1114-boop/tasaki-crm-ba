@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>企微端 · 素材库</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(/_blob/ee24d5b84afaf456046929223d34209c) format('woff2');font-weight:400}
+body{margin:0}
+a{color:#323232;text-decoration:none}
+.pl{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFFFFF 0%,#F4F2F0 35%,#D9D6D8 75%,#C9C6CC 100%)}
+</style>
+</helmet>
+<div style="width:390px;height:1180px;box-sizing:border-box;position:relative;background:#F7F7F7;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;overflow:hidden">
+  <header style="background:#FFFFFF;padding:0 20px">
+    <div style="height:52px;display:flex;align-items:center;justify-content:center;position:relative">
+      <a href="WeCom_Workbench.dc.html" aria-label="返回" style="position:absolute;left:-14px;top:4px;width:44px;height:44px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#323232" stroke-width="1.5" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+      <h1 style="margin:0;font-size:16px;font-weight:400">素材库</h1>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;height:38px;background:#F5F5F5;padding:0 12px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#737373" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" aria-label="搜索素材" placeholder="搜索系列、作品或话术" style="flex:1;border:0;outline:none;background:none;font-family:inherit;font-size:14px"></label>
+    <div role="tablist" style="display:flex;gap:22px;margin-top:12px">
+      <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{t.sel}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></sc-for>
+    </div>
+  </header>
+
+  <sc-if value="{{isGrid}}" hint-placeholder-val="{{ true }}">
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px 16px">
+      <sc-for list="{{cards}}" as="c" hint-placeholder-count="6">
+        <article style="background:#FFFFFF">
+          <div style="{{c.bg}}"><div style="display:flex;gap:1px"><span class="pl"></span><span class="pl"></span><span class="pl"></span><span class="pl"></span><span class="pl"></span></div><div style="width:84px;height:2px;background:#D8B874"></div></div>
+          <div style="padding:10px 12px 12px">
+            <div style="font-size:14px">{{c.title}}</div>
+            <div style="font-size:11px;color:#737373;margin-top:4px">{{c.meta}}</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
+              <span style="font-size:11px;color:#737373">已发送 {{c.sent}} 次</span>
+              <button type="button" style="font-family:inherit;font-size:12px;height:28px;padding:0 12px;border:1px solid #323232;background:#FFFFFF;border-radius:0;color:#323232">发送</button>
+            </div>
+          </div>
+        </article>
+      </sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{isScript}}" hint-placeholder-val="{{ false }}">
+    <ul style="list-style:none;margin:12px 0 0;padding:0;background:#FFFFFF">
+      <sc-for list="{{scripts}}" as="s" hint-placeholder-count="4">
+        <li style="padding:16px 20px;border-bottom:1px solid #F0F0F0">
+          <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px;color:#737373">{{s.scene}}</span><button type="button" style="font-family:inherit;font-size:12px;height:28px;padding:0 12px;border:1px solid #323232;background:#FFFFFF;border-radius:0;color:#323232">复制并发送</button></div>
+          <p style="margin:8px 0 0;font-size:14px;line-height:22px">{{s.text}}</p>
+        </li>
+      </sc-for>
+    </ul>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 0 }; }
+  renderVals() {
+    const names = ['产品图', '系列故事', '活动', '话术'];
+    const tabs = names.map((label, i) => {
+      const on = this.state.tab === i;
+      return { label, sel: String(on), pick: () => this.setState({ tab: i }),
+        style: 'font-family:inherit;font-size:14px;background:none;border:0;padding:0 0 12px;cursor:pointer;' + (on ? 'color:#323232;border-bottom:2px solid #323232' : 'color:#737373;border-bottom:2px solid transparent') };
+    });
+    const bgs = ['#F5F5F5', '#EEF0F3', '#F3F0EA', '#1F2A35', '#ECEFF0', '#F5F5F5'];
+    const sets = [
+      [['balance 项链', 'K18 黄金 · Akoya', 32], ['danger 耳环', '樱花金 · Akoya', 18], ['chants 戒指', 'K18 白金 · 钻石', 11], ['basic 珍珠项链', 'Akoya 7.5mm', 24], ['balance plus 戒指', 'K18 黄金', 9], ['comet plus 耳环', 'K18 黄金', 7]],
+      [['珍珠故事', '图文 · 3 分钟', 41], ['balance 系列诞生', '视频 · 1 分钟', 26], ['钻石切工', '图文', 12], ['樱花金 SAKURAGOLD', '图文', 8]],
+      [['珠韵华章邀请函', '12-20 · 恒隆广场', 20], ['新年礼赠指南', '图文', 5]]
+    ];
+    const pick = sets[Math.min(this.state.tab, 2)];
+    const cards = pick.map((d, i) => ({ title: d[0], meta: d[1], sent: String(d[2]),
+      bg: 'aspect-ratio:4/3;background:' + bgs[i % 6] + ';display:flex;flex-direction:column;align-items:center;justify-content:center' }));
+    const scripts = [
+      { scene: '纪念日祝福', text: '陈女士您好，明天是您和先生的结婚纪念日，提前祝二位纪念日快乐。店里为您准备了一份小心意，方便时欢迎来取。' },
+      { scene: '活动邀约提醒', text: '您好，珠韵华章鉴赏会将于 12 月 20 日举行，我们为您预留了席位，点击邀请函即可回执。' },
+      { scene: '新品介绍', text: 'balance 系列新款耳环已到店，与您的项链可以成套佩戴，周末是否方便来试戴？' },
+      { scene: '保养提醒', text: '您的珍珠项链已佩戴一年，建议重穿保养一次，会员每年可享 1 次免费服务。' }
+    ];
+    return { tabs, cards, scripts, isGrid: this.state.tab < 3, isScript: this.state.tab === 3 };
+  }
+}
+</script>
+</body>
+</html>

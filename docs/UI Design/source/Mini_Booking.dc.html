@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>小程序 · 服务预约</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Tasaki Sans';src:url(/_blob/ee24d5b84afaf456046929223d34209c) format('woff2');font-weight:400}
+body{margin:0}
+a{color:#323232;text-decoration:none}
+.lab{font-size:12px;color:#737373;letter-spacing:0.05em}
+</style>
+</helmet>
+<div style="width:390px;height:1180px;box-sizing:border-box;position:relative;background:#FFFFFF;font-family:'Tasaki Sans','PingFang SC','Microsoft YaHei',sans-serif;color:#323232;overflow:hidden">
+  <header style="height:56px;display:flex;align-items:center;justify-content:center;position:relative">
+    <a href="Main.dc.html" aria-label="返回" style="position:absolute;left:8px;top:6px;width:44px;height:44px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#323232" stroke-width="1.5" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <h1 style="margin:0;font-size:17px;font-weight:400">预约服务</h1>
+    <div aria-hidden="true" style="position:absolute;right:12px;top:12px;width:87px;height:32px;border-radius:16px;border:1px solid #E1E1E1;display:flex;align-items:center;justify-content:space-around"><span style="font-size:16px;letter-spacing:2px;line-height:1">•••</span><span style="width:1px;height:18px;background:#E1E1E1"></span><span style="width:14px;height:14px;border-radius:50%;border:2px solid #323232;box-sizing:border-box"></span></div>
+  </header>
+
+  <ol aria-label="步骤" style="list-style:none;margin:8px 24px 0;padding:0;display:flex;align-items:center;gap:10px;font-size:13px">
+    <li style="{{s1}}">1 选择服务与时间</li><li aria-hidden="true" style="flex:1;height:1px;background:#E1E1E1"></li><li style="{{s2}}">2 确认</li>
+  </ol>
+
+  <sc-if value="{{isPick}}" hint-placeholder-val="{{ true }}">
+    <section style="padding:24px 24px 0">
+      <div class="lab">服务类型</div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px">
+        <sc-for list="{{services}}" as="s" hint-placeholder-count="4"><button type="button" aria-pressed="{{s.on}}" onClick="{{s.pick}}" style="{{s.style}}">{{s.label}}</button></sc-for>
+      </div>
+      <label class="lab" style="display:block;margin-top:24px">精品店
+        <select style="display:block;width:100%;margin-top:6px;height:36px;border:0;border-bottom:1px solid #A5A5A5;border-radius:0;font-family:inherit;font-size:15px;color:#323232;background:none"><option>上海恒隆广场精品店</option><option>上海国金中心精品店</option></select>
+      </label>
+      <div class="lab" style="margin-top:24px">日期 · 12 月</div>
+      <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:10px">
+        <sc-for list="{{days}}" as="d" hint-placeholder-count="7"><button type="button" aria-pressed="{{d.on}}" onClick="{{d.pick}}" style="{{d.style}}"><span style="display:block;font-size:11px;opacity:0.8">{{d.wd}}</span><span style="display:block;font-size:16px;margin-top:2px">{{d.n}}</span></button></sc-for>
+      </div>
+      <div class="lab" style="margin-top:24px">时间</div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px">
+        <sc-for list="{{times}}" as="t" hint-placeholder-count="6"><button type="button" aria-pressed="{{t.on}}" disabled="{{t.full}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></sc-for>
+      </div>
+      <label class="lab" style="display:block;margin-top:24px">备注（选填）
+        <input type="text" placeholder="例如：需要清洁 balance 项链" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;height:36px;border:0;border-bottom:1px solid #A5A5A5;font-family:inherit;font-size:14px;color:#323232;background:none;outline:none">
+      </label>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{isConfirm}}" hint-placeholder-val="{{ false }}">
+    <section style="padding:32px 24px 0">
+      <h2 style="margin:0;font-size:20px;font-weight:400">请确认预约信息</h2>
+      <dl style="margin:20px 0 0;padding:0;border-top:1px solid #EEEEEE;font-size:14px">
+        <div style="display:flex;padding:16px 0;border-bottom:1px solid #EEEEEE"><dt style="width:80px;color:#737373">服务</dt><dd style="margin:0">{{svc}}</dd></div>
+        <div style="display:flex;padding:16px 0;border-bottom:1px solid #EEEEEE"><dt style="width:80px;color:#737373">精品店</dt><dd style="margin:0">上海恒隆广场精品店</dd></div>
+        <div style="display:flex;padding:16px 0;border-bottom:1px solid #EEEEEE"><dt style="width:80px;color:#737373">时间</dt><dd style="margin:0">12 月 {{day}} 日 {{time}}</dd></div>
+        <div style="display:flex;padding:16px 0;border-bottom:1px solid #EEEEEE"><dt style="width:80px;color:#737373">接待顾问</dt><dd style="margin:0">王瑶</dd></div>
+      </dl>
+      <p style="font-size:12px;color:#737373;line-height:20px;margin-top:16px">预约成功后将通过服务通知提醒您。如需改期，可在「我的预约」中操作。</p>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{isDone}}" hint-placeholder-val="{{ false }}">
+    <section style="padding:96px 32px 0;text-align:center">
+      <div style="width:64px;height:64px;border-radius:50%;background:#E3F0EA;margin:0 auto;display:flex;align-items:center;justify-content:center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#323232" stroke-width="1.5" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></div>
+      <h2 style="margin:24px 0 0;font-size:22px;font-weight:400">预约已确认</h2>
+      <p style="font-size:14px;color:#737373;line-height:24px;margin:10px 0 0">12 月 {{day}} 日 {{time}}<br>王瑶将在精品店恭候您</p>
+      <a href="Main.dc.html" style="display:inline-block;margin-top:28px;font-size:14px;border-bottom:1px solid #323232;padding-bottom:2px">返回会员中心</a>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{showBar}}" hint-placeholder-val="{{ true }}">
+    <div style="position:absolute;left:0;right:0;bottom:0;padding:14px 24px 28px;background:#FFFFFF;box-shadow:0 -1px 0 #EEEEEE;display:flex;gap:12px">
+      <sc-if value="{{isConfirm}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{back}}" style="flex:1;height:48px;border:1px solid #323232;background:#FFFFFF;color:#323232;border-radius:0;font-family:inherit;font-size:15px">上一步</button></sc-if>
+      <button type="button" onClick="{{next}}" style="flex:2;height:48px;border:1px solid #323232;background:#323232;color:#FFFFFF;border-radius:0;font-family:inherit;font-size:15px;letter-spacing:0.08em">{{nextLabel}}</button>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { step: 1, svc: 1, day: 3, time: 1 }; }
+  renderVals() {
+    const st = this.state;
+    const sel = (on) => on ? 'background:#323232;color:#FFFFFF;border:1px solid #323232' : 'background:#FFFFFF;color:#323232;border:1px solid #E1E1E1';
+    const base = 'font-family:inherit;border-radius:0;cursor:pointer;';
+    const svcs = ['到店鉴赏', '保养清洁', '维修', '尺寸调整'];
+    const services = svcs.map((label, i) => ({ label, on: String(st.svc === i), pick: () => this.setState({ svc: i }), style: base + 'height:44px;font-size:14px;' + sel(st.svc === i) }));
+    const wds = ['二', '三', '四', '五', '六', '日', '一'];
+    const days = wds.map((w, i) => ({ wd: '周' + w, n: String(9 + i), on: String(st.day === i), pick: () => this.setState({ day: i }), style: base + 'height:56px;padding:0;' + sel(st.day === i) }));
+    const tl = ['11:00', '13:00', '14:30', '16:00', '17:30', '19:00'];
+    const times = tl.map((label, i) => {
+      const full = i === 2;
+      return { label: full ? label + ' 已满' : label, full, on: String(st.time === i), pick: () => this.setState({ time: i }),
+        style: base + 'height:40px;font-size:13px;' + (full ? 'background:#F5F5F5;color:#737373;border:1px solid #F5F5F5;cursor:not-allowed' : sel(st.time === i)) };
+    });
+    const step = st.step;
+    return {
+      services, days, times,
+      isPick: step === 1, isConfirm: step === 2, isDone: step === 3, showBar: step < 3,
+      s1: step === 1 ? 'color:#323232' : 'color:#737373', s2: step >= 2 ? 'color:#323232' : 'color:#737373',
+      svc: svcs[st.svc], day: String(9 + st.day), time: tl[st.time],
+      nextLabel: step === 1 ? '下一步' : '确认预约',
+      next: () => this.setState({ step: step + 1 }), back: () => this.setState({ step: 1 })
+    };
+  }
+}
+</script>
+</body>
+</html>
