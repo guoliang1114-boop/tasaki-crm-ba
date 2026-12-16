@@ -18,7 +18,7 @@ function leave() {
   if (owner !== this) return;
   this.discardVoice = true;
   this.setData({ recording: false, processing: false });
-  try { this.recorder.stop(); } catch { finish(this, ''); }
+  try { this.recorder.stop(); } catch (error) { finish(this, ''); }
 }
 
 module.exports = {
@@ -44,7 +44,7 @@ module.exports = {
       manager.onError = () => finish(this, '识别失败，请检查麦克风权限和网络，或手动输入。');
       this.setData({ recording: true, feedback: '' });
       manager.start({ lang: 'zh_CN', duration: 60000 });
-    } catch {
+    } catch (error) {
       finish(this, '当前环境无法使用语音识别，请手动输入。');
     }
   },

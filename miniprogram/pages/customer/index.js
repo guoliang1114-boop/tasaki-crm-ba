@@ -1,5 +1,6 @@
 const { openWorkspace } = require('../../lib/crm');
 const { customerRow, eventDate, labelDate, money, recordId } = require('../../lib/presentation');
+const customerAssistance = require('../../lib/customer-assistance');
 const { openChat } = require('../../lib/wecom');
 
 const tabs = [{ id: 'overview', label: '概览' }, { id: 'purchases', label: '消费' }, { id: 'services', label: '服务' }, { id: 'timeline', label: '时间线' }];
@@ -18,7 +19,7 @@ function timelineTitle(row) {
 }
 
 Page({
-  ...require('./assistance'),
+  ...customerAssistance,
   data: { tabs, draft: '', busy: false, recording: false, processing: false, tab: 'overview', id: null, customer: null, profile: null, loading: true, opening: false, error: '' },
 
   onLoad(query) { this.setData({ id: recordId(query.id) }); },
