@@ -81,6 +81,14 @@ Page({
 
   editDraft(event) { this.setData({ draft: event.detail.value }); },
   editNote(event) { this.setData({ note: event.detail.value, saved: false }); },
+  async chooseScript() {
+    if (this.data.scripts) return this.setData({ scripts: null });
+    try {
+      const {scripts} = await this.api('ba/mini/scripts/?customer_id=' + this.data.id);
+      this.setData({scripts});
+    } catch (err) { wx.showToast({ title: err.message, icon: 'none' }); }
+  },
+  useScript(e) { this.setData({ draft: this.data.scripts[e.currentTarget.dataset.i].text, scripts: null }); },
   chooseChannel(event) { this.setData({ channel: Number(event.currentTarget.dataset.channel), saved: false }); },
 
   copy() {

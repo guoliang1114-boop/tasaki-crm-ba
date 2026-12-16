@@ -57,12 +57,18 @@ Page({
     if (!id) return this.setData({ loading: false, error: '客户档案不存在。' });
     this.setData({ loading: true, error: '', sharedNotes: null, sharedDetail: null });
     try {
-      const [customer, profile] = await Promise.all([this.api(`customers/${id}/`), this.api(`customers/${id}/profile/`)]);
+      const [customer, profile, portrait] = await Promise.all([
+        this.api(`customers/${id}/`), this.api(`customers/${id}/profile/`),
+        this.demoSession ? null : this.api('ba/mini/customers/' + id + '/portrait/').catch(() => null),
+      ]);
+      const interests = { pearl: '珍珠', bridal: '婚戒', engagement: '订婚戒指', gift: '礼赠', diamond: '钻石', care: '保养' };
       this.setData({
         customer: { ...customerRow(customer), birthdayLabel: labelDate(customer.birthday) },
         profile: {
           total: money(profile.summary.total_spend), orders: profile.summary.orders, recent: labelDate(profile.summary.last_purchase_at),
           tags: profile.tags,
+          preferences: (portrait?.intents || []).map(i => interests[i] || i).join(' · '),
+          anniversaries: [...(portrait?.anniversaries || []), ...(portrait?.member_anniversaries || [])],
           purchases: profile.purchases.map((row) => ({ ...row, date: labelDate(row.purchased_at), money: money(row.amount) })),
           services: profile.services.map((row) => ({ ...row, date: labelDate(row.service_date), label: statusLabels[row.status] || '服务记录' })),
           timeline: profile.timeline.map((row, index) => ({

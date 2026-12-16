@@ -11,6 +11,7 @@
     "pages/customer/index",
     "pages/contact/index",
     "pages/events/index",
+    "pages/member-tools/index",
     "pages/account/index"
   ],
   "plugins": {

@@ -1,4 +1,5 @@
 <view wx:if="{{demo}}" class="demo-banner">体验模式 · 仅使用虚构资料，可在「我的」退出体验</view>
+<navigator wx:if="{{!demo}}" class="panel row" url="/pages/member-tools/index?view=notices">通知中心<text class="row-side">›</text></navigator>
 <view class="hero workbench-hero">
   <view class="wordmark">TASAKI</view>
   <view class="title">{{user ? '您好，' + user.display_name : 'SA 工作台'}}</view>

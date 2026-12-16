@@ -10,6 +10,15 @@ Page({
   data: { tabs, filter: 'all', term: '', page: 1, rows: [], count: 0, next: false, previous: false, loading: true, error: '' },
 
   onShow() { if (openWorkspace(this)) this.load(); },
+  scanMember() {
+    if (this.demoSession) return;
+    wx.scanCode({ onlyFromCamera: true, scanType: ['qrCode'], success: async ({result}) => {
+      try {
+        const row = await this.api('customers/member-code/', { data: { token: result } });
+        wx.navigateTo({ url: '/pages/customer/index?id=' + row.id });
+      } catch (err) { wx.showToast({ title: err.message, icon: 'none' }); }
+    }});
+  },
   onHide() { clearTimeout(this.searchTimer); },
   onUnload() { this.onHide(); this.requestId = null; },
   onPullDownRefresh() { this.load().finally(() => wx.stopPullDownRefresh()); },

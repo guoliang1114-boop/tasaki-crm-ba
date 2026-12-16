@@ -14,6 +14,11 @@
   <block wx:if="{{customer}}">
     <view class="panel-full">
       <view class="heading">企微单聊</view>
+      <button class="button" wx:if="{{!demo}}" bindtap="chooseScript">总部话术库</button>
+      <view wx:if="{{scripts}}" class="panel">
+        <view class="row" wx:for="{{scripts}}" wx:key="id" bindtap="useScript" data-i="{{index}}">{{item.scene}} ›</view>
+        <text wx:if="{{!scripts.length}}" class="muted">暂无可用话术</text>
+      </view>
       <view class="field">
         <text class="label">{{activity ? '活动邀约话术' : '沟通话术'}}</text>
         <textarea class="textarea" value="{{draft}}" bindinput="editDraft" maxlength="500" />

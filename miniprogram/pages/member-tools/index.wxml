@@ -1,0 +1,51 @@
+<view class="hero">
+  <view class="title">{{title}}</view>
+  <view class="choices" wx:if="{{view!=='points'}}">
+    <button wx:for="{{tabs}}" wx:key="*this" class="button {{index===i?'primary':''}}" wx:for-index="i" data-i="{{i}}" bindtap="pick" disabled="{{busy}}">{{item}}</button>
+  </view>
+</view>
+<view class="page">
+  <view wx:if="{{busy}}" class="feedback">正在更新…</view>
+  <view wx:if="{{error}}" class="feedback error" bindtap="retry">{{error}} 点此重试</view>
+  <block wx:if="{{result && !busy}}">
+    <block wx:if="{{view==='performance'}}">
+      <view class="panel">
+        <view class="muted">{{result.starts_on}} 至今 · 销售金额</view><view class="metric">¥{{result.sales.amount}}</view>
+        <view class="row">销售笔数 {{result.sales.orders}} · 新增建档 {{result.created.count}}</view>
+        <view class="row">活动到场 {{result.events.attended}} · 转化 {{result.events.converted}}</view>
+        <view class="row">画像完整度 {{result.portrait.average_percent===null?'—':result.portrait.average_percent+'%'}} · 缺少纪念日 {{result.portrait.missing_anniversaries}}</view>
+      </view>
+      <view class="panel"><view class="heading">重点客户</view>
+        <navigator class="row" wx:for="{{result.top_customers}}" wx:key="id" url="/pages/customer/index?id={{item.id}}">{{item.name}} · {{item.item}}<text class="row-side">¥{{item.amount}} ›</text></navigator>
+      </view>
+    </block>
+    <block wx:elif="{{view==='notices'}}">
+      <button class="button" bindtap="read" disabled="{{!result.unread}}">全部标为已读 · {{result.unread}} 条未读</button>
+      <view class="panel" wx:for="{{result.notices}}" wx:key="id">
+        <view class="heading">{{item.title}}</view><view>{{item.body}}</view>
+        <view class="row muted" data-id="{{item.id}}" bindtap="read">{{item.date}} · {{item.read?'已读':'标为已读'}}</view>
+        <navigator wx:if="{{item.customer_id}}" url="/pages/customer/index?id={{item.customer_id}}">客户档案 ›</navigator>
+      </view>
+      <view wx:if="{{!result.notices.length}}" class="feedback">暂无通知</view>
+      <view class="choices"><button class="button" disabled="{{page===1}}" bindtap="flip" data-step="-1">上一页</button><button class="button" disabled="{{!result.has_more}}" bindtap="flip" data-step="1">下一页</button></view>
+    </block>
+    <block wx:else>
+      <view class="panel">
+        <view class="heading">{{result.name}} · {{result.growth.level}} · {{result.group}}</view>
+        <view wx:if="{{result.growth.target}}" class="row">距 {{result.growth.target}} 还差 ¥{{result.growth.gap}}</view>
+        <view class="row">可用积分 {{result.balance}}　冻结 {{result.frozen}}</view>
+        <view class="muted">30 天内到期 {{result.due}} 分</view>
+      </view>
+      <view class="heading">礼遇与兑换凭证</view>
+      <view class="feedback" wx:if="{{!result.vouchers.length}}">暂无凭证</view>
+      <view class="panel" wx:for="{{result.vouchers}}" wx:key="id">
+        <view class="row">{{item.name}} · {{item.state}}</view>
+        <view class="muted">{{item.kind}} · 有效至 {{item.expires}}</view>
+        <button class="button" wx:if="{{item.state==='待使用' || item.state==='已使用'}}" data-item="{{item}}" bindtap="verify">{{item.state==='已使用'?'撤销核销':'确认核销'}}</button>
+      </view>
+      <view class="panel"><view class="heading">积分流水</view>
+        <view class="row" wx:for="{{result.entries}}" wx:key="id"><view>{{item.kind}}<view class="muted">{{item.date}}</view></view><text class="row-side">{{item.delta}}</text></view>
+      </view>
+    </block>
+  </block>
+</view>

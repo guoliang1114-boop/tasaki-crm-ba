@@ -15,6 +15,7 @@ function runtime(recorder) {
   const effects = [];
   const navigate = ({ url, success }) => { routes.push(url); success?.(); };
   const wx = {
+    setNavigationBarTitle() {},
     showModal: async () => ({ confirm: true }),
     reLaunch: navigate, redirectTo: navigate, switchTab: navigate,
     getStorageSync: key => storage.get(key),
@@ -23,6 +24,9 @@ function runtime(recorder) {
     request(options) {
       requests.push(options);
       const data = options.url.endsWith('/login/') ? { token: 'test-session' } : { id: 42 };
+      if (options.url.includes('ba/mini/points/')) Object.assign(data, {
+        tickets: [{kind:'礼遇',state:'待使用'},{kind:'门店结算',state:'待确认'}],
+      });
       options.success({ statusCode: 200, data });
     },
     scanCode({ success }) { effects.push('camera'); success({ result: 'sample' }); },
@@ -227,4 +231,14 @@ test('店长分配礼品时不能挪用已选份额，也不能超过本店总�
   await gifts.allocate();
   assert.deepEqual(changes, [[{staff_id:5,quantity:3}]]);
   assert.equal(gifts.data.unshared, 0);
+});
+
+test('会员服务按客户读取只读积分，区分核销凭证与门店结算', async () => {
+  const {page,requests} = runtime();
+  await (await page('employee-login')).login({detail:{value:{username:'test',password:'test'}}});
+  const tools = await page('member-tools',{id:'42'});
+  assert.equal(tools.data.result.vouchers.length,1);
+  assert.ok(requests.at(-1).url.endsWith('/api/ba/mini/points/?id=42'));
+  await page('member-tools',{view:'performance'});
+  assert.ok(requests.at(-1).url.endsWith('/api/ba/mini/performance/?period=month'));
 });

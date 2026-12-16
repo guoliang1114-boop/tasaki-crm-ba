@@ -13,6 +13,7 @@
     <view class="stat"><view class="metric profile-date">{{profile.recent}}</view><text class="muted stat-label">最近消费</text></view>
   </view>
 </view>
+<navigator wx:if="{{!demo && customer.status==='member'}}" class="panel row" url="/pages/member-tools/index?id={{id}}">会员等级、积分与礼遇核销<text class="row-side">›</text></navigator>
 <scroll-view wx:if="{{profile}}" class="line-tabs" scroll-x enhanced show-scrollbar="{{false}}">
   <view class="line-tabs-inner">
     <button wx:for="{{tabs}}" wx:key="id" class="line-tab {{tab === item.id ? 'active' : ''}}" bindtap="pickTab" data-id="{{item.id}}" aria-pressed="{{tab === item.id}}">{{item.label}}</button>
@@ -32,6 +33,8 @@
       </view>
       <view class="panel-full">
         <view class="heading">纪念日</view>
+        <view wx:if="{{profile.preferences}}" class="row">偏好<text class="muted">{{profile.preferences}}</text></view>
+        <view wx:for="{{profile.anniversaries}}" wx:key="index" class="row">{{item.title || item.name || '纪念日'}}<text class="muted">{{item.date}}</text></view>
         <view class="row"><text>生日</text><text class="muted">{{customer.birthdayLabel}}</text></view>
       </view>
       <view class="panel-full">

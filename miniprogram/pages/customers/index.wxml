@@ -4,6 +4,7 @@
     <view class="title">我的客户</view>
     <text wx:if="{{!loading && !error}}" class="muted">{{term || filter !== 'all' ? '符合条件' : '名下'}} {{count}} 位</text>
   </view>
+  <button wx:if="{{!demo}}" class="button" bindtap="scanMember">扫描会员码</button>
   <view class="search-field">
     <view class="search-icon" aria-hidden="true"></view>
     <input class="search-input" aria-label="搜索客户" placeholder="姓名 / 手机号后四位" value="{{term}}" bindinput="search" maxlength="120" confirm-type="search" />

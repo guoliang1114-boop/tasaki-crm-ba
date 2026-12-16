@@ -1,0 +1,1 @@
+.choices{display:flex;gap:12rpx;flex-wrap:wrap;margin-top:18rpx}.choices .button{width:auto;flex:1;white-space:nowrap}.panel{margin:22rpx 0}.panel .button{margin-top:16rpx}
