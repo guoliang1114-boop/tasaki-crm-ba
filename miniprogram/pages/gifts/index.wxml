@@ -1,0 +1,71 @@
+<view wx:if="{{demo}}" class="demo-banner">体验任务 · 仅本次会话有效</view>
+<view class="page">
+  <view class="feedback error" wx:if="{{error}}" bindtap="onShow">{{error}} 点此刷新</view>
+  <view class="feedback" wx:if="{{message}}">{{message}}</view>
+  <view class="muted" wx:if="{{busy}}">正在处理…</view>
+  <block wx:if="{{!detail}}">
+    <navigator wx:for="{{notices}}" wx:key="id" class="panel" url="/pages/gifts/index?id={{item.gift_task_id}}">
+      <view class="heading">{{item.title}} ›</view><view class="muted">{{item.body}}</view>
+    </navigator>
+    <view class="muted" wx:if="{{!tasks.length && !busy && !error}}">暂无礼品任务。</view>
+    <navigator wx:for="{{tasks}}" wx:key="id" class="panel" url="/pages/gifts/index?id={{item.id}}">
+      <view class="section-head"><view class="heading">{{item.name}}</view><text class="muted">{{item.label}} ›</text></view>
+      <view class="muted">{{item.gift}} · 截止 {{item.ends_on}}</view>
+      <progress percent="{{item.percent}}" activeColor="#426357" stroke-width="4"/>
+      <view class="row-meta">已送 {{item.delivered}} / {{item.quantity}}　待送 {{item.chosen}}　剩余 {{item.remaining}}</view>
+    </navigator>
+    <view class="panel" wx:if="{{conversion}}">
+      <view class="heading">{{conversion.year}} 年赠礼转化</view>
+      <view>已过观察期 {{conversion.matured}} 份　已转化 {{conversion.converted}} 份</view>
+      <view class="muted">{{conversion.rate == null ? '满 30 份后显示转化率' : '转化率 ' + conversion.rate + '%'}}</view>
+    </view>
+  </block>
+  <block wx:else>
+    <view class="panel">
+      <view class="heading">{{detail.name}} · {{detail.label}}</view>
+      <view>{{detail.gift}}　{{detail.gift_description}}</view>
+      <view class="muted">{{detail.starts_on}} 至 {{detail.ends_on}}</view>
+      <view wx:if="{{detail.instructions}}">{{detail.instructions}}</view>
+      <progress percent="{{detail.percent}}" activeColor="#426357" stroke-width="4"/>
+      <view>已送 {{detail.delivered}} / {{detail.quantity}}　待送 {{detail.chosen}}　剩余 {{detail.remaining}}</view>
+    </view>
+    <view class="panel" wx:if="{{manager && detail.state !== 'ended'}}">
+      <view class="heading">分配给 SA · 未分配 {{unshared}} 份</view>
+      <view class="row" wx:for="{{team}}" wx:key="id"><view class="row-grow">{{item.name}}
+        <view class="muted">待送 {{item.chosen}}　已送 {{item.delivered}}</view></view>
+        <button class="button compact" data-id="{{item.id}}" data-delta="-1" disabled="{{busy || !item.working || item.draft <= item.chosen + item.delivered}}" bindtap="step">−</button>
+        <input class="amount" type="number" disabled="{{busy || !item.working}}" value="{{item.draft}}" data-id="{{item.id}}" bindinput="amount"/>
+        <button class="button compact" data-id="{{item.id}}" data-delta="1" disabled="{{busy || !item.working || unshared <= 0}}" bindtap="step">＋</button>
+      </view>
+      <button class="button primary" disabled="{{busy || !team.length || unshared < 0}}" bindtap="allocate">保存分配并通知</button>
+    </view>
+    <view wx:if="{{!manager && detail.state === 'active' && detail.remaining}}" class="panel">
+      <view class="heading">选择客户</view>
+      <view class="row"><input class="row-grow" value="{{q}}" placeholder="姓名或手机号" bindinput="query" bindconfirm="search" disabled="{{busy}}"/>
+        <button class="button compact" disabled="{{busy}}" bindtap="search">搜索</button></view>
+      <view class="muted" wx:if="{{!rows.length && !busy}}">暂无匹配客户。</view>
+      <view wx:for="{{rows}}" wx:key="id" class="row">
+        <view class="row-grow">{{item.name}}　{{item.level || ''}}<view class="muted">最近消费 {{item.last}}</view>
+          <view wx:if="{{item.gifts_12m.length}}" style="color:#916a29">近一年收过 {{item.gifts_12m.length}} 份礼品</view></view>
+        <text wx:if="{{item.chosen}}">已选</text>
+        <checkbox wx:else color="#35755e" checked="{{item.picked}}" data-id="{{item.id}}" disabled="{{busy || (!item.picked && (selected.length >= detail.remaining || selected.length >= 100))}}" bindtap="togglePick"/>
+      </view>
+      <view class="section-head" wx:if="{{more || page > 1}}">
+        <button class="button compact" data-page="{{page - 1}}" bindtap="turn" disabled="{{busy || page === 1}}">上一页</button>
+        <text>{{page}}</text><button class="button compact" data-page="{{page + 1}}" bindtap="turn" disabled="{{busy || !more}}">下一页</button>
+      </view>
+      <button class="button primary" bindtap="chooseMany" disabled="{{busy || !selected.length}}">确认选择　{{selected.length}} / {{detail.remaining}} 位</button>
+    </view>
+    <view class="panel">
+      <view class="heading">赠礼明细 · {{givings.length}}</view>
+      <view wx:if="{{!givings.length}}" class="muted">还没有选定客户。</view>
+      <view wx:for="{{givings}}" wx:key="id" class="row">
+        <view class="row-grow">{{item.customer_name}}<view class="muted">{{item.label}} {{manager ? item.staff : ''}}</view></view>
+        <block wx:if="{{detail.state === 'active' && item.state === 'chosen'}}">
+          <button class="button compact" data-action="release" data-id="{{item.id}}" disabled="{{busy}}" bindtap="act">取消选择</button>
+          <button class="button compact primary" data-action="deliver" data-id="{{item.id}}" disabled="{{busy}}" bindtap="act">登记送出</button>
+        </block>
+      </view>
+    </view>
+  </block>
+</view>

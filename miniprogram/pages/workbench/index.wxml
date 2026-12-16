@@ -30,6 +30,9 @@
       <text>我的门店</text>
     </navigator>
   </view>
+  <navigator class="panel section-head" url="/pages/gifts/index">
+    <view class="heading">礼品任务</view><view class="text-link">{{giftCount == null ? '查看任务' : '进行中 ' + giftCount + ' 项'}} ›</view>
+  </navigator>
   <view class="panel task-panel">
     <view class="section-head">
       <view class="heading">待办事项 <text wx:if="{{invitationSummary}}" class="muted">{{taskCount}} 项</text></view>

@@ -36,8 +36,26 @@
       </view>
       <view class="panel-full">
         <view class="row">
+          <view class="heading">活动报名</view>
+          <button class="button compact" bindtap="eventOptions" disabled="{{busy || recording}}">{{events ? '收起' : '代客报名'}}</button>
+        </view>
+        <view wx:if="{{events}}" class="muted field">{{events.length ? '本店可报名活动 · 北京时间' : '暂无可报名场次，已报名或待审核的活动不重复显示。'}}</view>
+        <view class="row" wx:for="{{events}}" wx:key="id">
+          <view class="row-grow"><view class="row-title">{{item.name}}</view><view class="muted">{{item.date}} · 余 {{item.remaining}} 席</view></view>
+          <button class="button compact" data-id="{{item.id}}" bindtap="pickEvent" disabled="{{!item.remaining || busy || recording}}">{{!item.remaining ? '已满席' : chosenEvent.id === item.id ? '已选' : '选择'}}</button>
+        </view>
+        <view wx:if="{{events && chosenEvent}}" class="panel">
+          <view class="heading">确认出席 · {{chosenEvent.name}}</view>
+          <view>{{customer.name}}　{{chosenEvent.date}}　1 人</view>
+          <checkbox-group bindchange="consentEvent"><label><checkbox color="#35755e" checked="{{eventConsent}}" value="yes" disabled="{{busy}}"/>客户已确认参加本场活动</label></checkbox-group>
+          <button class="button primary" disabled="{{!eventConsent || busy}}" bindtap="registerEvent">确认代客报名</button>
+        </view>
+        <view wx:if="{{eventMessage}}" class="feedback">{{eventMessage}}</view>
+      </view>
+      <view class="panel-full">
+        <view class="row">
           <view class="heading">到店服务</view>
-          <button class="button compact" bindtap="toggleBooking" disabled="{{busy || recording}}">{{options ? '收起' : '代客预约'}}</button>
+          <button class="button compact" bindtap="toggleBooking" disabled="{{busy || recording}}">{{options ? '收起' : '代约到店'}}</button>
         </view>
         <view wx:if="{{options}}" class="field">
           <view class="muted">{{options.store}}</view>

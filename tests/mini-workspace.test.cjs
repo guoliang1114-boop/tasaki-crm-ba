@@ -169,3 +169,62 @@ test('语音转写追加到草稿，失败或离开页面时不覆盖原文', as
   assert.equal(customer.data.draft, '周末到店');
   assert.equal(other.data.draft, '');
 });
+
+test('从客户档案代报名并刷新活动，礼品选客、释放和送出均在体验会话内完成', async () => {
+  const { page, crm, requests } = runtime();
+  crm.startDemo();
+  const customer = await page('customer', { id: 2 });
+  const tap = (id, action) => ({ currentTarget: { dataset: { id, action } } });
+  await customer.eventOptions();
+  customer.pickEvent(tap(customer.data.events[0].id));
+  await customer.registerEvent();
+  assert.ok(customer.data.events);
+  customer.consentEvent({detail:{value:['yes']}});
+  await customer.registerEvent();
+  assert.equal((await page('events')).data.selected.guests.find(g => g.id === 2).status, 'confirmed');
+  await customer.eventOptions();
+  assert.equal(customer.data.events.length, 0);
+  const gifts = await page('gifts', { id: 1 });
+  gifts.togglePick(tap(1));
+  await gifts.chooseMany();
+  assert.equal(gifts.data.detail.remaining, 1);
+  await gifts.act(tap(1, 'release'));
+  assert.equal(gifts.data.detail.remaining, 2);
+  gifts.togglePick(tap(1));
+  gifts.togglePick(tap(2));
+  await gifts.chooseMany();
+  assert.equal(gifts.data.givings.length, 2);
+  assert.equal(gifts.data.detail.remaining, 0);
+  await gifts.act(tap(2, 'deliver'));
+  assert.equal((await page('gifts')).data.tasks[0].delivered, 1);
+  assert.equal(requests.length, 0);
+});
+
+test('店长分配礼品时不能挪用已选份额，也不能超过本店总量', async () => {
+  const { page, crm } = runtime();
+  crm.startDemo();
+  const gifts = await page('gifts', { id: 1 });
+  const changes = [];
+  let quota = 2;
+  gifts.api = async (url, options) => {
+    if (options?.method === 'PUT') {
+      changes.push(options.data.allocations);
+      quota = changes[0][0].quantity;
+    } else if (url.endsWith('allocations/')) {
+      return { staff: [{ id: 5, name: 'SA', quantity: quota, working: true, chosen: 1, delivered: 1 }] };
+    }
+    return { quantity: 3, unshared: 3-quota, givings: [], state: 'active' };
+  };
+  await gifts.load();
+  const change = delta => gifts.step({ currentTarget: { dataset: { id: 5, delta } } });
+  change(-1);
+  await gifts.allocate();
+  assert.match(gifts.data.error, /分配数量/);
+  change(3);
+  await gifts.allocate();
+  assert.match(gifts.data.error, /超过门店额度/);
+  change(-1);
+  await gifts.allocate();
+  assert.deepEqual(changes, [[{staff_id:5,quantity:3}]]);
+  assert.equal(gifts.data.unshared, 0);
+});

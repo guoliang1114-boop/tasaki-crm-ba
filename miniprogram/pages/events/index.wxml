@@ -20,7 +20,9 @@
   <view wx:if="{{notice}}" class="feedback">{{notice}}</view>
   <view wx:if="{{loading && !selected}}" class="feedback neutral">正在加载活动…</view>
   <view wx:if="{{!loading && !selected && !error}}" class="feedback neutral">暂无分配到您的活动。</view>
+  <navigator wx:if="{{!loading && !selected}}" class="button compact" open-type="switchTab" url="/pages/customers/index">从客户档案代客报名 ›</navigator>
   <block wx:if="{{selected}}">
+    <navigator class="button compact" open-type="switchTab" url="/pages/customers/index">从客户档案代客报名 ›</navigator>
     <view class="event-list-heading"><text class="heading">我的邀约名单</text><text class="muted">{{selected.guests.length}} 位</text></view>
     <scroll-view class="line-tabs" scroll-x enhanced show-scrollbar="{{false}}" scroll-into-view="status-{{tab}}">
       <view class="line-tabs-inner">

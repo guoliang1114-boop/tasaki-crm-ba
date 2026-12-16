@@ -57,8 +57,39 @@ function createDemo() {
     slots: [{ id: 1, name: '明天 10:00' }, { id: 2, name: '明天 15:00' }],
   };
 
+  let givings = [];
+  let nextGiving = 1;
+  function giftTask() {
+    const delivered = givings.filter(item => item.state === 'observing').length;
+    return { id: 1, name: '到店礼遇', gift: '珠宝收纳袋', starts_on: started.slice(0, 10),
+      ends_on: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
+      state: 'active', quantity: 2, delivered, chosen: givings.length - delivered, remaining: 2 - givings.length };
+  }
+
   async function request(path, { data, method = data === undefined ? 'GET' : 'POST' } = {}) {
     const [route, query = ''] = path.split('?');
+    if (route === 'ba/mini/gifts/') return { tasks: [giftTask()] };
+    if (route === 'ba/mini/notices/') return { notices: [] };
+    if (route === 'ba/mini/gifts/1/') return { ...giftTask(), givings: givings.map(row => ({ ...row })) };
+    if (route === 'ba/mini/gifts/1/customers/') {
+      const page = list(query);
+      return { has_more: page.next, customers: page.results.map(row => ({ ...row, gifts_12m: [],
+        chosen: givings.some(item => item.customer_id === row.id) })) };
+    }
+    if (route === 'ba/mini/gifts/1/givings/' && method === 'POST') {
+      const rows = data.customer_ids.map(id => customers.find(item => item.id === id));
+      if (rows.length > giftTask().remaining || rows.some(row => !row || givings.some(item => item.customer_id === row.id))) throw new Error('无法选择该客户。');
+      for (const row of rows) givings.push({ id: nextGiving++, customer_id: row.id, customer_name: row.name, state: 'chosen' });
+      return giftTask();
+    }
+    const giving = /^ba\/mini\/gifts\/1\/givings\/(\d+)\/(delivered\/)?$/.exec(route);
+    if (giving) {
+      const row = givings.find(item => item.id === Number(giving[1]));
+      if (!row || row.state !== 'chosen') throw new Error('记录已变化。');
+      if (method === 'DELETE') givings = givings.filter(item => item !== row);
+      else if (giving[2] && method === 'POST') row.state = 'observing';
+      return row;
+    }
     if (method === 'GET') {
       if (route === 'ba/mini/auth/session/') return { user };
       if (route === 'my-store/') return { store };
@@ -71,10 +102,19 @@ function createDemo() {
       if (route === 'customers/') return list(query);
     }
     if (method === 'POST' && route === 'customers/') return create(data);
-    const assist = /^ba\/mini\/customers\/(\d+)\/(notes|booking)\/$/.exec(route);
+    const assist = /^ba\/mini\/customers\/(\d+)\/(notes|booking|event-registration)\/$/.exec(route);
     if (assist) {
       const row = customers.find(item => item.id === Number(assist[1]));
       if (!row) throw new Error('未找到体验档案。');
+      if (assist[2] === 'event-registration') {
+        let guest = event.guests.find(item => item.id === row.id);
+        const taken = guest && ['confirmed', 'attended'].includes(guest.status);
+        if (method === 'GET') return taken ? [] : [{ id: event.id, name: event.name, starts_at: event.starts_at, remaining: 10 }];
+        if (data.event_id !== event.id || taken) throw new Error('该场次不可重复报名。');
+        if (guest) guest.status = 'confirmed';
+        else event.guests.push({ id: row.id, name: row.name, status: 'confirmed' });
+        return { event: event.id, status: 'confirmed', created: true };
+      }
       if (assist[2] === 'notes' && method === 'POST') {
         row.notes = [row.notes, user.display_name + ' · ' + data.note].filter(Boolean).join('\n');
         return { notes: row.notes };

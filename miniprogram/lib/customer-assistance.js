@@ -1,3 +1,5 @@
+const { eventDate } = require('./presentation');
+
 // WechatSI shares one recorder across pages. Keep late results with their owner.
 let owner = null;
 
@@ -62,6 +64,41 @@ module.exports = {
     } finally {
       this.setData({ busy: false });
     }
+  },
+
+  async eventOptions() {
+    if (this.data.busy) return;
+    if (this.data.events) return this.setData({ events: null });
+    this.setData({ busy: true, eventMessage: '', eventConsent: false, chosenEvent: null });
+    try {
+      const events = await this.api('ba/mini/customers/' + this.data.id + '/event-registration/');
+      this.setData({ events: events.map(row => ({ ...row, date: eventDate(row.starts_at) })) });
+    } catch (error) {
+      this.setData({ eventMessage: error.message });
+    } finally { this.setData({ busy: false }); }
+  },
+
+  pickEvent(e) {
+    const chosenEvent = this.data.events.find(row => row.id === Number(e.currentTarget.dataset.id));
+    if (chosenEvent?.remaining) this.setData({ chosenEvent, eventConsent: false });
+  },
+  consentEvent(e) { this.setData({ eventConsent: e.detail.value.length > 0 }); },
+  async registerEvent() {
+    const { events, customer, busy } = this.data;
+    const event = events?.find(row => row.id === this.data.chosenEvent?.id);
+    if (!this.data.eventConsent) return;
+    if (busy || !event?.remaining) return;
+    this.setData({ busy: true });
+    try {
+      const answer = await wx.showModal({ title: '代客报名', confirmText: '确认报名',
+        content: customer.name + ' · ' + event.name + ' · ' + event.date + '（北京时间）。已征得客户同意并确认占用 1 个席位？' });
+      if (!answer.confirm) return;
+      const result = await this.api('ba/mini/customers/' + customer.id + '/event-registration/', { data: { event_id: event.id, consent: true } });
+      this.setData({ events: null, eventMessage: event.name + (result.created ? ' · 报名成功' : ' · 已经报名') });
+      await this.load();
+    } catch (error) {
+      this.setData({ eventMessage: error.message, events: null });
+    } finally { this.setData({ busy: false }); }
   },
 
   async toggleBooking() {
