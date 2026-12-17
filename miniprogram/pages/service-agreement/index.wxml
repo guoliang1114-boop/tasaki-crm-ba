@@ -26,9 +26,7 @@
 
   <view class="legal-section">
     <view class="legal-heading">五、个人信息保护</view>
-    <view class="legal-paragraph">本小程序按照合法、正当、必要和诚信原则处理个人信息，并采取与处理目的相适应的安全措施。具体收集范围、使用目的、存储方式及客户权利，请查看</view>
-    <navigator class="legal-link" url="/pages/privacy-policy/index">《隐私政策》</navigator>
-    <view class="legal-paragraph">。</view>
+    <view class="legal-paragraph">本小程序按照合法、正当、必要和诚信原则处理个人信息，并采取与处理目的相适应的安全措施。具体收集范围、使用目的、存储方式及客户权利，请查看<navigator class="legal-link" url="/pages/privacy-policy/index">《隐私政策》</navigator>。</view>
   </view>
 
   <view class="legal-section">

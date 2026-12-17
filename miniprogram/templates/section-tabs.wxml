@@ -1,0 +1,9 @@
+<template name="section-tabs">
+  <view class="section-tabs">
+    <button size="mini" wx:for="{{sections}}" wx:key="id" class="section-tab {{item.id === active ? 'current' : ''}}"
+      data-id="{{item.id}}" bindtap="switchSection" aria-pressed="{{item.id === active}}">
+      <image src="/assets/navigation/{{item.id}}{{item.id === active ? '-active' : ''}}.png" mode="aspectFit" />
+      {{item.name}}
+    </button>
+  </view>
+</template>

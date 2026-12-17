@@ -13,15 +13,21 @@
 <view class="page">
   <view wx:if="{{loading && !user}}" class="feedback neutral">正在加载员工资料…</view>
   <view wx:if="{{error}}" class="feedback error" bindtap="load">{{error}} 点此重试。</view>
-  <block wx:if="{{stats}}">
-    <view class="heading account-section">客户统计</view>
-    <view class="account-metrics">
-      <view class="account-metric"><view class="muted">{{user.role==='manager'?'本店客户':'名下客户'}}</view><view class="metric">{{stats.customers}}</view></view>
-      <view class="account-metric"><view class="muted">会员</view><view class="metric">{{stats.members}}</view></view>
-      <view class="account-metric"><view class="muted">潜客</view><view class="metric">{{stats.prospects}}</view></view>
+  <view wx:if="{{stats}}" class="panel">
+    <view class="heading">客户统计</view>
+    <view class="stats account-metrics">
+      <view class="stat"><view class="metric">{{stats.customers}}</view><text class="muted stat-label">{{user.role==='manager'?'本店客户':'名下客户'}}</text></view>
+      <view class="stat"><view class="metric">{{stats.members}}</view><text class="muted stat-label">会员</text></view>
+      <view class="stat"><view class="metric">{{stats.prospects}}</view><text class="muted stat-label">潜客</text></view>
     </view>
-  </block>
-  <navigator class="panel row" wx:if="{{!demo && user}}" url="/pages/member-tools/index?view=performance">{{user.role==='manager'?'门店业绩':'我的业绩'}}<text class="row-side">›</text></navigator>
+  </view>
+  <navigator class="panel row-main" wx:if="{{!demo && user}}" url="/pages/member-tools/index?view=performance">
+    <view class="row-grow">
+      <view class="heading">{{user.role==='manager'?'门店业绩':'我的业绩'}}</view>
+      <view class="muted row-meta" wx:if="{{sales}}">本月销售 {{sales}}</view>
+    </view>
+    <text class="row-side text-link">›</text>
+  </navigator>
   <view wx:if="{{store}}" class="panel">
     <view class="heading">我的门店</view>
     <view class="row"><text>门店</text><text class="row-side muted">{{store.name}}</text></view>

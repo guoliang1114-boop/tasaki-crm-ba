@@ -1,4 +1,7 @@
-.contact-hero .title { font-size: 39rpx; }
-.channel-options { display: flex; gap: 12rpx; }
-.channel-options .tab { flex: 1 1 0; min-width: 0; min-height: 75rpx; padding: 4rpx; }
-.follow-up-save { width: 100%; margin-top: 26rpx; }
+@import "../../styles/section-tabs.wxss";
+@import "../../styles/review-controls.wxss";
+.contact-hero .title { font-size: 28rpx; }
+.follow-up-save { margin-top: 26rpx; }
+.channel-options .tab { padding: 8rpx 15rpx; }
+.contact-hero .text-link { text-decoration: underline; }
+.follow-up .textarea { min-height: 120rpx; height: 138rpx; }

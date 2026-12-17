@@ -1,9 +1,17 @@
+const { sections, switchSection } = require('../../lib/section-tabs');
 const { openWorkspace } = require('../../lib/crm');
-const { recordId, eventDate } = require('../../lib/presentation');
+const { recordId, eventDate, money, pointsLabel } = require('../../lib/presentation');
 const periods = ['month', 'quarter', 'year'];
-const kinds = ['', 'ownership', 'level', 'booking', 'gift', 'system'];
+const { growthSummary } = require('../../lib/member-summary');
+const { kinds, labels, openNotice, noticeLabel } = require('../../lib/notice-tabs');
+function ledgerRows(rows = []) {
+  return rows.map(row => ({ ...row, change: (row.delta > 0 ? '+' : '') + pointsLabel(row.delta) }));
+}
+
 Page({
-  data: { view: '', index: 0, page: 1, error: '', busy: false },
+  switchSection,
+  openNotice,
+  data: { sections, view: '', index: 0, page: 1, error: '', busy: false },
   onLoad(q) {
     const view = ['performance', 'notices'].includes(q.view) ? q.view : 'points';
     const title = { performance: '经营情况', notices: '通知中心', points: '积分与礼遇' }[view];
@@ -11,12 +19,27 @@ Page({
     this.setData({
       view,
       id: recordId(q.id),
+      index: view === 'notices' ? Math.max(0, kinds.indexOf(q.kind)) : 0,
+      ledgerFirst: q.focus === 'ledger',
       title,
-      tabs: view === 'performance' ? ['本月', '本季', '本年'] : ['全部', '归属', '等级', '预约', '礼品', '系统'],
+      tabs: view === 'performance' ? ['本月', '本季', '本年'] : labels,
     });
   },
+  onHide() {
+    if (this.scanning) this.returningFromCamera = true;
+  },
   onShow() {
-    if (openWorkspace(this) && !this.demoSession) return this.load();
+    if (!openWorkspace(this) || this.demoSession) return;
+    if (this.returningFromCamera || this.scanning) {
+      this.returningFromCamera = false;
+      return;
+    }
+    // The tapped notice was already marked read. Keep its page and scroll position on return.
+    if (this.data.view === 'notices' && this.data.result && this.returningFromNotice) {
+      this.returningFromNotice = false;
+      return;
+    }
+    return this.load();
   },
   async onPullDownRefresh() {
     try {
@@ -26,37 +49,87 @@ Page({
     }
   },
   pick(e) {
+    if (this.data.busy || this.openingNotice) return;
     this.setData({ index: Number(e.currentTarget.dataset.i), page: 1 });
     this.load();
   },
   flip(e) {
+    if (this.data.busy || this.openingNotice) return;
     this.setData({ page: this.data.page + Number(e.currentTarget.dataset.step) });
     this.load();
+  },
+  viewProfile() {
+    const stack = getCurrentPages();
+    const previous = stack[stack.length - 2];
+    if (previous?.route === 'pages/customer/index' && previous.data.id === this.data.id) return wx.navigateBack();
+    wx.navigateTo({ url: '/pages/customer/index?id=' + this.data.id });
   },
   retry() {
     return this.load();
   },
+  async more() {
+    const { result, id, busy, loadingMore } = this.data;
+    if (busy || loadingMore || !result?.has_more || !result.entries.length) return;
+    const before = result.entries[result.entries.length - 1].id;
+    this.setData({ loadingMore: true, moreError: '' });
+    try {
+      const next = await this.api('ba/mini/points/?id=' + id + '&before=' + before);
+      this.setData({ result: { ...result, entries: result.entries.concat(ledgerRows(next.entries)), has_more: next.has_more } });
+    } catch (error) {
+      this.setData({ moreError: error.message || '积分明细加载失败' });
+    } finally {
+      this.setData({ loadingMore: false });
+    }
+  },
   async load(payload) {
-    if (this.demoSession || !this.api || this.data.busy) return;
+    if (this.demoSession || !this.api || this.data.busy || this.data.loadingMore || this.openingNotice) return;
     const { view, index, id, page } = this.data;
-    this.setData({ busy: true, error: '' });
+    this.setData({ busy: true, submitting: view === 'points' && !!payload, error: '' });
     try {
       let result;
-      if (view === 'performance') result = await this.api('ba/mini/performance/?period=' + periods[index]);
+      if (view === 'performance') {
+        const [session, figures] = await Promise.all([
+          this.session || this.api('ba/mini/auth/session/'),
+          this.api('ba/mini/performance/?period=' + periods[index]),
+        ]);
+        this.session = session;
+        const manager = session.user?.role === 'manager';
+        const title = manager ? '门店业绩' : '我的业绩';
+        wx.setNavigationBarTitle({ title });
+        this.setData({ title });
+        result = { ...figures, scope: manager ? '本店客户' : '名下客户', amount: money(figures.sales?.amount),
+          top_customers: (figures.top_customers || []).map(row => ({ ...row, initial: Array.from(row.name || '')[0] || '客', total: money(row.amount) })) };
+      }
       if (view === 'notices') {
         if (payload) await this.api('ba/mini/notices/read/', { data: payload });
         result = await this.api('ba/mini/notices/?page=' + page + (index ? '&kind=' + kinds[index] : ''));
-        result.notices = result.notices.map((t) => ({ ...t, date: eventDate(t.created_at) }));
+        this.setData({ page: result.page || page });
+        result.notices = result.notices.map((t) => ({ ...t, category: noticeLabel(t), date: eventDate(t.created_at) }));
       }
-      if (view === 'points' && id) {
+      if (view === 'points') {
+        if (!id) throw Error('客户档案不存在。');
         result = await this.api('ba/mini/points/?id=' + id, payload ? { data: payload } : {});
-        result.vouchers = result.tickets.filter((t) => ['礼遇', '积分兑换'].includes(t.kind));
+        result.balanceLabel = pointsLabel(result.balance);
+        result.frozenLabel = pointsLabel(result.frozen);
+        result.dueLabel = pointsLabel(result.due);
+        result.growth = growthSummary(result.growth);
+        result.entries = ledgerRows(result.entries);
+        result.vouchers = result.tickets.filter(t => ['礼遇', '积分兑换'].includes(t.kind)).map(t => ({
+          ...t, pointsLabel: pointsLabel(t.points),
+          status: t.kind === '礼遇' ? ({ 待使用: '待核销', 已使用: '已核销' }[t.state] || t.state) : t.state,
+          used: [t.verified_by, t.verified_at && eventDate(t.verified_at), t.verified_store].filter(Boolean).join(' · '),
+        }));
       }
-      this.setData({ result });
+      this.setData({ result, moreError: '' });
+      if (view === 'points') this.cancelVerify();
     } catch (error) {
-      this.setData({ error: error.message, result: null });
+      if (payload && view === 'points') {
+        const inline = !this.data.undo && this.data.current?.kind === '礼遇';
+        this.setData({ verifyError: error.message, dialog: !inline });
+      }
+      else this.setData({ error: error.message, result: null });
     } finally {
-      this.setData({ busy: false });
+      this.setData({ busy: false, submitting: false });
     }
   },
   read(e) {
@@ -65,22 +138,61 @@ Page({
   },
   verify(e) {
     const { item } = e.currentTarget.dataset;
+    if (!item || item.blocked || this.data.busy || this.data.loadingMore) return;
     const undo = item.state === '已使用';
-    const revision = this.data.result.revision;
-    wx.showModal({
-      title: (undo ? '撤销核销 · ' : '确认核销 · ') + item.name,
-      editable: true,
-      placeholderText: undo ? '请输入撤销原因' : '请输入顾客出示的凭证码',
-      success: (res) => {
-        if (!res.confirm || !res.content?.trim()) return;
-        this.load({
-          id: item.id,
-          revision,
-          op: undo ? 'undo' : 'use',
-          reason: res.content.trim(),
-          code: res.content.trim().toUpperCase(),
-        });
+    if (undo ? !item.can_undo : item.state !== '待使用') return;
+    const inline = !undo && item.kind === '礼遇';
+    const input = inline && this.data.verifying === item.id ? this.data.input : '';
+    this.setData({ verifying: item.id, undo, input, verifyError: '', current: item });
+    if (inline && !this.checkCode(item, input)) return;
+    this.setData({ dialog: true });
+  },
+  cancelVerify() {
+    this.setData({ verifying: null, input: '', verifyError: '', dialog: false, current: null, undo: false });
+  },
+  closeDialog() {
+    if (this.data.submitting) return;
+    if (!this.data.undo && this.data.current.kind === '礼遇') this.setData({ dialog: false });
+    else this.cancelVerify();
+  },
+  editInput(e) {
+    const id = e.currentTarget?.dataset.id || this.data.verifying;
+    this.setData({ verifying: id, input: e.detail.value, verifyError: '' });
+  },
+  checkCode(item, text) {
+    const code = text.replace(/\s/g, '');
+    if (item.kind === '礼遇' && !item.legacy_code && !/^\d{6}$/.test(code)) {
+      this.setData({ verifyError: '请输入 6 位核销码。' });
+      return false;
+    }
+    if (!code) {
+      this.setData({ verifyError: '请输入顾客出示的凭证码。' });
+      return false;
+    }
+    return true;
+  },
+  scanBenefit(e) {
+    const { item } = e.currentTarget.dataset;
+    if (this.scanning || this.data.busy || item.blocked || item.state !== '待使用') return;
+    this.scanning = true;
+    const error = verifyError => this.setData({ verifying: item.id, verifyError, input: '' });
+    wx.scanCode({
+      onlyFromCamera: true, scanType: ['qrCode'],
+      success: ({ result }) => {
+        const match = /^TASAKI:BENEFIT:(\d+):([A-F0-9]{6,16})$/.exec(result);
+        if (!match || Number(match[1]) !== item.id) return error('请扫描当前礼遇的核销二维码。');
+        this.setData({ verifying: item.id, input: match[2], verifyError: '' });
       },
+      fail: err => { if (!/cancel/i.test(err.errMsg)) error('扫码失败，请重试或手动输入。'); },
+      complete: () => { this.scanning = false; },
     });
+  },
+  confirmVerify() {
+    const { current, undo, input, result, verifying, busy, dialog } = this.data;
+    if (!dialog || busy || this.data.loadingMore || !current || current.id !== verifying) return;
+    if (undo && !input.trim()) return this.setData({ verifyError: '请填写撤销原因。' });
+    if (!undo && !this.checkCode(current, input)) return;
+    return this.load({ id: verifying, revision: result.revision, op: undo ? 'undo' : 'use',
+      ...(undo ? { reason: input.trim() } : { code: input.replace(/\s/g, '').toUpperCase() }) });
   },
 });

@@ -1,0 +1,22 @@
+<view wx:if="{{loading}}" class="feedback neutral">正在加载客户档案…</view>
+<view wx:elif="{{saved}}" class="feedback">已转为银卡会员</view>
+<view wx:elif="{{!customer}}" class="page">
+  <view class="feedback error" role="alert">{{error}}</view>
+  <button class="button" bindtap="load">重新加载</button>
+</view>
+<block wx:else>
+  <view class="panel-full">
+    <view class="heading">{{customer.name}} <text class="badge">潜客</text></view>
+    <view class="muted">手机尾号 {{customer.last}} · {{customer.store}}</view>
+    <view class="row">入会等级<text>银卡</text></view>
+    <view class="muted">保留客户档案和顾问归属。人工入会不额外赠送积分。</view>
+  </view>
+  <view class="panel-full">
+    <label><view class="label">转会员原因（必填）</view>
+      <textarea class="textarea" value="{{reason}}" bindinput="change" maxlength="500" disabled="{{busy}}" placeholder="请填写本次人工入会的原因" />
+    </label>
+    <view class="actions" wx:if="{{error}}"><view class="feedback error" role="alert">{{error}}</view></view>
+    <view class="actions"><button class="button primary" loading="{{busy}}" disabled="{{busy}}" bindtap="submit">确认转为会员</button></view>
+    <view class="actions"><button class="button" disabled="{{busy}}" bindtap="cancel">取消</button></view>
+  </view>
+</block>

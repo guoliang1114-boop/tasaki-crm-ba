@@ -10,6 +10,10 @@ function eventDate(value) {
   return Number.isFinite(ms) ? new Date(ms + 8 * 3600000).toISOString().slice(0, 16).replace('T', ' ') : '—';
 }
 
+function pointsLabel(value) {
+  return value == null ? '—' : Number(value).toLocaleString('zh-CN');
+}
+
 function money(value) {
   return value == null ? '—' : `¥${Number(value).toLocaleString('zh-CN')}`;
 }
@@ -18,7 +22,10 @@ function customerRow(row) {
   return {
     ...row,
     initial: Array.from(row.name)[0] || '客',
-    badge: row.level === 'vic' ? 'VIC' : statuses[row.status],
+    badge: statuses[row.status],
+    tier: row.status === 'member' && row.level
+      ? ({ silver: '银卡', gold: '金卡' }[row.level.toLowerCase()] || row.level.toUpperCase()) : '',
+    storeLabel: row.store_name_translations?.['zh-CN'] || row.store || '',
     updatedLabel: labelDate(row.updated_at),
   };
 }
@@ -28,4 +35,4 @@ function recordId(value) {
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
-module.exports = { inviteLabels, labelDate, eventDate, money, customerRow, recordId };
+module.exports = { inviteLabels, pointsLabel, labelDate, eventDate, money, customerRow, recordId };

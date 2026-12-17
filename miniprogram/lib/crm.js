@@ -28,6 +28,9 @@ const messages = {
   over_allocated: '分配数量超过门店额度。',
   below_used: '分配数量不能低于已选及已送数量之和。',
   notes_full: '客户备注累计不能超过 2000 字，请先在 CRM 整理已有备注。',
+  member_code_expired: '会员码已过期，请顾客刷新后重扫。',
+  invalid_member_code: '会员码无效，请扫描动态会员码。',
+  member_not_visible: '客户不在当前服务范围，请核对。',
   check_in_expired: '签到码已过期，请客户刷新后重扫。',
   invalid_check_in_code: '签到码无效，请扫描客户出示的活动签到二维码。',
   check_in_event_mismatch: '此签到码不属于当前场次。',
@@ -102,6 +105,9 @@ function api(path, options = {}) {
         if (status === 401 && token && token === getToken()) {
           wx.removeStorageSync(key);
           if (!options.silentExpiry) wx.reLaunch({ url: loginPage });
+        }
+        if ((path.startsWith('ba/mini/points/') || path.endsWith('/enroll/')) && [400, 409].includes(status) && typeof body?.detail === 'string') {
+          return reject(new Error(body.detail));
         }
         const code = body && body.code;
         const fallback = {

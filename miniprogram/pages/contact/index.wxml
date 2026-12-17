@@ -1,27 +1,34 @@
+<import src="../../templates/section-tabs.wxml"/>
 <view wx:if="{{demo}}" class="demo-banner">体验跟进 · 请勿输入真实信息，不会联系客户</view>
-<view wx:if="{{customer}}" class="hero contact-hero">
+<view class="page">
+<view wx:if="{{customer}}" class="panel contact-hero">
   <view class="row-main">
-    <text class="avatar">{{customer.initial}}</text>
     <view class="row-grow">
-      <view class="title">{{customer.name}}</view>
+      <view class="title">{{customer.name}} · 企微单聊</view>
       <view wx:if="{{activity}}" class="muted row-meta">{{activity}}</view>
     </view>
+    <view class="text-link" role="link" bindtap="openProfile">查看客户档案 ›</view>
   </view>
 </view>
-<view class="page-flush">
+<view>
   <view wx:if="{{loading}}" class="feedback neutral">正在加载客户档案…</view>
   <view wx:if="{{error && !customer}}" class="feedback error">{{error}} <text wx:if="{{!loading}}" bindtap="load">点此重试</text></view>
   <block wx:if="{{customer}}">
-    <view class="panel-full">
-      <view class="heading">企微单聊</view>
-      <button class="button" wx:if="{{!demo}}" bindtap="chooseScript">总部话术库</button>
-      <view wx:if="{{scripts}}" class="panel">
-        <view class="row" wx:for="{{scripts}}" wx:key="id" bindtap="useScript" data-i="{{index}}">{{item.scene}} ›</view>
-        <text wx:if="{{!scripts.length}}" class="muted">暂无可用话术</text>
+    <view class="panel">
+      <view class="section-head">
+        <view class="heading">沟通话术</view>
       </view>
+      <block wx:if="{{!demo}}">
+        <view class="section-head"><view>总部话术库</view><text class="muted">可编辑</text></view>
+        <view class="muted" wx:if="{{scriptsLoading}}">正在加载话术…</view>
+        <view class="feedback error" wx:elif="{{scriptError}}" bindtap="loadScripts">{{scriptError}} 点此重试。</view>
+        <view wx:elif="{{scripts.length}}" class="choices">
+          <button size="mini" class="tab {{scriptIndex === index ? 'active' : ''}}" wx:for="{{scripts}}" wx:key="id" id="script-{{index}}" data-i="{{index}}" bindtap="useScript" aria-pressed="{{scriptIndex === index}}">{{item.scene}}</button>
+        </view>
+        <view wx:else class="muted">暂无可用话术</view>
+      </block>
       <view class="field">
-        <text class="label">{{activity ? '活动邀约话术' : '沟通话术'}}</text>
-        <textarea class="textarea" value="{{draft}}" bindinput="editDraft" maxlength="500" />
+        <textarea aria-label="沟通话术" class="textarea" value="{{draft}}" bindinput="editDraft" maxlength="500" />
       </view>
       <view class="actions">
         <button class="button" bindtap="copy" disabled="{{!draft}}">复制话术</button>
@@ -32,16 +39,14 @@
       <view wx:if="{{notice}}" class="muted field">{{notice}}</view>
       <view wx:if="{{contactError}}" class="feedback error field">{{contactError}}</view>
     </view>
-    <view class="panel-full follow-up">
+    <view class="panel follow-up">
       <view class="heading">记录跟进</view>
       <view class="field">
-        <text class="label">跟进方式</text>
-        <view class="channel-options">
-          <button wx:for="{{channels}}" wx:key="value" class="tab {{channel === index ? 'active' : ''}}" data-channel="{{index}}" bindtap="chooseChannel" disabled="{{saving}}" aria-pressed="{{channel === index}}">{{item.label}}</button>
+        <view class="choices channel-options">
+          <button size="mini" wx:for="{{channels}}" wx:key="value" class="tab {{channel === index ? 'active' : ''}}" data-channel="{{index}}" bindtap="chooseChannel" disabled="{{saving}}" aria-pressed="{{channel === index}}">{{item.label}}</button>
         </view>
       </view>
       <view class="field">
-        <text class="label">跟进内容</text>
         <textarea class="textarea" placeholder="填写本次沟通结果" value="{{note}}" bindinput="editNote" disabled="{{saving}}" maxlength="500" />
       </view>
       <view wx:if="{{error}}" class="feedback error field">{{error}}</view>
@@ -51,7 +56,7 @@
         <button class="button" bindtap="viewProfile">查看客户档案</button>
       </view>
     </view>
-    <view class="panel-full">
+    <view class="panel">
       <view class="heading">历史跟进</view>
       <view wx:if="{{historyError}}" class="muted" bindtap="loadHistory">暂时无法加载历史跟进，点此重试。</view>
       <view wx:elif="{{historyLoading}}" class="muted">正在加载历史跟进…</view>
@@ -66,3 +71,27 @@
     </view>
   </block>
 </view>
+</view>
+<view wx:if="{{proposed}}" class="dialog-cover">
+  <view class="panel prompt" role="dialog" aria-label="使用推荐话术">
+    <view class="heading">使用推荐话术</view>
+    <scroll-view class="preview field" scroll-y><view class="code-note">{{proposed.text}}</view></scroll-view>
+    <view class="actions">
+      <button class="button" data-mode="replace" bindtap="acceptScript">替换原内容</button>
+      <button class="button" data-mode="append" bindtap="acceptScript">追加到末尾</button>
+    </view>
+    <button class="button field" bindtap="cancelScript">取消</button>
+  </view>
+</view>
+<view wx:if="{{chatPreview}}" class="dialog-cover">
+  <view class="panel prompt" role="dialog" aria-label="复制话术并打开企微？">
+    <view class="heading">复制话术并打开企微？</view>
+    <view class="muted field">话术将复制到剪贴板。请在企微会话中粘贴，确认后自行发送。</view>
+    <scroll-view class="preview field" scroll-y><view class="code-note">{{chatPreview}}</view></scroll-view>
+    <view class="actions">
+      <button class="button" bindtap="cancelChat">取消</button>
+      <button class="button primary" bindtap="confirmChat">复制并打开</button>
+    </view>
+  </view>
+</view>
+<template is="section-tabs" data="{{sections, active: 'customers'}}"/>

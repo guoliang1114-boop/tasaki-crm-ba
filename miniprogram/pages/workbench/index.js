@@ -1,7 +1,21 @@
 const { openWorkspace } = require('../../lib/crm');
 const { eventDate } = require('../../lib/presentation');
 
+const { openNotice } = require('../../lib/notice-tabs');
 Page({
+  openNotice,
+  async loadNotices() {
+    if (this.demoSession) return;
+    this.setData({ busy: true, noticeError: '', notices: [], unread: 0 });
+    try {
+      const result = await this.api('ba/mini/notices/?page=1');
+      this.setData({ notices: result.notices.slice(0, 3), unread: result.unread });
+    } catch (error) {
+      this.setData({ noticeError: error.message });
+    } finally {
+      this.setData({ busy: false });
+    }
+  },
   data: { loading: true, stats: null, user: null, tasks: [], taskCount: 0, recent: [], invitationSummary: null, error: '', date: '' },
 
   onShow() { if (openWorkspace(this)) this.load(); },
@@ -9,6 +23,7 @@ Page({
 
   async load() {
     this.setData({ loading: true, error: '', date: eventDate(new Date().toISOString()).slice(0, 10) });
+    const notices = this.loadNotices();
     const [session, counts, activities, gifts] = await Promise.allSettled([
       this.api('ba/mini/auth/session/'),
       this.api('dashboard/?include=created_this_month'),
@@ -42,5 +57,6 @@ Page({
     const failed = [session, counts, activities].find((result) => result.status === 'rejected');
     if (failed) changes.error = failed.reason.message;
     this.setData(changes);
+    await notices;
   },
 });

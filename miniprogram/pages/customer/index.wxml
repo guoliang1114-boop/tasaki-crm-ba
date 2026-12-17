@@ -1,11 +1,13 @@
+<import src="../../templates/section-tabs.wxml"/>
 <view wx:if="{{demo}}" class="demo-banner">体验模式 · 仅显示虚构资料</view>
-<view wx:if="{{customer && profile}}" class="hero profile-hero">
+<view class="page profile-content">
+<view wx:if="{{customer && profile}}" class="panel profile-hero">
   <view class="row-main">
-    <text class="avatar avatar-large">{{customer.initial}}</text>
     <view class="row-grow">
-      <view class="title">{{customer.name}}<text wx:if="{{customer.badge}}" class="badge badge-tier {{customer.badge === 'VIC' ? 'badge-gold' : ''}}">{{customer.badge}}</text></view>
-      <view wx:if="{{customer.phone}}" class="muted row-meta">{{customer.phone}}</view>
+      <view class="title">{{customer.name}}<text wx:if="{{customer.badge}}" class="badge badge-tier">{{customer.badge}}</text><text wx:if="{{membership.level || customer.tier}}" class="badge badge-tier {{customer.tier==='VIC' ? 'badge-gold' : ''}}">{{membership.level || customer.tier}}</text></view>
+      <view class="muted row-meta">{{customer.phone}}<text wx:if="{{customer.storeLabel}}"> · {{customer.storeLabel}}</text></view>
     </view>
+    <navigator class="button compact" url="/pages/contact/index?id={{id}}&scene={{followScene}}">话术与跟进</navigator>
   </view>
   <view class="stats profile-stats">
     <view class="stat"><view class="metric">{{profile.total}}</view><text class="muted stat-label">累计消费</text></view>
@@ -13,92 +15,128 @@
     <view class="stat"><view class="metric profile-date">{{profile.recent}}</view><text class="muted stat-label">最近消费</text></view>
   </view>
 </view>
-<navigator wx:if="{{!demo && customer.status==='member'}}" class="panel row" url="/pages/member-tools/index?id={{id}}">会员等级、积分与礼遇核销<text class="row-side">›</text></navigator>
+<view wx:if="{{!demo && customer.status==='prospect' && profile}}" class="panel">
+  <view class="heading">入会条件</view>
+  <view class="muted" wx:if="{{profile.historical}}">已有历史消费，待核实后转为会员。</view>
+  <view class="muted" wx:else>首笔有效消费实付大于 0 元，订单入账后自动入会。</view>
+  <view class="actions" wx:if="{{profile.canEnroll}}">
+    <navigator class="button" url="/pages/enroll/index?id={{id}}">转为会员</navigator>
+  </view>
+  <view class="muted" wx:else>特殊情况请联系本店店长或 CRM 专员。</view>
+</view>
+<view wx:if="{{!demo && customer.status==='member'}}" class="panel">
+  <view class="section-head"><view class="heading">会员等级与积分</view><text class="badge" wx:if="{{membership.group}}">{{membership.group}}</text></view>
+  <view class="row">入会方式<text>{{profile.method}}</text></view>
+  <view class="row">入会时间<text>{{profile.joined}}</text></view>
+  <block wx:if="{{membership}}">
+    <view class="row" wx:if="{{membership.basisLabel}}">{{membership.basisLabel}}<text class="row-side">{{membership.spendLabel}}</text></view>
+    <view class="row" wx:if="{{membership.gapLabel}}">距 {{membership.target}} 还差<text class="row-side">{{membership.gapLabel}}</text></view>
+    <view class="row" wx:else>{{membership.progress}}</view>
+    <navigator class="row" url="/pages/member-tools/index?id={{id}}&focus=ledger">
+      <view class="row-grow">可用积分<view class="muted">只读 · 查看明细</view></view>
+      <text class="row-side">{{membership.balanceLabel}} <text class="text-link" aria-hidden="true">›</text></text>
+    </navigator>
+    <navigator class="row" url="/pages/member-tools/index?id={{id}}&focus=vouchers">
+      <view class="row-grow">礼遇与兑换凭证<view class="muted">待使用礼遇 {{membership.benefits}} 项 · 兑换凭证 {{membership.exchanges}} 项</view></view>
+      <text class="row-side text-link" aria-hidden="true">›</text>
+    </navigator>
+  </block>
+  <block wx:elif="{{memberError}}">
+    <view class="feedback error" bindtap="loadMembership">{{memberError}} 点此重试。</view>
+    <navigator class="row" url="/pages/member-tools/index?id={{id}}">积分与礼遇核销<text class="row-side text-link" aria-hidden="true">›</text></navigator>
+  </block>
+  <view wx:else class="muted">正在加载会员信息…</view>
+</view>
 <scroll-view wx:if="{{profile}}" class="line-tabs" scroll-x enhanced show-scrollbar="{{false}}">
   <view class="line-tabs-inner">
-    <button wx:for="{{tabs}}" wx:key="id" class="line-tab {{tab === item.id ? 'active' : ''}}" bindtap="pickTab" data-id="{{item.id}}" aria-pressed="{{tab === item.id}}">{{item.label}}</button>
+    <button size="mini" wx:for="{{tabs}}" wx:key="id" class="line-tab {{tab === item.id ? 'active' : ''}}" bindtap="pickTab" data-id="{{item.id}}" aria-pressed="{{tab === item.id}}">{{item.label}}</button>
   </view>
 </scroll-view>
-<view class="page-flush {{customer && profile ? 'with-dock' : ''}}">
+<view class="profile-body">
   <view wx:if="{{loading && !profile}}" class="feedback neutral">正在加载客户档案…</view>
   <view wx:if="{{error}}" class="feedback error" bindtap="load">{{error}} 点此重试。</view>
   <block wx:if="{{customer && profile}}">
     <block wx:if="{{tab === 'overview'}}">
-      <view class="panel-full">
+      <view class="panel">
         <view class="heading">偏好画像</view>
         <view wx:if="{{profile.tags.length}}" class="profile-tags">
           <text wx:for="{{profile.tags}}" wx:key="id" class="profile-tag">{{item.name}}</text>
         </view>
         <view wx:else class="muted">暂无标签</view>
       </view>
-      <view class="panel-full">
+      <view class="panel">
         <view class="heading">纪念日</view>
         <view wx:if="{{profile.preferences}}" class="row">偏好<text class="muted">{{profile.preferences}}</text></view>
         <view wx:for="{{profile.anniversaries}}" wx:key="index" class="row">{{item.title || item.name || '纪念日'}}<text class="muted">{{item.date}}</text></view>
         <view class="row"><text>生日</text><text class="muted">{{customer.birthdayLabel}}</text></view>
       </view>
-      <view class="panel-full">
+      <view class="panel">
         <view class="row">
           <view class="heading">活动报名</view>
-          <button class="button compact" bindtap="eventOptions" disabled="{{busy || recording}}">{{events ? '收起' : '代客报名'}}</button>
+          <button size="mini" class="button compact" bindtap="eventOptions" disabled="{{busy || recording}}">{{events ? '收起' : '代客报名'}}</button>
         </view>
         <view wx:if="{{events}}" class="muted field">{{events.length ? '本店可报名活动 · 北京时间' : '暂无可报名场次，已报名或待审核的活动不重复显示。'}}</view>
         <view class="row" wx:for="{{events}}" wx:key="id">
           <view class="row-grow"><view class="row-title">{{item.name}}</view><view class="muted">{{item.date}} · 余 {{item.remaining}} 席</view></view>
-          <button class="button compact" data-id="{{item.id}}" bindtap="pickEvent" disabled="{{!item.remaining || busy || recording}}">{{!item.remaining ? '已满席' : chosenEvent.id === item.id ? '已选' : '选择'}}</button>
+          <button size="mini" class="button compact" data-id="{{item.id}}" bindtap="pickEvent" disabled="{{!item.remaining || busy || recording}}">{{!item.remaining ? '已满席' : chosenEvent.id === item.id ? '已选' : '选择'}}</button>
         </view>
-        <view wx:if="{{events && chosenEvent}}" class="panel">
+        <view wx:if="{{events && chosenEvent}}" class="field">
           <view class="heading">确认出席 · {{chosenEvent.name}}</view>
-          <view>{{customer.name}}　{{chosenEvent.date}}　1 人</view>
-          <checkbox-group bindchange="consentEvent"><label><checkbox color="#35755e" checked="{{eventConsent}}" value="yes" disabled="{{busy}}"/>客户已确认参加本场活动</label></checkbox-group>
-          <button class="button primary" disabled="{{!eventConsent || busy}}" bindtap="registerEvent">确认代客报名</button>
+          <view class="muted row-meta">{{customer.name}}　{{chosenEvent.date}}　1 人</view>
+          <checkbox-group class="field" bindchange="consentEvent"><label><checkbox color="#323232" checked="{{eventConsent}}" value="yes" disabled="{{busy}}"/>客户已确认参加本场活动</label></checkbox-group>
+          <button class="button primary field" disabled="{{!eventConsent || busy}}" bindtap="registerEvent">确认代客报名</button>
         </view>
-        <view wx:if="{{eventMessage}}" class="feedback">{{eventMessage}}</view>
+        <view wx:if="{{eventMessage}}" class="feedback field">{{eventMessage}}</view>
       </view>
-      <view class="panel-full">
+      <view class="panel" id="customer-booking">
         <view class="row">
-          <view class="heading">到店服务</view>
-          <button class="button compact" bindtap="toggleBooking" disabled="{{busy || recording}}">{{options ? '收起' : '代约到店'}}</button>
+          <view class="heading row-grow">到店服务</view>
+          <navigator class="text-link" url="/pages/contact/index?id={{id}}&scene=booking">联系客户 ›</navigator>
+          <button size="mini" class="button compact" bindtap="toggleBooking" disabled="{{busy || recording}}">{{options ? '收起' : '代约到店'}}</button>
         </view>
+        <view class="muted field" wx:for="{{profile.appointments}}" wx:key="id">{{item.title}}</view>
+        <view class="muted field" wx:if="{{!demo && !profile.appointments.length}}">暂无已确认的预约</view>
         <view wx:if="{{options}}" class="field">
           <view class="muted">{{options.store}}</view>
           <block wx:if="{{options.slots.length}}">
             <picker class="field" range="{{options.services}}" range-key="name" value="{{serviceIndex}}" bindchange="pickService" disabled="{{busy}}">
-              <view class="picker">{{options.services[serviceIndex].name}} ▾</view>
+              <view class="picker form-picker"><text>{{options.services[serviceIndex].name}}</text><text class="muted">▾</text></view>
             </picker>
             <picker class="field" range="{{options.slots}}" range-key="name" value="{{slotIndex < 0 ? 0 : slotIndex}}" bindchange="pickSlot" disabled="{{busy}}">
-              <view class="picker">{{slotIndex < 0 ? '选择可预约时段' : options.slots[slotIndex].name}} ▾</view>
+              <view class="picker form-picker"><text class="{{slotIndex < 0 ? 'muted' : ''}}">{{slotIndex < 0 ? '选择可预约时段' : options.slots[slotIndex].name}}</text><text class="muted">▾</text></view>
             </picker>
             <button class="button primary field" bindtap="book" disabled="{{busy || recording || slotIndex < 0}}">确认预约</button>
           </block>
           <view wx:else class="muted field">本店暂无可预约时段。</view>
         </view>
-        <view wx:if="{{bookingMessage}}" class="feedback">{{bookingMessage}}</view>
+        <view wx:if="{{bookingMessage}}" class="feedback field">{{bookingMessage}}</view>
       </view>
-      <view class="panel-full">
-        <block wx:if="{{!demo}}">
-          <button class="button compact" bindtap="sharedJournal" disabled="{{busy}}">查看会员授权分享的笔记</button>
+      <view class="panel">
+        <view wx:if="{{!demo}}" class="shared-notes">
+          <button class="button" bindtap="sharedJournal" disabled="{{busy}}">查看会员授权分享的笔记</button>
           <view wx:if="{{sharedNotes && !sharedNotes.length}}" class="muted field">暂无授权笔记</view>
-          <button wx:for="{{sharedNotes}}" wx:key="id" class="button field" data-note="{{item.id}}" bindtap="sharedJournal">{{item.date}} · {{item.title}} ›</button>
+          <button wx:for="{{sharedNotes}}" wx:key="id" class="row note-row" data-note="{{item.id}}" bindtap="sharedJournal" disabled="{{busy}}">
+            <text class="row-grow">{{item.date}} · {{item.title}}</text><text class="row-side text-link" aria-hidden="true">›</text>
+          </button>
           <view wx:if="{{sharedDetail}}" class="field">
             <view class="heading">{{sharedDetail.title}}</view>
             <view class="muted">{{sharedDetail.topic}}</view>
             <view class="code-note">{{sharedDetail.text}}</view>
             <image wx:if="{{sharedDetail.photo}}" src="{{sharedDetail.photo}}" mode="widthFix" style="width:100%"/>
           </view>
-        </block>
+        </view>
         <view class="heading">客户备注</view>
         <view wx:if="{{customer.notes}}" class="muted code-note">{{customer.notes}}</view>
         <textarea class="textarea field" value="{{draft}}" bindinput="editNote" maxlength="500" disabled="{{busy || recording}}" placeholder="新增内部备注，最多 500 字" />
         <view class="customer-actions field">
-          <button class="button compact" bindtap="dictate" disabled="{{busy || processing || (!recording && draft.length >= 500)}}">{{processing ? '识别中…' : recording ? '结束录音' : '语音转文字'}}</button>
-          <button class="button compact primary" bindtap="saveNote" disabled="{{busy || recording || !draft}}">保存备注</button>
+          <button size="mini" class="button compact" bindtap="dictate" disabled="{{busy || processing || (!recording && draft.length >= 500)}}">{{processing ? '识别中…' : recording ? '结束录音' : '语音转文字'}}</button>
+          <button size="mini" class="button compact primary" bindtap="saveNote" disabled="{{busy || recording || !draft}}">保存备注</button>
         </view>
         <view class="muted row-meta">语音由微信同声传译处理，每次最长 60 秒。</view>
-        <view wx:if="{{feedback}}" class="feedback">{{feedback}}</view>
+        <view wx:if="{{feedback}}" class="feedback field">{{feedback}}</view>
       </view>
     </block>
-    <view wx:if="{{tab === 'purchases'}}" class="panel-full">
+    <view wx:if="{{tab === 'purchases'}}" class="panel">
       <view class="heading">消费记录</view>
       <view wx:if="{{!profile.purchases.length}}" class="muted">暂无消费记录。</view>
       <view class="row" wx:for="{{profile.purchases}}" wx:key="id">
@@ -106,7 +144,7 @@
         <text class="row-side">{{item.money}}</text>
       </view>
     </view>
-    <view wx:if="{{tab === 'services'}}" class="panel-full">
+    <view wx:if="{{tab === 'services'}}" class="panel">
       <view class="heading">服务记录</view>
       <view wx:if="{{!profile.services.length}}" class="muted">暂无服务记录。</view>
       <view class="row" wx:for="{{profile.services}}" wx:key="id">
@@ -114,7 +152,7 @@
         <text class="row-side muted">{{item.label}}</text>
       </view>
     </view>
-    <view wx:if="{{tab === 'overview' || tab === 'timeline'}}" class="panel-full">
+    <view wx:if="{{tab === 'overview' || tab === 'timeline'}}" class="panel">
       <view class="heading">互动时间线</view>
       <view wx:if="{{!profile.timeline.length}}" class="muted">暂无互动记录。</view>
       <view wx:else class="timeline">
@@ -129,7 +167,9 @@
     </view>
   </block>
 </view>
-<view wx:if="{{customer && profile}}" class="dock customer-actions">
-  <navigator class="button {{demo ? 'primary' : ''}}" url="/pages/contact/index?id={{id}}">话术与跟进</navigator>
+<view wx:if="{{customer && profile}}" class="panel customer-actions">
+  <navigator class="button {{demo ? 'primary' : ''}}" url="/pages/contact/index?id={{id}}&scene={{followScene}}">话术与跟进</navigator>
   <button wx:if="{{!demo}}" class="button primary" bindtap="chat" loading="{{opening}}" disabled="{{opening}}">{{opening ? '正在打开' : '企微聊天'}}</button>
 </view>
+</view>
+<template is="section-tabs" data="{{sections, active: 'customers'}}"/>

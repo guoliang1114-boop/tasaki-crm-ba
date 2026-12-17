@@ -17,6 +17,8 @@ Page({
         const row = await this.api('customers/member-code/', { data: { token: result } });
         wx.navigateTo({ url: '/pages/customer/index?id=' + row.id });
       } catch (err) { wx.showToast({ title: err.message, icon: 'none' }); }
+    }, fail: err => {
+      if (!/cancel/i.test(err.errMsg)) wx.showToast({ title: '扫码失败，请检查相机权限后重试。', icon: 'none' });
     }});
   },
   onHide() { clearTimeout(this.searchTimer); },
@@ -44,14 +46,14 @@ Page({
     const id = Symbol();
     this.requestId = id;
     const { page, filter, term } = this.data;
-    const params = [`page=${page}`];
+    const params = [`page=${page}`, 'lookup=name_or_tail'];
     if (filter !== 'all') params.push(`status=${filter}`);
     if (term.trim()) params.push(`q=${encodeURIComponent(term.trim())}`);
     this.setData({ loading: true, error: '' });
     try {
       const result = await this.api(`customers/?${params.join('&')}`);
       if (this.requestId !== id) return;
-      this.setData({ rows: result.results.map(customerRow), count: result.count, next: Boolean(result.next), previous: Boolean(result.previous) });
+      this.setData({ rows: result.results.map(customerRow), count: result.count, scope: result.scope, pages: result.pages, next: Boolean(result.next), previous: Boolean(result.previous) });
     } catch (error) {
       if (this.requestId === id) this.setData({ error: error.message, rows: [], count: 0, next: false, previous: false });
     } finally {

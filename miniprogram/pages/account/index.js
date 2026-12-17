@@ -1,3 +1,4 @@
+const { money } = require('../../lib/presentation');
 const { openWorkspace, signOut } = require('../../lib/crm');
 
 Page({
@@ -8,10 +9,12 @@ Page({
 
   async load() {
     this.setData({ loading: true, error: '' });
-    const [session, counts, store] = await Promise.allSettled([
+    const [session, counts, store, monthly] = await Promise.allSettled([
       this.api('ba/mini/auth/session/'), this.api('dashboard/'), this.api('my-store/'),
+      this.demoSession ? null : this.api('ba/mini/performance/?period=month'),
     ]);
-    const state = { loading: false };
+    const state = { loading: false, sales: monthly.status === 'fulfilled' && monthly.value?.sales
+      ? money(monthly.value.sales.amount) : '' };
     if (session.status === 'fulfilled') state.user = session.value.user;
     if (counts.status === 'fulfilled') state.stats = counts.value;
     if (store.status === 'fulfilled') state.store = store.value.store;

@@ -1,3 +1,4 @@
+@import "../../styles/review-controls.wxss";
 .event-hero { background: var(--night); color: #fff; padding: 32rpx 38rpx 35rpx; }
 .event-condition { display: flex; justify-content: space-between; align-items: center; gap: 18rpx; }
 .event-picker { min-width: 0; }
@@ -10,6 +11,7 @@
 .event-stats > .stat { border-color: #3b4857; }
 .event-stats .metric { font-size: 38rpx; }
 .event-stats .stat-label { color: #c9d3dc; font-size: 22rpx; }
-.event-list-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 20rpx; background: #fff; padding: 24rpx 38rpx 0; }
-.event-rows { padding-top: 4rpx; padding-bottom: 4rpx; }
+.event-list-heading { display: flex; align-items: center; justify-content: space-between; }
+.event-hero { margin: 24rpx 30rpx 0; }
+.event-rows .tab { padding-left: 15rpx; padding-right: 15rpx; }
 .event-empty { padding: 22rpx 0; }

@@ -1,7 +1,7 @@
 const { openWorkspace } = require('../../lib/crm');
 const { eventDate, inviteLabels } = require('../../lib/presentation');
 
-const tabs = [{ id: 'all', label: '全部' }, ...Object.keys(inviteLabels).map((id) => ({ id, label: inviteLabels[id] }))];
+const tabs = [{ id: 'all', label: '全部' }, ...['confirmed','tentative','invited','attended','declined','waitlist','no_show'].map((id) => ({ id, label: inviteLabels[id] }))];
 function scan() {
   return new Promise((resolve, reject) => wx.scanCode({ onlyFromCamera: true, scanType: ['qrCode'], success: resolve, fail: reject }));
 }
@@ -28,7 +28,9 @@ Page({
   showEvent(index) {
     const selected = this.data.activities[index] || null;
     const tab = this.data.tab;
-    this.setData({ index, selected, visible: selected?.guests.filter((guest) => tab === 'all' || guest.status === tab) || [] });
+    const visible = selected?.guests.filter(({ status }) =>
+      tab === 'all' || status === tab || (tab === 'confirmed' && status === 'attended')) || [];
+    this.setData({ index, selected, visible });
   },
 
   async load() {
@@ -42,6 +44,8 @@ Page({
         const date = eventDate(event.starts_at);
         const counts = {};
         for (const guest of event.guests) counts[guest.status] = (counts[guest.status] || 0) + 1;
+        // 已签到仍计入已确认，签到权限继续以客户的原始状态判断。
+        counts.confirmed = (counts.confirmed || 0) + (counts.attended || 0);
         return {
           ...event,
           date,
@@ -65,7 +69,7 @@ Page({
   async assistCheckIn(event) {
     const { selected, scanning, loading } = this.data;
     const guest = selected?.guests.find(row => row.id === Number(event.currentTarget.dataset.id));
-    if (loading || scanning || guest?.status !== 'confirmed') return;
+    if (loading || scanning || selected?.status !== 'open' || !selected.today || guest?.status !== 'confirmed') return;
     this.setData({ scanning: true, error: '', notice: '' });
     try {
       const result = await wx.showModal({

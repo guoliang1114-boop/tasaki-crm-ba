@@ -2,7 +2,6 @@
 .form-body { padding: 6rpx 44rpx 32rpx; }
 .required { color: #942e2e; }
 .form-input, .form-picker { border: 0; border-bottom: 2rpx solid var(--border); padding-right: 0; padding-left: 0; }
-.form-picker { display: flex; justify-content: space-between; align-items: center; }
 .salutations { display: flex; gap: 42rpx; margin-top: 36rpx; }
 .salutations label { display: flex; align-items: center; gap: 8rpx; }
 .salutations radio { transform: scale(.8); transform-origin: left center; }

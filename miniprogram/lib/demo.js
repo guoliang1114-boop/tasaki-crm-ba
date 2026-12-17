@@ -35,9 +35,9 @@ function createDemo() {
     }
     const q = params.q || '';
     const rows = customers.filter(row => (!params.status || row.status === params.status)
-      && (row.name.includes(q) || row.phone.includes(q)));
+      && (row.name.includes(q) || (params.lookup === 'name_or_tail' ? /^\d{4}$/.test(q) && row.phone.endsWith(q) : row.phone.includes(q))));
     const start = (Number(params.page || 1) - 1) * 10;
-    return { count: rows.length, results: rows.slice(start, start + 10), previous: start > 0, next: start + 10 < rows.length };
+    return { count: rows.length, pages: Math.max(1, Math.ceil(rows.length / 10)), results: rows.slice(start, start + 10), previous: start > 0, next: start + 10 < rows.length };
   }
 
   function create({ name, phone, salutation, intents, notes, source, budget }) {

@@ -1,10 +1,13 @@
+const { sections, switchSection } = require('../../lib/section-tabs');
+const { growthSummary } = require('../../lib/member-summary');
 const { openWorkspace } = require('../../lib/crm');
 const { customerRow, eventDate, labelDate, money, recordId } = require('../../lib/presentation');
 const customerAssistance = require('../../lib/customer-assistance');
 const { openChat } = require('../../lib/wecom');
 
 const tabs = [{ id: 'overview', label: '概览' }, { id: 'purchases', label: '消费' }, { id: 'services', label: '服务' }, { id: 'timeline', label: '时间线' }];
-const kinds = { appointment: '预约', purchase: '消费', service: '服务', event: '活动', consent: '授权', merge: '档案合并', created: '建档', follow_up: '跟进' };
+const methods = { purchase: '首笔消费', manual: '人工入会', history: '历史名单确认' };
+const kinds = { enrollment: '入会', appointment: '预约', purchase: '消费', service: '服务', event: '活动', consent: '授权', merge: '档案合并', created: '建档', follow_up: '跟进' };
 const channels = { wecom: '企微消息', phone: '电话', in_store: '到店', other: '其他' };
 const statusLabels = { completed: '已完成', scheduled: '已预约', in_progress: '处理中' };
 
@@ -12,6 +15,7 @@ const serviceNames = { visit: '到店鉴赏', care: '保养清洁', restring: '�
 const appointmentStates = { confirmed: '已确认', completed: '已完成', cancelled: '已取消' };
 
 function timelineTitle(row) {
+  if (row.kind === 'enrollment') return [methods[row.meta?.method], { silver: '银卡', gold: '金卡' }[row.title] || row.title.toUpperCase()].join(' · ');
   if (row.kind !== 'appointment' || !row.meta) return row.title;
   const { starts_at, status, store, store_name_translations } = row.meta;
   return [serviceNames[row.title] || row.title, eventDate(starts_at), store_name_translations?.['zh-CN'] || store,
@@ -19,10 +23,14 @@ function timelineTitle(row) {
 }
 
 Page({
+  switchSection,
   ...customerAssistance,
-  data: { tabs, draft: '', busy: false, recording: false, processing: false, tab: 'overview', id: null, customer: null, profile: null, loading: true, opening: false, error: '' },
+  data: { sections, tabs, draft: '', busy: false, recording: false, processing: false, tab: 'overview', id: null, customer: null, profile: null, loading: true, opening: false, error: '' },
 
-  onLoad(query) { this.setData({ id: recordId(query.id) }); },
+  onLoad(query) {
+    this.focusBooking = query.focus === 'booking';
+    this.setData({ id: recordId(query.id), followScene: this.focusBooking ? 'booking' : query.scene || 'event', tab: query.focus === 'purchases' ? 'purchases' : 'overview' });
+  },
   onShow() { if (openWorkspace(this)) this.load(); },
   onPullDownRefresh() { this.load().finally(() => wx.stopPullDownRefresh()); },
   pickTab(event) { if (this.data.recording) return; this.setData({ tab: event.currentTarget.dataset.id }); },
@@ -52,6 +60,18 @@ Page({
     }
   },
 
+  async loadMembership() {
+    const { id, customer } = this.data;
+    if (this.demoSession || customer?.status !== 'member') return;
+    this.setData({ memberError: '', membership: null });
+    try {
+      const info = await this.api('ba/mini/points/?id=' + id + '&summary=1');
+      this.setData({ membership: growthSummary(info) });
+    } catch (error) {
+      this.setData({ memberError: error.message || '会员信息加载失败' });
+    }
+  },
+
   async load() {
     const id = this.data.id;
     if (!id) return this.setData({ loading: false, error: '客户档案不存在。' });
@@ -65,18 +85,30 @@ Page({
       this.setData({
         customer: { ...customerRow(customer), birthdayLabel: labelDate(customer.birthday) },
         profile: {
-          total: money(profile.summary.total_spend), orders: profile.summary.orders, recent: labelDate(profile.summary.last_purchase_at),
+          historical: !!profile.pending_enrollment,
+          canEnroll: profile.can_enroll === true,
+          method: methods[profile.enrollment?.method] || '未记录',
+          joined: profile.enrollment?.at ? eventDate(profile.enrollment.at) : '未记录',
+          total: money(profile.summary.total_spend), orders: profile.summary.orders, recent: labelDate(eventDate(profile.summary.last_purchase_at)),
           tags: profile.tags,
+          appointments: (profile.appointments || []).filter(row => row.status === 'confirmed')
+            .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))
+            .map(row => ({ id: row.id, title: timelineTitle({ kind: 'appointment', title: row.service, meta: row }) })),
           preferences: (portrait?.intents || []).map(i => interests[i] || i).join(' · '),
           anniversaries: [...(portrait?.anniversaries || []), ...(portrait?.member_anniversaries || [])],
-          purchases: profile.purchases.map((row) => ({ ...row, date: labelDate(row.purchased_at), money: money(row.amount) })),
+          purchases: profile.purchases.map((row) => ({ ...row, date: labelDate(eventDate(row.purchased_at)), money: money(row.amount) })),
           services: profile.services.map((row) => ({ ...row, date: labelDate(row.service_date), label: statusLabels[row.status] || '服务记录' })),
           timeline: profile.timeline.map((row, index) => ({
-            ...row, title: timelineTitle(row), key: `${row.kind}-${row.at}-${index}`, date: labelDate(row.at),
+            ...row, title: timelineTitle(row), key: `${row.kind}-${row.at}-${index}`, date: labelDate(row.at.includes('T') ? eventDate(row.at) : row.at),
             label: [kinds[row.kind] || '记录', channels[row.meta?.channel], row.meta?.handled_by].filter(Boolean).join(' · '),
           })),
         },
       });
+      await this.loadMembership();
+      if (this.focusBooking) {
+        this.focusBooking = false;
+        wx.nextTick(() => wx.pageScrollTo({ selector: '#customer-booking', duration: 0 }));
+      }
     } catch (error) {
       this.setData({ customer: null, profile: null, error: error.message });
     } finally {

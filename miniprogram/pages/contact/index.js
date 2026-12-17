@@ -1,3 +1,4 @@
+const { sections, switchSection } = require('../../lib/section-tabs');
 const { openWorkspace } = require('../../lib/crm');
 const { customerRow, labelDate, recordId } = require('../../lib/presentation');
 const { canOpenChat, openChat } = require('../../lib/wecom');
@@ -26,15 +27,19 @@ function requestId() {
 }
 
 Page({
-  data: {
+  switchSection,
+  data: { sections,
     id: null, customer: null, activity: '', draft: '', note: '', channels, channel: 0,
     loading: true, opening: false, saving: false, canChat: false, notice: '', error: '', saved: false,
+    scripts: [], scriptIndex: -1, scriptsLoading: false, scriptError: '',
     history: [], historyLoading: true, historyError: '', contactError: '',
   },
 
   onLoad(query) {
+    this.scene = query.scene || (query.channel === 'phone' ? 'booking' : 'event');
     this.activityId = recordId(query.activity);
-    this.setData({ id: recordId(query.id), canChat: canOpenChat() });
+    this.setData({ id: recordId(query.id), canChat: canOpenChat(),
+      channel: query.channel === 'phone' ? channels.findIndex(item => item.value === 'phone') : 0 });
     if (openWorkspace(this)) this.load();
   },
 
@@ -53,6 +58,7 @@ Page({
         ? `您好，想和您确认一下「${activity}」的出席安排。您方便时请回复我，谢谢。`
         : '您好，我是您的 TASAKI 专属顾问。您近期有任何需要，欢迎随时联系我。' });
       this.loadHistory();
+      if (!this.demoSession) this.loadScripts();
     } catch (error) {
       this.setData({ error: error.message });
     } finally {
@@ -79,16 +85,65 @@ Page({
     }
   },
 
-  editDraft(event) { this.setData({ draft: event.detail.value }); },
-  editNote(event) { this.setData({ note: event.detail.value, saved: false }); },
-  async chooseScript() {
-    if (this.data.scripts) return this.setData({ scripts: null });
-    try {
-      const {scripts} = await this.api('ba/mini/scripts/?customer_id=' + this.data.id);
-      this.setData({scripts});
-    } catch (err) { wx.showToast({ title: err.message, icon: 'none' }); }
+  hasFollowDraft() {
+    return Boolean(this.data.note.trim() || (this.edited && this.data.draft.trim()));
   },
-  useScript(e) { this.setData({ draft: this.data.scripts[e.currentTarget.dataset.i].text, scripts: null }); },
+  guardDraft() {
+    const guarded = this.hasFollowDraft();
+    if (guarded === this.guarded) return;
+    this.guarded = guarded;
+    if (guarded) wx.enableAlertBeforeUnload?.({ message: '离开将丢失未保存的话术或跟进内容。' });
+    else wx.disableAlertBeforeUnload?.();
+  },
+  editDraft(event) { this.edited = true; this.setData({ draft: event.detail.value }); this.guardDraft(); },
+  editNote(event) { this.setData({ note: event.detail.value, saved: false }); this.guardDraft(); },
+  openProfile() {
+    wx.navigateTo({ url: '/pages/customer/index?id=' + this.data.id });
+  },
+  async loadScripts() {
+    if (this.data.scriptsLoading) return;
+    this.setData({ scriptsLoading: true, scriptError: '' });
+    try {
+      const { scripts } = await this.api('ba/mini/scripts/?customer_id=' + this.data.id);
+      const scene = this.data.activity ? 'event' : this.scene;
+      const name = { event: '活动邀约', booking: '预约确认', level: '等级礼遇' }[scene];
+      let index = scripts.findIndex(item => item.scene === name);
+      if (index < 0 && scene === 'event') index = scripts.findIndex(item => item.category === 'invitation');
+      const changes = { scripts };
+      const first = scripts[index]?.text;
+      if (!this.edited && first && first.length <= 500) Object.assign(changes, { draft: first, scriptIndex: index });
+      this.setData(changes);
+    } catch (err) {
+      this.setData({ scriptError: err.message || '话术加载失败' });
+    } finally {
+      this.setData({ scriptsLoading: false });
+    }
+  },
+  useScript(e) {
+    const index = Number(e.currentTarget.dataset.i);
+    if (this.edited && this.data.draft.trim()) {
+      this.setData({ proposed: { index, text: this.data.scripts[index].text } });
+      return;
+    }
+    this.applyScript(index, false);
+  },
+  cancelScript() { this.setData({ proposed: null }); },
+  acceptScript(event) {
+    if (!this.data.proposed) return;
+    this.applyScript(this.data.proposed.index, event.currentTarget.dataset.mode === 'append');
+  },
+  applyScript(index, append) {
+    const text = this.data.scripts[index].text;
+    const draft = append ? this.data.draft + '\n' + text : text;
+    this.cancelScript();
+    if (draft.length > 500) {
+      this.setData({ contactError: '话术超过 500 字，已保留原文。' });
+      return;
+    }
+    this.edited = append;
+    this.setData({ draft, scriptIndex: index, contactError: '' });
+    this.guardDraft();
+  },
   chooseChannel(event) { this.setData({ channel: Number(event.currentTarget.dataset.channel), saved: false }); },
 
   copy() {
@@ -98,10 +153,26 @@ Page({
     wx.setClipboardData({ data, fail: () => this.setData({ contactError: '无法自动复制，请长按话术手动复制。' }) });
   },
 
-  async chat() {
+  chat() {
+    if (!this.data.canChat || this.data.opening || this.data.chatPreview) return;
+    const message = this.data.draft.trim();
+    if (!message) return this.launchChat('');
+    this.setData({ chatPreview: message, contactError: '' });
+  },
+  cancelChat() { this.setData({ chatPreview: '' }); },
+  confirmChat() {
+    if (this.data.chatPreview) return this.launchChat(this.data.chatPreview);
+  },
+  async launchChat(message) {
     if (!this.data.canChat || this.data.opening) return;
-    this.setData({ opening: true, contactError: '', notice: '' });
+    this.setData({ chatPreview: '', opening: true, contactError: '', notice: '' });
     try {
+      if (message) {
+        await new Promise((resolve, reject) => wx.setClipboardData({
+          data: message, success: resolve,
+          fail: () => reject(new Error('复制失败，尚未打开企微。请重试。')),
+        }));
+      }
       if (await openChat(this.data.id, this.data.customer.name)) this.setData({ notice: '沟通后可回来填写跟进结果。' });
     } catch (error) {
       this.setData({ contactError: error.message });
@@ -123,6 +194,7 @@ Page({
       await this.api(`customers/${this.data.id}/follow-ups/`, { data: this.submission });
       this.submission = null;
       this.setData({ note: '', saved: true });
+      this.guardDraft();
       this.loadHistory();
     } catch (error) {
       this.setData({ error: error.message });

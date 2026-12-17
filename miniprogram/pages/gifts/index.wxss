@@ -1,6 +1,4 @@
-.panel { display: block; line-height: 1.65; }
-.heading { margin-bottom: 12rpx; }
+@import "../../styles/pager.wxss";
+.panel > .heading { margin-bottom: 12rpx; }
 progress { margin: 24rpx 0 12rpx; }
-.amount { border: 1px solid #ccc; width: 125rpx; text-align: center; padding: 12rpx; }
-.row { flex-wrap: wrap; gap: 12rpx; }
-.row-grow { min-width: 140rpx; }
+.input.amount { width: 125rpx; min-height: 64rpx; text-align: center; padding: 8rpx 12rpx; }
