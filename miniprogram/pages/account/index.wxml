@@ -21,7 +21,7 @@
       <view class="stat"><view class="metric">{{stats.prospects}}</view><text class="muted stat-label">潜客</text></view>
     </view>
   </view>
-  <navigator class="panel row-main" wx:if="{{!demo && user}}" url="/pages/member-tools/index?view=performance">
+  <navigator class="panel row-main" wx:if="{{!demo && user && performanceEnabled}}" url="/pages/member-tools/index?view=performance">
     <view class="row-grow">
       <view class="heading">{{user.role==='manager'?'门店业绩':'我的业绩'}}</view>
       <view class="muted row-meta" wx:if="{{sales}}">本月销售 {{sales}}</view>

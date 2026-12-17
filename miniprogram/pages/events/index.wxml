@@ -20,7 +20,7 @@
   <view wx:if="{{notice}}" class="feedback">{{notice}}</view>
   <view wx:if="{{loading && !selected}}" class="feedback neutral">正在加载活动…</view>
   <view wx:if="{{!loading && !selected && !error}}" class="feedback neutral">暂无分配到您的活动。</view>
-  <navigator wx:if="{{selected || !loading}}" class="panel row-main" open-type="switchTab" url="/pages/customers/index">
+  <navigator wx:if="{{registrationEnabled && (selected || !loading)}}" class="panel row-main" open-type="switchTab" url="/pages/customers/index">
     <text class="row-grow">从客户档案代客报名</text>
     <text class="row-side text-link">›</text>
   </navigator>

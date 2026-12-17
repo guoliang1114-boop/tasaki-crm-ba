@@ -87,6 +87,9 @@ Page({
         pointsEnabled: customer.points_enabled === true,
         customer: { ...customerRow(customer), birthdayLabel: labelDate(customer.birthday) },
         profile: {
+          materialsEnabled: profile.features?.materials !== false,
+          registrationEnabled: profile.features?.registration !== false,
+          sharingEnabled: profile.features?.sharing !== false,
           historical: !!profile.pending_enrollment,
           canEnroll: profile.can_enroll === true,
           method: methods[profile.enrollment?.method] || '未记录',
@@ -106,7 +109,8 @@ Page({
           })),
         },
       });
-      this.loadSharedCount();
+      if (profile.features?.sharing !== false) this.loadSharedCount();
+      else this.countRequest = null;
       await this.loadMembership();
       if (this.focusBooking) {
         this.focusBooking = false;

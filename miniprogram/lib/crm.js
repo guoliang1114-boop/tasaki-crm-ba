@@ -6,6 +6,7 @@ const loginPage = '/pages/login/index';
 const workbench = '/pages/workbench/index';
 let demo = null;
 const messages = {
+  feature_disabled: '此功能暂未开放，请返回上一页。',
   material_inactive: '素材已停用，请返回素材库重新选择。',
   material_chat_unlinked: '当前企微好友尚未关联可见的客户档案。请在 CRM「企微好友」中关联后重试。',
   material_send_conflict: '发送记录与本次操作不一致，请联系管理员核对。',

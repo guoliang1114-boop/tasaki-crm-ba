@@ -9,12 +9,15 @@ Page({
 
   async load() {
     this.setData({ loading: true, error: '' });
+    const current = this.api('ba/mini/auth/session/');
+    const hasPerformance = user => !!user && user.features?.[user.role === 'manager' ? 'store' : 'personal'] !== false;
     const [session, counts, store, monthly] = await Promise.allSettled([
-      this.api('ba/mini/auth/session/'), this.api('dashboard/'), this.api('my-store/'),
-      this.demoSession ? null : this.api('ba/mini/performance/?period=month'),
+      current, this.api('dashboard/'), this.api('my-store/'),
+      current.then(({ user }) => this.demoSession || !hasPerformance(user) ? null : this.api('ba/mini/performance/?period=month')),
     ]);
     const state = { loading: false, sales: monthly.status === 'fulfilled' && monthly.value?.sales
       ? money(monthly.value.sales.amount) : '' };
+    state.performanceEnabled = session.status === 'fulfilled' && hasPerformance(session.value.user);
     if (session.status === 'fulfilled') state.user = session.value.user;
     if (counts.status === 'fulfilled') state.stats = counts.value;
     if (store.status === 'fulfilled') state.store = store.value.store;

@@ -39,7 +39,11 @@ Page({
     const selectedId = this.data.selected?.id;
     this.setData({ loading: true, error: '' });
     try {
-      const rows = await this.api('campaigns/advisor-events/');
+      const [rows, session] = await Promise.all([
+        this.api('campaigns/advisor-events/'),
+        this.demoSession ? null : this.api('ba/mini/auth/session/').catch(() => null),
+      ]);
+      this.setData({ registrationEnabled: !!this.demoSession || !!session && session.user?.features?.registration !== false });
       const activities = rows.map((event) => {
         const date = eventDate(event.starts_at);
         const counts = {};

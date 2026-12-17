@@ -14,7 +14,7 @@
     <view class="stat"><view class="metric">{{profile.orders}}</view><text class="muted stat-label">消费笔数</text></view>
     <view class="stat"><view class="metric profile-date">{{profile.recent}}</view><text class="muted stat-label">最近消费</text></view>
   </view>
-  <navigator class="row send-row" url="/pages/materials/index?customer={{id}}">
+  <navigator wx:if="{{profile.materialsEnabled}}" class="row send-row" url="/pages/materials/index?customer={{id}}">
     <text>发送素材</text><text class="text-link">选择素材 ›</text>
   </navigator>
 </view>
@@ -73,7 +73,7 @@
         <view wx:for="{{profile.anniversaries}}" wx:key="index" class="row">{{item.title || item.name || '纪念日'}}<text class="muted">{{item.date}}</text></view>
         <view class="row"><text>生日</text><text class="muted">{{customer.birthdayLabel}}</text></view>
       </view>
-      <view class="panel">
+      <view wx:if="{{profile.registrationEnabled}}" class="panel">
         <view class="row">
           <view class="heading">活动报名</view>
           <button size="mini" class="button compact" bindtap="eventOptions" disabled="{{busy || recording}}">{{events ? '收起' : '代客报名'}}</button>
@@ -115,7 +115,7 @@
         <view wx:if="{{bookingMessage}}" class="feedback field">{{bookingMessage}}</view>
       </view>
       <view class="panel">
-        <navigator wx:if="{{!demo}}" class="row shared-notes" url="/pages/shared-notes/index?id={{id}}">
+        <navigator wx:if="{{!demo && profile.sharingEnabled}}" class="row shared-notes" url="/pages/shared-notes/index?id={{id}}">
           <view class="row-grow">查看会员授权分享的笔记
             <view wx:if="{{sharedCount !== null}}" class="muted row-meta">{{sharedCount ? '共 ' + sharedCount + ' 篇' : '暂无授权笔记'}}</view>
           </view>
