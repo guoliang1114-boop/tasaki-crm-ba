@@ -1,0 +1,3 @@
+.material-cover { width: 120rpx; height: 120rpx; flex: 0 0 120rpx; background: #f7f7f7; }
+.material-recipient { display: flex; padding: 20rpx 30rpx 12rpx; gap: 16rpx; }
+.material-target { flex: 1; min-width: 0; overflow-wrap: anywhere; text-align: right; }

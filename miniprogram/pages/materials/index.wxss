@@ -1,0 +1,6 @@
+@import "../customers/index.wxss";
+@import "../../styles/pager.wxss";
+@import "../../styles/material.wxss";
+.panel .choices { gap: 10rpx; }
+.panel .choices .tab { padding: 8rpx 15rpx; font-size: 24rpx; }
+.panel .choices:last-child { margin-bottom: 0; }

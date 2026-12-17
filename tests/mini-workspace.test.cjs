@@ -485,6 +485,73 @@ test('店长业绩标明本店范围，季度请求沿用原接口', async () =>
   assert.equal(p.data.result.amount, '¥72,000');
 });
 
+test('切换业绩周期只提交变化字段，保留卡片和画像，重复点击不请求', async () => {
+  const { page } = await advisorRuntime();
+  const p = await page('member-tools', { view: 'performance' });
+  const pick = i => p.pick({currentTarget:{dataset:{i}}});
+  const figures = {sales:{amount:10, orders:1}, created:{count:1}, events:{attended:0, converted:0},
+    portrait:{average_percent:20, missing_anniversaries:1}, top_customers:[{id:1, name:'陈女士', amount:10}]};
+  p.api = async () => figures;
+  await p.load();
+  const patches = [];
+  p.setData = patch => patches.push(patch);
+  let calls = 0, finish;
+  p.api = url => {
+    calls++;
+    assert.equal(url, 'ba/mini/performance/?period=quarter');
+    return new Promise(resolve => { finish = resolve; });
+  };
+  await pick(0);
+  const pending = pick(1);
+  await pick(1);
+  assert.equal(calls, 1);
+  assert.deepEqual(patches, []);
+  finish({...figures, sales:{amount:30, orders:2}, portrait:{average_percent:80}});
+  await pending;
+  assert.deepEqual(patches, [{index:1, 'result.amount':'¥30', 'result.sales':{orders:2}}]);
+});
+
+test('业绩快速切换只接受最近的选择，失败保留原周期，可重试', async () => {
+  const { page, wx } = await advisorRuntime();
+  const p = await page('member-tools', { view: 'performance' });
+  p.setData = patch => {
+    for (const [path, value] of Object.entries(patch)) {
+      const [key, field] = path.split('.');
+      if (field) p.data[key][field] = value;
+      else p.data[key] = value;
+    }
+  };
+  const pick = i => p.pick({currentTarget:{dataset:{i}}});
+  const pending = [];
+  p.api = () => new Promise((resolve, reject) => pending.push({resolve, reject}));
+  const notices = [];
+  wx.showToast = ({title}) => notices.push(title);
+  const quarter = pick(1), year = pick(2);
+  pending[1].resolve({sales:{amount:88},top_customers:[{id:2,name:'周女士',amount:88}]});
+  await year;
+  pending[0].resolve({sales:{amount:55}});
+  await quarter;
+  assert.equal(p.data.index, 2);
+  assert.equal(p.data.result.amount, '¥88');
+  assert.equal(p.data.result.top_customers[0].initial, '周');
+  const cancelled = pick(0);
+  await pick(2);
+  pending[2].reject(new Error('已过期'));
+  await cancelled;
+  assert.deepEqual(notices, []);
+  const failed = pick(1);
+  pending[3].reject(new Error('断网'));
+  await failed;
+  assert.equal(notices.length, 1);
+  assert.equal(p.data.index, 2);
+  assert.ok(p.data.result);
+  const retry = pick(1);
+  pending[4].resolve({sales:{amount:55}});
+  await retry;
+  assert.equal(p.data.index, 1);
+  assert.deepEqual(p.data.result.top_customers, []);
+});
+
 test('店长转会员须填写原因，拒绝二次确认不提交，失败保留内容，成功返回档案', async () => {
   const { wx, storage, page } = runtime();
   storage.set('tasaki.ba.session', 'qa');
@@ -620,4 +687,147 @@ test('企微话术预览可取消，复制失败可重试，成功后仅打开�
   contact.chat();
   await contact.confirmChat();
   assert.deepEqual(effects, ['确认过的话术', 'qy.login', 'qa_friend']);
+});
+
+test('暂停积分时旧流水链接保留礼遇核销和历史服务凭证，恢复后显示原账户', async () => {
+  const { page } = await advisorRuntime();
+  const p = await page('member-tools', { id: '42', focus: 'ledger' });
+  p.api = async () => ({
+    points_enabled: false, growth: { highest: true },
+    tickets: [{ id: 2, kind: '服务凭证', state: '待使用' }, { id: 3, kind: '礼遇', state: '已使用' }],
+  });
+  await p.load();
+  assert.equal(p.data.title, '礼遇核销');
+  assert.deepEqual(p.data.result.entries, []);
+  assert.deepEqual(p.data.result.vouchers.map(t => t.status), ['待使用', '已核销']);
+  p.api = async () => ({ points_enabled: true, tickets: [], entries: [{ id: 8, delta: 12 }] });
+  await p.load();
+  assert.equal(p.data.title, '积分与礼遇');
+  assert.equal(p.data.result.entries[0].change, '+12');
+});
+
+function sharingRuntime() {
+  const env = runtime();
+  const { wx, storage } = env;
+  storage.set('tasaki.ba.session', 'isolation');
+  const item = {
+    id: 3, version: 'a', request_id: 'attempt', format: 'album', kind: 'product',
+    title: '珍珠图册', summary: '六页', view_url: 'https://example.com/notebook/3',
+    image_url: 'https://example.com/cover', pages: [{ url: 'https://example.com/page' }],
+  };
+  const customer = { id: 8, name: '示例客户', phone: '•••• 1200' };
+  const state = { item, messages: [], copies: [], records: [], chats: [], entry: 'single_chat_tools', external: 'wm_a' };
+  wx.request = ({ url, data, success }) => {
+    const ok = data => success({ data, statusCode: 200 });
+    if (url.endsWith('/sent/')) {
+      state.records.push(data);
+      return state.fail ? success({ statusCode: 503, data: {} }) : ok(item);
+    }
+    if (url.endsWith('/chat/') || url.endsWith('/customers/8/')) return ok(customer);
+    if (url.endsWith('/auth/wecom/')) return ok({ external_user_id: state.external });
+    if (url.includes('/materials/?')) return ok({ materials: [item], count: 1, page: 1, pages: 1 });
+    if (url.endsWith('/materials/3/')) return state.off ? success({statusCode:404,data:{code:'material_inactive'}}) : ok({ ...item });
+    throw Error(url);
+  };
+  wx.qy.getContext = o => o.success({ entry: state.entry });
+  wx.qy.getCurExternalContact = o => o.success({ userId: state.external });
+  wx.qy.sendChatMessage = o => { state.messages.push(o.news); state.cancel ? o.fail({ errMsg:'cancel' }) : o.success({}); };
+  wx.qy.openEnterpriseChat = o => { state.chats.push(o.externalUserIds); o.success({}); };
+  wx.setClipboardData = o => { state.copies.push(o.data); o.success(); };
+  wx.pageScrollTo = () => {};
+  return { ...env, state };
+}
+
+test('从档案分享仅在确认后计数，重复点击和只打开会话均不计数', async () => {
+  const { page, state } = sharingRuntime();
+  const p = await page('material-preview', { id: '3', customer: '8' });
+  p.proceed();
+  p.cancel();
+  await p.send();
+  assert.equal(state.chats.length, 0);
+  p.proceed();
+  await Promise.all([p.send(), p.send()]);
+  assert.equal(p.data.state, 'pending');
+  assert.deepEqual(state.chats, ['wm_a']);
+  assert.deepEqual(state.copies, ['珍珠图册\nhttps://example.com/notebook/3']);
+  p.notSent();
+  await p.save();
+  assert.equal(state.records.length, 0);
+  p.proceed();
+  await p.send();
+  await Promise.all([p.save(), p.save()]);
+  assert.deepEqual(state.records, [{ customer_id: 8, channel: 'manual', request_id: 'attempt' }]);
+  assert.equal(state.messages.length, 0);
+});
+
+test('单聊工具栏只发一次卡片，记录重试复用同一 ID', async () => {
+  const { page, state } = sharingRuntime();
+  const p = await page('material-preview', { id: '3', customer: '8', entry:'toolbar' });
+  state.fail = true;
+  p.proceed();
+  await p.send();
+  assert.equal(p.data.state, 'failed');
+  state.fail = false;
+  await p.send();
+  await p.save();
+  assert.equal(p.data.state, 'saved');
+  assert.deepEqual(state.messages, [{ title:'珍珠图册', desc:'六页', imgUrl:state.item.image_url, link:state.item.view_url }]);
+  assert.equal(state.records.length, 2);
+  assert.equal(state.records[0].channel, 'toolbar');
+  assert.deepEqual(state.records[1], state.records[0]);
+  assert.equal(state.copies.length, 0);
+});
+
+test('群聊、切换会话、取消、素材更新和停用均不计数', async () => {
+  const { page, state } = sharingRuntime();
+  state.entry = 'group_chat_tools';
+  assert.match((await page('materials', { entry: 'toolbar' })).data.blocked, /单聊/);
+  state.entry = 'single_chat_tools';
+  const p = await page('material-preview', { id: '3', customer: '8', entry:'toolbar' });
+  state.external = 'wm_b';
+  p.proceed(); await p.send();
+  assert.match(p.data.warning,/切换/);
+  assert.equal(state.messages.length, 0);
+  state.external = 'wm_a';
+  state.cancel = true;
+  p.proceed(); await p.send();
+  assert.match(p.data.warning,/取消/);
+  state.item.version = 'b';
+  p.proceed(); await p.send();
+  assert.match(p.data.warning,/更新/);
+  state.off = true;
+  p.proceed(); await p.send();
+  assert.match(p.data.error,/停用/);
+  assert.equal(state.messages.length, 1);
+  assert.equal(state.records.length, 0);
+});
+
+test('体验模式下组合筛选、翻页、尾号选客、预览和模拟发送不访问线上服务', async () => {
+  const { page, wx, requests, effects } = runtime();
+  wx.pageScrollTo = () => {};
+  (await page('login')).startDemo();
+  const lib = await page('materials');
+  const evt = dataset => ({ currentTarget:{dataset} });
+  await lib.turn(evt({delta:1}));
+  assert.equal(lib.data.rows[0].id, 5);
+  await lib.filter(evt({field:'kind',id:'story'}));
+  await lib.filter(evt({field:'format',id:'pdf'}));
+  assert.equal(lib.data.page,1);
+  assert.deepEqual(lib.data.rows.map(r=>r.title),['珍珠养护指南']);
+  await lib.reset();
+  const preview = await page('material-preview', {id:'1'});
+  preview.turn(evt({delta:1}));
+  assert.equal(preview.data.index,1);
+  const pick = await page('materials',{pick:'1'});
+  pick.search({ detail:{ value:'1002' } });
+  await pick.load();
+  assert.equal(pick.data.count,1);
+  wx.navigateTo = opts => opts.events.selected(pick.data.rows[0]);
+  preview.proceed();
+  assert.equal(preview.data.customer.id,2);
+  await preview.send();
+  await preview.save();
+  assert.equal(preview.data.state,'saved');
+  assert.deepEqual(requests,[]);
+  assert.deepEqual(effects,[]);
 });

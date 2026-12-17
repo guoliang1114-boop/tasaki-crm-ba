@@ -3,6 +3,8 @@ const { signIn, startDemo, workbench } = require('../../lib/crm');
 Page({
   data: { busy: false, error: '' },
 
+  onLoad(query = {}) { this.fromMaterials = query.from === 'material-toolbar'; },
+
   startDemo() { if (!this.data.busy) startDemo(); },
 
   async login(event) {
@@ -15,7 +17,8 @@ Page({
     this.setData({ busy: true, error: '' });
     try {
       await signIn(username.trim(), password);
-      wx.switchTab({ url: workbench });
+      if (this.fromMaterials) wx.reLaunch({ url: '/pages/materials/index?entry=toolbar' });
+      else wx.switchTab({ url: workbench });
     } catch (error) {
       this.setData({ error: error.message });
     } finally {

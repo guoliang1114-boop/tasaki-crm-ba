@@ -1,0 +1,16 @@
+<template name="material-card">
+  <view class="row-main">
+    <image wx:if="{{item.image_url}}" class="material-cover" mode="aspectFill" src="{{item.image_url}}" />
+    <view class="row-grow">
+      <view class="row-title">{{item.title}}</view>
+      <view class="muted row-meta">{{item.description}}</view>
+      <view wx:if="{{item.summary}}" class="muted row-meta">{{item.summary}}</view>
+    </view>
+  </view>
+</template>
+<template name="material-recipient">
+  <view class="panel material-recipient">
+    <text>{{toolbar ? '当前会话' : '发送给'}}</text>
+    <text class="material-target">{{customer.label}}</text>
+  </view>
+</template>

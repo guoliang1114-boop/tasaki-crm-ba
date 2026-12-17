@@ -1,0 +1,9 @@
+@import "../../styles/review-controls.wxss";
+@import "../../styles/pager.wxss";
+@import "../../styles/material.wxss";
+.art { display: block; width: 100%; height: 400rpx; max-height: 32vh; background: #f7f7f7; }
+.cardtext { margin-top: 22rpx; overflow-wrap: anywhere; }
+.change { margin-left: 0; padding: 0; background: transparent; }
+.prompt { max-height: 90vh; overflow: auto; overflow-wrap: anywhere; }
+.prompt .heading { margin-bottom: 15rpx; }
+.prompt .row { margin: 15rpx 0 22rpx; }

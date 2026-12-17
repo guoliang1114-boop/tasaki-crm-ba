@@ -74,8 +74,8 @@
     <block wx:else>
       <view class="panel">
         <view class="section-head"><view class="heading">{{result.name}} · {{result.growth.level}}</view><text wx:if="{{result.group}}" class="badge">{{result.group}}</text></view>
-        <view class="muted">{{result.store}} · 积分只读</view>
-        <view class="stats summary-stats">
+        <view class="muted">{{result.store}}{{result.points_enabled ? ' · 积分只读' : ''}}</view>
+        <view class="stats summary-stats" wx:if="{{result.points_enabled}}">
           <view class="stat"><view class="metric">{{result.balanceLabel}}</view><text class="muted stat-label">可用积分</text></view>
           <view class="stat"><view class="metric">{{result.frozenLabel}}</view><text class="muted stat-label">冻结积分</text></view>
           <view class="stat"><view class="metric">{{result.dueLabel}}</view><text class="muted stat-label">30 天到期</text></view>
@@ -86,7 +86,7 @@
         <view class="row" role="link" bindtap="viewProfile">查看客户档案<text class="text-link">›</text></view>
       </view>
       <view class="member-sections">
-      <view class="panel {{ledgerFirst ? '' : 'ledger-last'}}">
+      <view wx:if="{{result.points_enabled}}" class="panel {{ledgerFirst ? '' : 'ledger-last'}}">
         <view class="heading">积分明细</view>
         <view class="muted" wx:if="{{!result.entries.length}}">暂无积分变动</view>
         <view class="row" wx:for="{{result.entries}}" wx:key="id"><view>{{item.kind}}<view class="muted">{{item.date}}</view></view><text class="row-side">{{item.change}}</text></view>
@@ -95,7 +95,7 @@
         <view class="muted" wx:elif="{{result.entries.length}}">已显示全部记录</view>
       </view>
       <view>
-      <view class="feedback neutral" wx:if="{{!result.vouchers.length && !result.unclaimed.length}}">暂无礼遇或兑换凭证。</view>
+      <view class="feedback neutral" wx:if="{{!result.vouchers.length && !result.unclaimed.length}}">{{result.points_enabled ? '暂无礼遇或兑换凭证。' : '暂无可用礼遇。'}}</view>
       <view class="panel" wx:for="{{result.unclaimed}}" wx:key="id">
         <view class="section-head"><view class="heading">礼遇核销</view><text class="muted">当前员工 · {{result.staff}}</text></view>
         <view class="row">
@@ -105,10 +105,10 @@
         <view class="muted">尚未领取。请顾客先在「礼遇」中领取。</view>
       </view>
       <view class="panel" wx:for="{{result.vouchers}}" wx:key="id">
-        <view class="section-head"><view class="heading">{{item.kind==='礼遇' ? '礼遇核销' : '积分兑换'}}</view><text class="muted">当前员工 · {{result.staff}}</text></view>
+        <view class="section-head"><view class="heading">{{item.kind==='礼遇' ? '礼遇核销' : item.kind}}</view><text class="muted">当前员工 · {{result.staff}}</text></view>
         <view class="row">
           <view class="row-grow">{{item.name}}
-            <view class="muted">{{item.yearly_limit ? '限 ' + item.yearly_limit + ' 次 / 年 · ' : ''}}{{item.points ? item.pointsLabel + ' 分 · ' : ''}}有效至 {{item.expires}}</view>
+            <view class="muted">{{item.yearly_limit ? '限 ' + item.yearly_limit + ' 次 / 年 · ' : ''}}{{result.points_enabled && item.points ? item.pointsLabel + ' 分 · ' : ''}}有效至 {{item.expires}}</view>
           </view>
           <text class="badge">{{item.status}}</text>
         </view>
@@ -155,9 +155,9 @@
     <view class="muted">{{result.staff_store}} · 顾问 {{result.staff}}</view>
     <block wx:if="{{undo}}">
       <label class="field">撤销原因<input class="input" disabled="{{submitting}}" placeholder="请填写撤销原因" value="{{input}}" bindinput="editInput" maxlength="90"/></label>
-      <view class="muted">{{current.kind === '礼遇' ? '撤销后凭证恢复为待核销，已领名额保持不变。' : '撤销后凭证恢复为待使用，保持原兑换额度。'}}</view>
+      <view class="muted">{{current.kind === '礼遇' ? '撤销后凭证恢复为待核销，已领名额保持不变。' : result.points_enabled ? '撤销后凭证恢复为待使用，保持原兑换额度。' : '撤销后凭证恢复为待使用。'}}</view>
     </block>
-    <label wx:elif="{{current.kind === '积分兑换'}}" class="field">核销码<input class="input" disabled="{{submitting}}" placeholder="输入顾客出示的凭证码" value="{{input}}" bindinput="editInput" maxlength="20"/></label>
+    <label wx:elif="{{current.kind !== '礼遇'}}" class="field">核销码<input class="input" disabled="{{submitting}}" placeholder="输入顾客出示的凭证码" value="{{input}}" bindinput="editInput" maxlength="20"/></label>
     <view class="feedback error field" wx:if="{{verifyError}}" role="alert">{{verifyError}}</view>
     <view class="actions">
       <button class="button" bindtap="closeDialog" disabled="{{submitting}}">取消</button>

@@ -1,0 +1,38 @@
+<import src="../../templates/section-tabs.wxml"/>
+<view class="page">
+  <view class="panel">
+    <view class="heading">{{name ? name + ' · ' : ''}}授权笔记</view>
+    <view class="muted">仅显示会员已授权给您的内容。</view>
+    <view wx:if="{{loading}}" class="muted field">正在加载授权笔记…</view>
+    <view wx:elif="{{error}}" class="feedback error field" bindtap="load">{{error}} 点此重试。</view>
+    <view wx:elif="{{!rows.length}}" class="muted field">{{revoked ? '会员已撤销分享，暂无可查看的笔记。' : '暂无授权笔记'}}</view>
+    <view wx:for="{{rows}}" wx:key="id" id="note-{{item.id}}" class="note">
+      <view class="row" role="button" aria-expanded="{{expanded === item.id}}" data-id="{{item.id}}" bindtap="toggle">
+        <image wx:if="{{photos[item.id]}}" class="thumb" mode="aspectFill" src="{{photos[item.id]}}" data-id="{{item.id}}" catchtap="preview" binderror="photoError" aria-label="预览笔记照片"/>
+        <view wx:elif="{{item.has_photo && !failed[item.id] && expanded !== item.id}}" class="thumb muted">加载中</view>
+        <view class="row-grow">
+          <view class="muted">{{item.date}}</view>
+          <view class="row-title row-meta">{{item.title}}</view>
+          <view wx:if="{{expanded !== item.id}}" class="muted row-meta excerpt">{{item.text}}</view>
+        </view>
+        <text class="row-side text-link" aria-hidden="true">{{expanded === item.id ? '▴' : '▾'}}</text>
+      </view>
+      <view wx:if="{{expanded === item.id}}" class="body">
+        <view wx:if="{{pending}}" class="muted">正在加载正文…</view>
+        <view wx:elif="{{detailError}}" class="feedback error" bindtap="retry">{{detailError}} 点此重试。</view>
+        <block wx:elif="{{detail}}">
+          <view wx:if="{{detail.topic}}" class="muted">{{detail.topic}}</view>
+          <view class="code-note row-meta">{{detail.text}}</view>
+          <image wx:if="{{photos[item.id]}}" class="photo" src="{{photos[item.id]}}" mode="widthFix" data-id="{{item.id}}" bindtap="preview" binderror="photoError" aria-label="放大笔记照片"/>
+        </block>
+      </view>
+      <view wx:if="{{failed[item.id]}}" class="feedback error" data-id="{{item.id}}" bindtap="retryPhoto">图片加载失败，点此重试。</view>
+    </view>
+  </view>
+  <view class="pager" wx:if="{{!loading && !error && pages > 1}}">
+    <button size="mini" class="button compact pager-button" data-step="-1" bindtap="flip" disabled="{{page === 1}}">上一页</button>
+    <text class="muted pager-number">{{page}} / {{pages}} · 共 {{count}} 篇</text>
+    <button size="mini" class="button compact pager-button" data-step="1" bindtap="flip" disabled="{{page === pages}}">下一页</button>
+  </view>
+</view>
+<template is="section-tabs" data="{{sections, active: 'customers'}}"/>

@@ -8,13 +8,25 @@ function ledgerRows(rows = []) {
   return rows.map(row => ({ ...row, change: (row.delta > 0 ? '+' : '') + pointsLabel(row.delta) }));
 }
 
+function periodFigures(figures) {
+  return {
+    amount: money(figures.sales?.amount),
+    sales: { orders: figures.sales?.orders ?? 0 },
+    created: { count: figures.created?.count ?? 0 },
+    events: { attended: figures.events?.attended ?? 0, converted: figures.events?.converted ?? 0 },
+    top_customers: (figures.top_customers || []).map(row => ({
+      ...row, initial: Array.from(row.name || '')[0] || '客', total: money(row.amount),
+    })),
+  };
+}
+
 Page({
   switchSection,
   openNotice,
   data: { sections, view: '', index: 0, page: 1, error: '', busy: false },
   onLoad(q) {
     const view = ['performance', 'notices'].includes(q.view) ? q.view : 'points';
-    const title = { performance: '经营情况', notices: '通知中心', points: '积分与礼遇' }[view];
+    const title = { performance: '经营情况', notices: '通知中心', points: '礼遇核销' }[view];
     wx.setNavigationBarTitle({ title });
     this.setData({
       view,
@@ -26,8 +38,10 @@ Page({
     });
   },
   onHide() {
+    this.periodRequest = null;
     if (this.scanning) this.returningFromCamera = true;
   },
+  onUnload() { this.periodRequest = null; },
   onShow() {
     if (!openWorkspace(this) || this.demoSession) return;
     if (this.returningFromCamera || this.scanning) {
@@ -50,8 +64,32 @@ Page({
   },
   pick(e) {
     if (this.data.busy || this.openingNotice) return;
-    this.setData({ index: Number(e.currentTarget.dataset.i), page: 1 });
-    this.load();
+    const index = Number(e.currentTarget.dataset.i);
+    if (this.data.view === 'performance') return this.switchPeriod(index);
+    this.setData({ index, page: 1 });
+    return this.load();
+  },
+  async switchPeriod(index) {
+    if (!periods[index] || !this.data.result || this.periodRequest?.index === index) return;
+    // 点回当前周期也要作废在途请求，避免旧响应覆盖最后一次选择。
+    if (index === this.data.index) {
+      this.periodRequest = null;
+      return;
+    }
+    const request = this.periodRequest = { index };
+    try {
+      const figures = await this.api('ba/mini/performance/?period=' + periods[index]);
+      if (this.periodRequest !== request) return;
+      const patch = { index };
+      for (const [key, value] of Object.entries(periodFigures(figures))) {
+        if (JSON.stringify(this.data.result[key]) !== JSON.stringify(value)) patch['result.' + key] = value;
+      }
+      this.setData(patch);
+    } catch (error) {
+      if (this.periodRequest === request) wx.showToast({ title: '业绩更新失败，请重试', icon: 'none' });
+    } finally {
+      if (this.periodRequest === request) this.periodRequest = null;
+    }
   },
   flip(e) {
     if (this.data.busy || this.openingNotice) return;
@@ -84,6 +122,7 @@ Page({
   async load(payload) {
     if (this.demoSession || !this.api || this.data.busy || this.data.loadingMore || this.openingNotice) return;
     const { view, index, id, page } = this.data;
+    if (view === 'performance') this.periodRequest = null;
     this.setData({ busy: true, submitting: view === 'points' && !!payload, error: '' });
     try {
       let result;
@@ -97,8 +136,7 @@ Page({
         const title = manager ? '门店业绩' : '我的业绩';
         wx.setNavigationBarTitle({ title });
         this.setData({ title });
-        result = { ...figures, scope: manager ? '本店客户' : '名下客户', amount: money(figures.sales?.amount),
-          top_customers: (figures.top_customers || []).map(row => ({ ...row, initial: Array.from(row.name || '')[0] || '客', total: money(row.amount) })) };
+        result = { ...periodFigures(figures), portrait: figures.portrait, scope: manager ? '本店客户' : '名下客户' };
       }
       if (view === 'notices') {
         if (payload) await this.api('ba/mini/notices/read/', { data: payload });
@@ -109,12 +147,17 @@ Page({
       if (view === 'points') {
         if (!id) throw Error('客户档案不存在。');
         result = await this.api('ba/mini/points/?id=' + id, payload ? { data: payload } : {});
+        const title = result.points_enabled ? '积分与礼遇' : '礼遇核销';
+        if (this.data.title !== title) {
+          this.setData({ title });
+          wx.setNavigationBarTitle({ title });
+        }
         result.balanceLabel = pointsLabel(result.balance);
         result.frozenLabel = pointsLabel(result.frozen);
         result.dueLabel = pointsLabel(result.due);
         result.growth = growthSummary(result.growth);
         result.entries = ledgerRows(result.entries);
-        result.vouchers = result.tickets.filter(t => ['礼遇', '积分兑换'].includes(t.kind)).map(t => ({
+        result.vouchers = result.tickets.filter(t => ['礼遇', '积分兑换', '服务凭证', '礼品凭证'].includes(t.kind)).map(t => ({
           ...t, pointsLabel: pointsLabel(t.points),
           status: t.kind === '礼遇' ? ({ 待使用: '待核销', 已使用: '已核销' }[t.state] || t.state) : t.state,
           used: [t.verified_by, t.verified_at && eventDate(t.verified_at), t.verified_store].filter(Boolean).join(' · '),

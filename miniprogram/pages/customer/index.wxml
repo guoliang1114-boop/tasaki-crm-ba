@@ -1,19 +1,22 @@
 <import src="../../templates/section-tabs.wxml"/>
 <view wx:if="{{demo}}" class="demo-banner">体验模式 · 仅显示虚构资料</view>
-<view class="page profile-content">
+<view class="page profile-content {{customer && profile ? 'profile-with-dock' : ''}}">
 <view wx:if="{{customer && profile}}" class="panel profile-hero">
   <view class="row-main">
+    <text class="avatar avatar-large" aria-hidden="true">{{customer.initial}}</text>
     <view class="row-grow">
       <view class="title">{{customer.name}}<text wx:if="{{customer.badge}}" class="badge badge-tier">{{customer.badge}}</text><text wx:if="{{membership.level || customer.tier}}" class="badge badge-tier {{customer.tier==='VIC' ? 'badge-gold' : ''}}">{{membership.level || customer.tier}}</text></view>
       <view class="muted row-meta">{{customer.phone}}<text wx:if="{{customer.storeLabel}}"> · {{customer.storeLabel}}</text></view>
     </view>
-    <navigator class="button compact" url="/pages/contact/index?id={{id}}&scene={{followScene}}">话术与跟进</navigator>
   </view>
   <view class="stats profile-stats">
     <view class="stat"><view class="metric">{{profile.total}}</view><text class="muted stat-label">累计消费</text></view>
     <view class="stat"><view class="metric">{{profile.orders}}</view><text class="muted stat-label">消费笔数</text></view>
     <view class="stat"><view class="metric profile-date">{{profile.recent}}</view><text class="muted stat-label">最近消费</text></view>
   </view>
+  <navigator class="row send-row" url="/pages/materials/index?customer={{id}}">
+    <text>发送素材</text><text class="text-link">选择素材 ›</text>
+  </navigator>
 </view>
 <view wx:if="{{!demo && customer.status==='prospect' && profile}}" class="panel">
   <view class="heading">入会条件</view>
@@ -25,25 +28,25 @@
   <view class="muted" wx:else>特殊情况请联系本店店长或 CRM 专员。</view>
 </view>
 <view wx:if="{{!demo && customer.status==='member'}}" class="panel">
-  <view class="section-head"><view class="heading">会员等级与积分</view><text class="badge" wx:if="{{membership.group}}">{{membership.group}}</text></view>
+  <view class="section-head"><view class="heading">{{pointsEnabled ? '会员等级与积分' : '会员等级'}}</view><text class="badge" wx:if="{{membership.group}}">{{membership.group}}</text></view>
   <view class="row">入会方式<text>{{profile.method}}</text></view>
   <view class="row">入会时间<text>{{profile.joined}}</text></view>
   <block wx:if="{{membership}}">
     <view class="row" wx:if="{{membership.basisLabel}}">{{membership.basisLabel}}<text class="row-side">{{membership.spendLabel}}</text></view>
     <view class="row" wx:if="{{membership.gapLabel}}">距 {{membership.target}} 还差<text class="row-side">{{membership.gapLabel}}</text></view>
     <view class="row" wx:else>{{membership.progress}}</view>
-    <navigator class="row" url="/pages/member-tools/index?id={{id}}&focus=ledger">
+    <navigator wx:if="{{pointsEnabled}}" class="row" url="/pages/member-tools/index?id={{id}}&focus=ledger">
       <view class="row-grow">可用积分<view class="muted">只读 · 查看明细</view></view>
       <text class="row-side">{{membership.balanceLabel}} <text class="text-link" aria-hidden="true">›</text></text>
     </navigator>
     <navigator class="row" url="/pages/member-tools/index?id={{id}}&focus=vouchers">
-      <view class="row-grow">礼遇与兑换凭证<view class="muted">待使用礼遇 {{membership.benefits}} 项 · 兑换凭证 {{membership.exchanges}} 项</view></view>
+      <view class="row-grow">{{pointsEnabled ? '礼遇与兑换凭证' : '会员礼遇'}}<view class="muted">待使用礼遇 {{membership.benefits}} 项<text wx:if="{{pointsEnabled}}"> · 兑换凭证 {{membership.exchanges}} 项</text></view></view>
       <text class="row-side text-link" aria-hidden="true">›</text>
     </navigator>
   </block>
   <block wx:elif="{{memberError}}">
     <view class="feedback error" bindtap="loadMembership">{{memberError}} 点此重试。</view>
-    <navigator class="row" url="/pages/member-tools/index?id={{id}}">积分与礼遇核销<text class="row-side text-link" aria-hidden="true">›</text></navigator>
+    <navigator class="row" url="/pages/member-tools/index?id={{id}}">{{pointsEnabled ? '积分与礼遇核销' : '礼遇核销'}}<text class="row-side text-link" aria-hidden="true">›</text></navigator>
   </block>
   <view wx:else class="muted">正在加载会员信息…</view>
 </view>
@@ -112,19 +115,12 @@
         <view wx:if="{{bookingMessage}}" class="feedback field">{{bookingMessage}}</view>
       </view>
       <view class="panel">
-        <view wx:if="{{!demo}}" class="shared-notes">
-          <button class="button" bindtap="sharedJournal" disabled="{{busy}}">查看会员授权分享的笔记</button>
-          <view wx:if="{{sharedNotes && !sharedNotes.length}}" class="muted field">暂无授权笔记</view>
-          <button wx:for="{{sharedNotes}}" wx:key="id" class="row note-row" data-note="{{item.id}}" bindtap="sharedJournal" disabled="{{busy}}">
-            <text class="row-grow">{{item.date}} · {{item.title}}</text><text class="row-side text-link" aria-hidden="true">›</text>
-          </button>
-          <view wx:if="{{sharedDetail}}" class="field">
-            <view class="heading">{{sharedDetail.title}}</view>
-            <view class="muted">{{sharedDetail.topic}}</view>
-            <view class="code-note">{{sharedDetail.text}}</view>
-            <image wx:if="{{sharedDetail.photo}}" src="{{sharedDetail.photo}}" mode="widthFix" style="width:100%"/>
+        <navigator wx:if="{{!demo}}" class="row shared-notes" url="/pages/shared-notes/index?id={{id}}">
+          <view class="row-grow">查看会员授权分享的笔记
+            <view wx:if="{{sharedCount !== null}}" class="muted row-meta">{{sharedCount ? '共 ' + sharedCount + ' 篇' : '暂无授权笔记'}}</view>
           </view>
-        </view>
+          <text class="row-side text-link" aria-hidden="true">›</text>
+        </navigator>
         <view class="heading">客户备注</view>
         <view wx:if="{{customer.notes}}" class="muted code-note">{{customer.notes}}</view>
         <textarea class="textarea field" value="{{draft}}" bindinput="editNote" maxlength="500" disabled="{{busy || recording}}" placeholder="新增内部备注，最多 500 字" />
@@ -167,9 +163,9 @@
     </view>
   </block>
 </view>
-<view wx:if="{{customer && profile}}" class="panel customer-actions">
+</view>
+<view wx:if="{{customer && profile}}" class="dock customer-actions profile-dock">
   <navigator class="button {{demo ? 'primary' : ''}}" url="/pages/contact/index?id={{id}}&scene={{followScene}}">话术与跟进</navigator>
   <button wx:if="{{!demo}}" class="button primary" bindtap="chat" loading="{{opening}}" disabled="{{opening}}">{{opening ? '正在打开' : '企微聊天'}}</button>
-</view>
 </view>
 <template is="section-tabs" data="{{sections, active: 'customers'}}"/>

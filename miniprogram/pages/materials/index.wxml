@@ -1,0 +1,52 @@
+<import src="../../templates/material.wxml"/>
+<view wx:if="{{demo}}" class="demo-banner">体验模式 · 仅使用虚构资料，不会联系客户</view>
+<view class="page">
+  <view wx:if="{{blocked}}" class="feedback error" bindtap="start">{{blocked}} 点此重试。</view>
+  <view wx:elif="{{starting}}" class="feedback neutral">正在加载…</view>
+  <block wx:else>
+    <view wx:if="{{picking}}" class="panel"><template is="material-card" data="{{item}}"/></view>
+    <template wx:elif="{{customer}}" is="material-recipient" data="{{customer, toolbar}}"/>
+    <view class="panel customer-heading">
+      <view class="section-head">
+        <view class="title">{{picking ? '选择客户' : '素材库'}}</view>
+        <button size="mini" class="text-link list-refresh" bindtap="reset">重置</button>
+      </view>
+      <view class="search-field">
+        <view class="search-icon" aria-hidden="true"></view>
+        <input class="search-input" placeholder="{{picking ? '姓名 / 手机号后四位' : '搜索素材标题或说明'}}" value="{{term}}" bindinput="search" maxlength="50" confirm-type="search" />
+      </view>
+      <view class="choices" aria-label="{{picking ? '客户类型' : '素材类型'}}">
+        <button size="mini" wx:for="{{kinds}}" wx:key="id" class="tab {{kind===item.id ? 'active' : ''}}" aria-pressed="{{kind===item.id}}" data-field="kind" data-id="{{item.id}}" bindtap="filter">{{item.label}}</button>
+      </view>
+      <view wx:if="{{!picking}}" class="choices" aria-label="素材形式">
+        <button size="mini" wx:for="{{formats}}" wx:key="id" class="tab {{format===item.id ? 'active' : ''}}" aria-pressed="{{format===item.id}}" data-field="format" data-id="{{item.id}}" bindtap="filter">{{item.label}}</button>
+      </view>
+    </view>
+    <view class="panel customer-list">
+      <view wx:if="{{error}}" class="feedback error" bindtap="load">{{error}} 点此重试。</view>
+      <view wx:elif="{{loading}}" class="feedback neutral">正在加载{{picking ? '客户' : '素材'}}…</view>
+      <view wx:elif="{{!rows.length}}" class="feedback neutral">{{picking ? '没有符合条件的客户。' : (term || kind || format ? '没有符合条件的素材。' : '暂无已启用的素材。')}}</view>
+      <block wx:else>
+        <view class="list-meta"><text>符合条件 {{count}} {{picking ? '位' : '条'}}</text><text>{{picking ? '按最近更新排序' : '按总部排序'}}</text></view>
+        <view>
+          <view class="row customer-row" wx:for="{{rows}}" wx:key="id" role="button" data-index="{{index}}" bindtap="choose">
+            <view wx:if="{{picking}}" class="row-main">
+              <text class="avatar">{{item.initial}}</text>
+              <view class="row-grow">
+                <view class="row-title">{{item.name}}<text wx:if="{{item.badge}}" class="badge badge-tier">{{item.badge}}</text></view>
+                <view class="muted row-meta">{{item.phone}}</view>
+              </view>
+            </view>
+            <template wx:else is="material-card" data="{{item}}"/>
+            <text class="text-link">{{picking ? '选择 ' : ''}}›</text>
+          </view>
+        </view>
+        <view wx:if="{{pages > 1}}" class="pager">
+          <button size="mini" class="button compact pager-button" data-delta="-1" bindtap="turn" disabled="{{page <= 1}}">上一页</button>
+          <text class="muted pager-number">{{page}} / {{pages}}</text>
+          <button size="mini" class="button compact pager-button" data-delta="1" bindtap="turn" disabled="{{page >= pages}}">下一页</button>
+        </view>
+      </block>
+    </view>
+  </block>
+</view>

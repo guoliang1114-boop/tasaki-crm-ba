@@ -35,17 +35,18 @@ Page({
   onPullDownRefresh() { this.load().finally(() => wx.stopPullDownRefresh()); },
   pickTab(event) { if (this.data.recording) return; this.setData({ tab: event.currentTarget.dataset.id }); },
 
-  async sharedJournal(event) {
-    if (this.demoSession || this.data.busy) return;
-    const note = event.currentTarget.dataset.note;
-    this.setData({ busy: true, sharedDetail: null });
+  async loadSharedCount() {
+    if (this.demoSession) return;
+    const request = this.countRequest = {};
     try {
-      const rows = await this.api('ba/mini/customers/' + this.data.id + '/journal/' + (note ? '?note=' + note : ''));
-      this.setData(note ? { sharedDetail: rows } : { sharedNotes: rows });
-    } catch (error) {
-      this.setData({ sharedNotes: null });
-      wx.showToast({ title: error.message, icon: 'none' });
-    } finally { this.setData({ busy: false }); }
+      const summary = await this.api('ba/mini/customers/' + this.data.id + '/journal/?summary=1');
+      const count = Array.isArray(summary) ? summary.length : summary.count;
+      if (request === this.countRequest && Number.isInteger(count)) {
+        this.setData({ sharedCount: count });
+      }
+    } catch {
+      // Keep the navigation available if the optional count cannot be loaded.
+    }
   },
 
   async chat() {
@@ -66,7 +67,7 @@ Page({
     this.setData({ memberError: '', membership: null });
     try {
       const info = await this.api('ba/mini/points/?id=' + id + '&summary=1');
-      this.setData({ membership: growthSummary(info) });
+      this.setData({ membership: growthSummary(info), pointsEnabled: info.points_enabled === true });
     } catch (error) {
       this.setData({ memberError: error.message || '会员信息加载失败' });
     }
@@ -75,7 +76,7 @@ Page({
   async load() {
     const id = this.data.id;
     if (!id) return this.setData({ loading: false, error: '客户档案不存在。' });
-    this.setData({ loading: true, error: '', sharedNotes: null, sharedDetail: null });
+    this.setData({ loading: true, error: '', sharedCount: null });
     try {
       const [customer, profile, portrait] = await Promise.all([
         this.api(`customers/${id}/`), this.api(`customers/${id}/profile/`),
@@ -83,6 +84,7 @@ Page({
       ]);
       const interests = { pearl: '珍珠', bridal: '婚戒', engagement: '订婚戒指', gift: '礼赠', diamond: '钻石', care: '保养' };
       this.setData({
+        pointsEnabled: customer.points_enabled === true,
         customer: { ...customerRow(customer), birthdayLabel: labelDate(customer.birthday) },
         profile: {
           historical: !!profile.pending_enrollment,
@@ -104,6 +106,7 @@ Page({
           })),
         },
       });
+      this.loadSharedCount();
       await this.loadMembership();
       if (this.focusBooking) {
         this.focusBooking = false;

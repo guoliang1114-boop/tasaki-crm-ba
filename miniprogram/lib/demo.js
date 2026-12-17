@@ -66,8 +66,11 @@ function createDemo() {
       state: 'active', quantity: 2, delivered, chosen: givings.length - delivered, remaining: 2 - givings.length };
   }
 
+  const materials = require('./demo-materials').demoMaterials(list);
+
   async function request(path, { data, method = data === undefined ? 'GET' : 'POST' } = {}) {
     const [route, query = ''] = path.split('?');
+    if (route.startsWith('ba/mini/materials/')) return materials(route.slice('ba/mini/materials/'.length), query, data);
     if (route === 'ba/mini/gifts/') return { tasks: [giftTask()] };
     if (route === 'ba/mini/notices/') return { notices: [] };
     if (route === 'ba/mini/gifts/1/') return { ...giftTask(), givings: givings.map(row => ({ ...row })) };

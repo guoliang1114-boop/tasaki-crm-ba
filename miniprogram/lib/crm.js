@@ -6,6 +6,9 @@ const loginPage = '/pages/login/index';
 const workbench = '/pages/workbench/index';
 let demo = null;
 const messages = {
+  material_inactive: '素材已停用，请返回素材库重新选择。',
+  material_chat_unlinked: '当前企微好友尚未关联可见的客户档案。请在 CRM「企微好友」中关联后重试。',
+  material_send_conflict: '发送记录与本次操作不一致，请联系管理员核对。',
   invalid_credentials: '账号或密码有误。',
   invalid_phone: '请输入有效的手机号。境外号码请填写国际区号。',
   customer_phone_exists: '该手机号已有档案，请勿重复建档。',
@@ -118,7 +121,10 @@ function api(path, options = {}) {
           405: 'CRM 尚未开放此操作，请联系管理员。',
           429: '请求过于频繁，请稍后重试。',
         };
-        reject(new Error(messages[code] || fallback[status] || 'CRM 暂时无法访问，请稍后重试。'));
+        const error = new Error(messages[code] || fallback[status] || 'CRM 暂时无法访问，请稍后重试。');
+        error.code = code;
+        error.status = status;
+        reject(error);
       },
       fail() { reject(new Error('无法连接 CRM，请检查网络后重试。')); },
     });

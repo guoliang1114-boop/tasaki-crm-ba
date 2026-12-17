@@ -1,0 +1,69 @@
+<import src="../../templates/material.wxml"/>
+<view wx:if="{{demo}}" class="demo-banner">体验模式 · 模拟发送，不复制内容或联系客户</view>
+<view class="page">
+  <view wx:if="{{loading}}" class="feedback neutral">正在加载素材…</view>
+  <view wx:elif="{{error}}" class="feedback error" bindtap="load">{{error}} 点此重试。</view>
+  <block wx:elif="{{item}}">
+    <template wx:if="{{customer}}" is="material-recipient" data="{{customer, toolbar}}"/>
+    <block wx:if="{{!state}}">
+      <view class="panel">
+        <image wx:if="{{item.pages.length || item.image_url}}" class="art" mode="aspectFit" src="{{item.pages.length ? item.pages[index].url : item.image_url}}" />
+        <view class="pager" wx:if="{{item.pages.length > 1}}">
+          <button size="mini" class="button compact pager-button" data-delta="-1" bindtap="turn" disabled="{{!index}}">上一页</button>
+          <text class="muted pager-number">{{index + 1}} / {{item.pages.length}}</text>
+          <button size="mini" class="button compact pager-button" data-delta="1" bindtap="turn" disabled="{{index + 1 >= item.pages.length}}">下一页</button>
+        </view>
+        <view class="cardtext">
+          <view class="heading">{{item.title}}</view>
+          <view class="muted row-meta">{{item.description}}</view>
+          <view class="row-meta">{{item.summary}}</view>
+          <view class="muted row-meta">{{item.link}}</view>
+        </view>
+      </view>
+      <view class="panel">
+        <view wx:if="{{!item.link}}" class="feedback error">暂无可用链接，请联系总部补充素材。</view>
+        <view wx:elif="{{warning}}" class="feedback error">{{warning}}</view>
+        <button class="button primary" bindtap="proceed" disabled="{{!item.link || busy}}" loading="{{busy}}">{{!customer ? '选择客户' : (toolbar ? '发送到当前会话' : '复制并打开企微')}}</button>
+        <view class="muted row-meta">{{toolbar ? '确认后向当前单聊发送一张素材卡片。' : '请在企微中粘贴发送，返回后确认是否已发送。'}}</view>
+        <button wx:if="{{customer && !fixed}}" size="mini" class="text-link field change" bindtap="choose" disabled="{{busy}}">更换客户</button>
+      </view>
+    </block>
+    <block wx:else>
+      <view class="panel"><template is="material-card" data="{{item}}"/></view>
+      <view class="panel">
+        <block wx:if="{{state==='pending'}}">
+          <view class="heading">是否已在企微发送？</view>
+          <view class="muted row-meta">仅在你确认已发送后记录一次。</view>
+          <view class="actions">
+            <button class="button" bindtap="notSent">未发送</button>
+            <button class="button primary" bindtap="save">已发送</button>
+          </view>
+        </block>
+        <block wx:elif="{{state==='saving'}}">
+          <view class="feedback">正在保存发送记录…</view>
+          <button disabled class="button" loading>正在保存…</button>
+        </block>
+        <block wx:elif="{{state==='failed'}}">
+          <view class="feedback error">发送记录未保存。请重试记录，无需再次发送素材。</view>
+          <button class="button primary" bindtap="save">重试记录</button>
+        </block>
+        <block wx:else>
+          <view class="feedback">已记录 1 次发送。</view>
+          <button class="button primary" bindtap="finish">{{toolbar ? '返回会话' : '完成'}}</button>
+        </block>
+      </view>
+    </block>
+  </block>
+</view>
+<view wx:if="{{confirm}}" class="dialog-cover" role="dialog" aria-label="确认分享">
+  <view class="panel prompt">
+    <view class="heading">{{toolbar ? '发送到当前会话？' : '复制素材并打开企微？'}}</view>
+    <view class="row"><template is="material-card" data="{{item}}"/></view>
+    <view>发送给　{{customer.label}}</view>
+    <view class="muted row-meta">{{toolbar ? '将向当前单聊发送这张卡片。' : '将复制标题和链接。请核对企微收件人，粘贴发送后返回确认。'}}</view>
+    <view class="actions">
+      <button class="button" bindtap="cancel">取消</button>
+      <button class="button primary" bindtap="send">{{toolbar ? '发送卡片' : '复制并打开'}}</button>
+    </view>
+  </view>
+</view>
