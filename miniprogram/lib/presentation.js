@@ -10,10 +10,6 @@ function eventDate(value) {
   return Number.isFinite(ms) ? new Date(ms + 8 * 3600000).toISOString().slice(0, 16).replace('T', ' ') : '—';
 }
 
-function pointsLabel(value) {
-  return value == null ? '—' : Number(value).toLocaleString('zh-CN');
-}
-
 function money(value) {
   return value == null ? '—' : `¥${Number(value).toLocaleString('zh-CN')}`;
 }
@@ -35,4 +31,4 @@ function recordId(value) {
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
-module.exports = { inviteLabels, pointsLabel, labelDate, eventDate, money, customerRow, recordId };
+module.exports = { inviteLabels, labelDate, eventDate, money, customerRow, recordId };

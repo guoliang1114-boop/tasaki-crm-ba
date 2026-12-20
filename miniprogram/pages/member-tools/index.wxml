@@ -11,9 +11,9 @@
       </view>
     </scroll-view>
   </view>
-  <view wx:if="{{busy && !submitting}}" class="feedback neutral">正在更新…</view>
+  <view wx:if="{{busy}}" class="feedback neutral">正在更新…</view>
   <view wx:if="{{error}}" class="feedback error" bindtap="retry">{{error}} 点此重试</view>
-  <block wx:if="{{result && (!busy || submitting)}}">
+  <block wx:if="{{result && !busy}}">
     <block wx:if="{{view==='performance'}}">
       <view class="panel">
         <view class="heading">{{title}}</view>
@@ -71,98 +71,6 @@
         <button size="mini" class="button compact pager-button" disabled="{{!result.has_more}}" bindtap="flip" data-step="1">下一页</button>
       </view>
     </block>
-    <block wx:else>
-      <view class="panel">
-        <view class="section-head"><view class="heading">{{result.name}} · {{result.growth.level}}</view><text wx:if="{{result.group}}" class="badge">{{result.group}}</text></view>
-        <view class="muted">{{result.store}}{{result.points_enabled ? ' · 积分只读' : ''}}</view>
-        <view class="stats summary-stats" wx:if="{{result.points_enabled}}">
-          <view class="stat"><view class="metric">{{result.balanceLabel}}</view><text class="muted stat-label">可用积分</text></view>
-          <view class="stat"><view class="metric">{{result.frozenLabel}}</view><text class="muted stat-label">冻结积分</text></view>
-          <view class="stat"><view class="metric">{{result.dueLabel}}</view><text class="muted stat-label">30 天到期</text></view>
-        </view>
-        <view class="row" wx:if="{{result.growth.basisLabel}}">{{result.growth.basisLabel}}<text class="row-side">{{result.growth.spendLabel}}</text></view>
-        <view class="row" wx:if="{{result.growth.gapLabel}}">距 {{result.growth.target}} 还差<text class="row-side">{{result.growth.gapLabel}}</text></view>
-        <view class="row" wx:else>{{result.growth.progress}}</view>
-        <view class="row" role="link" bindtap="viewProfile">查看客户档案<text class="text-link">›</text></view>
-      </view>
-      <view class="member-sections">
-      <view wx:if="{{result.points_enabled}}" class="panel {{ledgerFirst ? '' : 'ledger-last'}}">
-        <view class="heading">积分明细</view>
-        <view class="muted" wx:if="{{!result.entries.length}}">暂无积分变动</view>
-        <view class="row" wx:for="{{result.entries}}" wx:key="id"><view>{{item.kind}}<view class="muted">{{item.date}}</view></view><text class="row-side">{{item.change}}</text></view>
-        <view class="feedback error field" wx:if="{{moreError}}" bindtap="more">{{moreError}} 点此重试。</view>
-        <button wx:elif="{{result.has_more}}" class="button field" bindtap="more" loading="{{loadingMore}}" disabled="{{loadingMore}}">加载更多</button>
-        <view class="muted" wx:elif="{{result.entries.length}}">已显示全部记录</view>
-      </view>
-      <view>
-      <view class="feedback neutral" wx:if="{{!result.vouchers.length && !result.unclaimed.length}}">{{result.points_enabled ? '暂无礼遇或兑换凭证。' : '暂无可用礼遇。'}}</view>
-      <view class="panel" wx:for="{{result.unclaimed}}" wx:key="id">
-        <view class="section-head"><view class="heading">礼遇核销</view><text class="muted">当前员工 · {{result.staff}}</text></view>
-        <view class="row">
-          <view class="row-grow">{{item.name}}<view class="muted">{{item.yearly_limit ? '限 ' + item.yearly_limit + ' 次 / 年 · ' : ''}}有效至 {{item.expires}}</view></view>
-          <text class="badge">待领取</text>
-        </view>
-        <view class="muted">尚未领取。请顾客先在「礼遇」中领取。</view>
-      </view>
-      <view class="panel" wx:for="{{result.vouchers}}" wx:key="id">
-        <view class="section-head"><view class="heading">{{item.kind==='礼遇' ? '礼遇核销' : item.kind}}</view><text class="muted">当前员工 · {{result.staff}}</text></view>
-        <view class="row">
-          <view class="row-grow">{{item.name}}
-            <view class="muted">{{item.yearly_limit ? '限 ' + item.yearly_limit + ' 次 / 年 · ' : ''}}{{result.points_enabled && item.points ? item.pointsLabel + ' 分 · ' : ''}}有效至 {{item.expires}}</view>
-          </view>
-          <text class="badge">{{item.status}}</text>
-        </view>
-        <view class="muted" wx:if="{{item.state==='待使用' && item.booking}}">已预约 · {{item.booking}}</view>
-        <view class="muted" wx:elif="{{item.state==='待使用' && item.kind==='礼遇' && item.service && !item.blocked}}">可直接到店核销</view>
-        <view class="muted" wx:if="{{item.blocked}}">{{item.blocked}}</view>
-        <block wx:if="{{item.state==='待使用'}}">
-          <block wx:if="{{item.kind==='礼遇' && !item.blocked}}">
-            <label class="field">顾客出示的核销码
-              <input class="input" type="{{item.legacy_code ? 'text' : 'number'}}" data-id="{{item.id}}" disabled="{{submitting}}"
-                placeholder="{{item.legacy_code ? '请输入原凭证码' : '请输入 6 位核销码'}}"
-                maxlength="{{item.legacy_code ? 20 : 6}}" value="{{verifying === item.id ? input : ''}}" bindinput="editInput"/>
-            </label>
-            <view class="feedback error field" wx:if="{{verifying === item.id && verifyError && !dialog}}" role="alert">{{verifyError}}</view>
-            <button class="button field" data-item="{{item}}" bindtap="scanBenefit" disabled="{{submitting}}">扫码填入</button>
-          </block>
-          <button class="button primary field" disabled="{{!!item.blocked || submitting || loadingMore}}" data-item="{{item}}" bindtap="verify">确认核销</button>
-        </block>
-        <block wx:elif="{{item.state==='已使用'}}">
-          <view class="muted">核销人 {{item.used}}</view>
-          <button class="button field" wx:if="{{item.can_undo}}" disabled="{{submitting || loadingMore}}" data-item="{{item}}" bindtap="verify">撤销本次核销</button>
-          <view class="muted" wx:else>仅核销人或 CRM 专员可在有效期内撤销</view>
-        </block>
-        <view class="muted" wx:elif="{{item.state==='已取消' || item.state==='已过期'}}">名额已释放</view>
-      </view>
-      <view wx:if="{{result.inventory && result.inventory.length}}" class="panel">
-        <view class="heading">品牌共享库存</view>
-        <view wx:for="{{result.inventory}}" wx:key="id" class="field">
-          <view class="muted">{{item.name}} · {{result.year}} 年</view>
-          <view class="row">剩余可领<text>{{item.remaining === null ? '不限' : item.remaining}}</text></view>
-          <view class="row">待核销<text>{{item.pending}}</text></view>
-          <view class="row">已核销<text>{{item.used}}</text></view>
-        </view>
-      </view>
-      </view>
-      </view>
-    </block>
   </block>
 </view>
-<view class="dialog-cover" wx:if="{{dialog}}">
-  <view class="panel prompt" role="dialog" aria-label="{{undo ? '撤销核销' : '确认核销'}}">
-    <view class="heading">{{undo ? '撤销核销' : '确认核销'}}</view>
-    <view class="row"><view class="row-grow">{{result.name}} · {{result.growth.level}}</view><text>{{current.name}}</text></view>
-    <view class="muted">{{result.staff_store}} · 顾问 {{result.staff}}</view>
-    <block wx:if="{{undo}}">
-      <label class="field">撤销原因<input class="input" disabled="{{submitting}}" placeholder="请填写撤销原因" value="{{input}}" bindinput="editInput" maxlength="90"/></label>
-      <view class="muted">{{current.kind === '礼遇' ? '撤销后凭证恢复为待核销，已领名额保持不变。' : result.points_enabled ? '撤销后凭证恢复为待使用，保持原兑换额度。' : '撤销后凭证恢复为待使用。'}}</view>
-    </block>
-    <label wx:elif="{{current.kind !== '礼遇'}}" class="field">核销码<input class="input" disabled="{{submitting}}" placeholder="输入顾客出示的凭证码" value="{{input}}" bindinput="editInput" maxlength="20"/></label>
-    <view class="feedback error field" wx:if="{{verifyError}}" role="alert">{{verifyError}}</view>
-    <view class="actions">
-      <button class="button" bindtap="closeDialog" disabled="{{submitting}}">取消</button>
-      <button class="button primary" bindtap="confirmVerify" loading="{{submitting}}" disabled="{{submitting}}">{{undo ? '确认撤销' : current.kind==='礼遇' ? '确认已服务' : '确认核销'}}</button>
-    </view>
-  </view>
-</view>
-<template is="section-tabs" data="{{sections, active: view==='performance' ? 'account' : view==='notices' ? 'workbench' : 'customers'}}"/>
+<template wx:if="{{view}}" is="section-tabs" data="{{sections, active: view==='performance' ? 'account' : 'workbench'}}"/>

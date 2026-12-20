@@ -19,9 +19,12 @@ const messages = {
   booking_slot_unavailable: '时段已满或已关闭，请重新选择。',
   booking_duplicate_time: '客户在该时间已有预约。',
   registration_closed: '活动已开始或已关闭报名。',
+  late_reason_required: '已过回复截止时间，请重新选择活动并填写补报名原因。',
   rsvp_locked: '该客户已婉拒、候补或正在审核，请联系活动负责人。',
   invalid_invitee: '该客户不在可邀约范围内。',
-  capacity_reached: '活动席位已满，请选择其他场次。',
+  capacity_reached: '活动席位已满，请核对可用名额。',
+  companion_limit: '超过本场携伴上限，请重新核对人数。',
+  walk_in_unavailable: '仅可为本店当天开放的活动现场登记签到。',
   gift_task_not_started: '任务尚未开始。',
   gift_task_ended: '礼品任务已结束。',
   not_enough_left: '可用礼品不足，请刷新后重试。',
@@ -31,8 +34,7 @@ const messages = {
   over_allocated: '分配数量超过门店额度。',
   below_used: '分配数量不能低于已选及已送数量之和。',
   notes_full: '客户备注累计不能超过 2000 字，请先在 CRM 整理已有备注。',
-  member_code_expired: '会员码已过期，请顾客刷新后重扫。',
-  invalid_member_code: '会员码无效，请扫描动态会员码。',
+  invalid_member_code: '会员码无效，请扫描顾客的会员码。',
   member_not_visible: '客户不在当前服务范围，请核对。',
   check_in_expired: '签到码已过期，请客户刷新后重扫。',
   invalid_check_in_code: '签到码无效，请扫描客户出示的活动签到二维码。',
@@ -109,7 +111,7 @@ function api(path, options = {}) {
           wx.removeStorageSync(key);
           if (!options.silentExpiry) wx.reLaunch({ url: loginPage });
         }
-        if ((path.startsWith('ba/mini/points/') || path.endsWith('/enroll/')) && [400, 409].includes(status) && typeof body?.detail === 'string') {
+        if (path.endsWith('/enroll/') && [400, 409].includes(status) && typeof body?.detail === 'string') {
           return reject(new Error(body.detail));
         }
         const code = body && body.code;

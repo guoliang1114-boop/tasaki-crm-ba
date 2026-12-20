@@ -10,7 +10,7 @@
     <input class="search-input" aria-label="搜索客户" placeholder="姓名 / 手机号后四位" value="{{term}}" bindinput="search" maxlength="120" confirm-type="search" />
   </view>
   <view wx:if="{{!demo}}" class="section-head scan-member">
-    <text class="muted">{{scope ? (scope==='store' ? '本店客户 · ' : '名下客户 · ') : ''}}动态会员码</text>
+    <text class="muted">{{scope ? (scope==='store' ? '本店客户 · ' : '名下客户 · ') : ''}}会员码</text>
     <button size="mini" class="text-link list-refresh" bindtap="scanMember">扫码查找</button>
   </view>
   <view class="choices filter-tabs">

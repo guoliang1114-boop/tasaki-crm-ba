@@ -1,0 +1,24 @@
+<view class="page">
+  <view class="panel">
+    <view class="heading">{{name || '活动操作日志'}}</view>
+    <view class="muted">最近 200 条 · 时间倒序 · 北京时间</view>
+  </view>
+  <view wx:if="{{loading}}" class="feedback neutral">正在加载操作日志…</view>
+  <block wx:elif="{{error}}">
+    <view class="feedback error">{{error}}</view>
+    <button wx:if="{{unavailable}}" class="button" bindtap="backToEvents">返回活动</button>
+    <button wx:else class="button" bindtap="load">重新加载</button>
+  </block>
+  <view wx:elif="{{!rows.length}}" class="feedback neutral">暂无操作日志。</view>
+  <view wx:else class="panel">
+    <view class="timeline">
+      <view class="timeline-item" wx:for="{{rows}}" wx:key="id">
+        <view class="timeline-dot" aria-hidden="true"/>
+        <view class="muted">{{item.date}}</view>
+        <view class="row-title timeline-content">{{item.title}}</view>
+        <view class="muted row-meta">{{item.subject}} · {{item.operator}}<text wx:if="{{item.seats}}"> · {{item.seats}} 席</text></view>
+        <view wx:if="{{item.note}}" class="code-note timeline-content">{{item.note}}</view>
+      </view>
+    </view>
+  </view>
+</view>

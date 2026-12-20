@@ -10,9 +10,24 @@ function createDemo() {
     { id: 3, name: '苏女士', status: 'fan', intents: ['钻石'] },
   ].map(row => ({ ...row, phone: '0000000100' + row.id, updated_at: started }));
   const event = {
-    id: 1, name: '珍珠鉴赏会', location: store.name, starts_at: started, status: 'open',
-    guests: customers.map(({ id, name }, index) => ({ id, name, status: ['confirmed', 'invited', 'tentative'][index] })),
+    id: 1, name: '珍珠鉴赏会', location: store.name, starts_at: new Date(Date.now() + 1800000).toISOString(),
+    status: 'open', closed: false, companion_limit: 3,
+    guests: customers.map(({ id, name }, index) => ({ id, name, status: ['confirmed', 'invited', 'tentative'][index],
+      reserved: index === 0 ? 1 : 0, companions: [] })),
   };
+  const logs = [];
+  function record(action, guest, note = '') {
+    logs.unshift({ id: logs.length + 1, at: now(), action, customer: { id: guest.id, name: guest.name },
+      actor: user.display_name, seats: 0, note });
+  }
+  record('registered', event.guests[0], '携伴 1 位');
+
+  function eventOptions(guest) {
+    const occupied = event.guests.filter(item => ['confirmed', 'attended'].includes(item.status))
+      .reduce((seats, item) => seats + 1 + item.reserved, 0);
+    return { id: event.id, name: event.name, starts_at: event.starts_at, companion_limit: event.companion_limit,
+      remaining: Math.max(0, 10 - occupied), status: guest?.status || null };
+  }
   const history = new Map(customers.map(({ id }) => [id, [{ kind: 'created', at: started, title: '建立客户档案' }]]));
   history.get(1).unshift({ kind: 'follow_up', at: started, title: '已确认参加珍珠鉴赏会。', meta: { channel: 'phone' } });
 
@@ -20,6 +35,7 @@ function createDemo() {
     const member = customer.status === 'member';
     return {
       summary: { total_spend: member ? 28000 : 0, orders: member ? 1 : 0, last_purchase_at: member ? started : null },
+      permissions: { member_code: member },
       tags: customer.intents.map((name, id) => ({ id, name })),
       purchases: member ? [{ id: 1, item_name: '珍珠耳环', purchased_at: started, amount: 28000, store: store.name }] : [],
       services: member ? [{ id: 1, service: '珠宝养护', service_date: started, status: 'completed', store: store.name }] : [],
@@ -101,22 +117,57 @@ function createDemo() {
         members: customers.filter(row => row.status === 'member').length,
         prospects: customers.filter(row => row.status === 'prospect').length,
       };
-      if (route === 'campaigns/advisor-events/') return [{ ...event, guests: event.guests.map(guest => ({ ...guest })) }];
+      if (route === 'campaigns/advisor-events/') return [{
+        ...event, remaining: eventOptions().remaining, guests: event.guests.map(guest => ({ ...guest })),
+      }];
+      if (route === 'campaigns/events/1/log/') return logs.slice(0, 200).map(row => ({ ...row }));
       if (route === 'customers/') return list(query);
     }
     if (method === 'POST' && route === 'customers/') return create(data);
-    const assist = /^ba\/mini\/customers\/(\d+)\/(notes|booking|event-registration)\/$/.exec(route);
+    const cancel = /^ba\/mini\/customers\/(\d+)\/event-registration\/cancel\/$/.exec(route);
+    if (method === 'POST' && cancel) {
+      const guest = event.guests.find(item => item.id === Number(cancel[1]));
+      if (data.event_id !== event.id || guest?.status !== 'confirmed') throw new Error('该报名暂不可取消。');
+      guest.status = 'declined';
+      guest.reserved = 0;
+      record('cancelled', guest);
+      return { event: event.id, status: guest.status, cancelled: true };
+    }
+    const reset = /^customers\/(\d+)\/member-code\/reset\/$/.exec(route);
+    if (method === 'POST' && reset) {
+      const row = customers.find(item => item.id === Number(reset[1]) && item.status === 'member');
+      if (!row) throw new Error('未找到可操作的会员档案。');
+      return { reset: true };
+    }
+    const assist = /^ba\/mini\/customers\/(\d+)\/(notes|booking|event-registration|walk-in)\/$/.exec(route);
     if (assist) {
       const row = customers.find(item => item.id === Number(assist[1]));
       if (!row) throw new Error('未找到体验档案。');
-      if (assist[2] === 'event-registration') {
+      if (['event-registration', 'walk-in'].includes(assist[2])) {
+        const walk = assist[2] === 'walk-in';
         let guest = event.guests.find(item => item.id === row.id);
-        const taken = guest && ['confirmed', 'attended'].includes(guest.status);
-        if (method === 'GET') return taken ? [] : [{ id: event.id, name: event.name, starts_at: event.starts_at, remaining: 10 }];
-        if (data.event_id !== event.id || taken) throw new Error('该场次不可重复报名。');
-        if (guest) guest.status = 'confirmed';
-        else event.guests.push({ id: row.id, name: row.name, status: 'confirmed' });
-        return { event: event.id, status: 'confirmed', created: true };
+        const confirmed = guest?.status === 'confirmed';
+        const attended = guest?.status === 'attended';
+        const options = eventOptions(guest);
+        if (method === 'GET') return walk || (!confirmed && !attended && guest?.status !== 'declined') ? [options] : [];
+        if (data.event_id !== event.id || attended || (!walk && guest?.status === 'declined') || data.consent !== true) {
+          throw new Error('该场次暂不可操作。');
+        }
+        const count = walk && confirmed ? guest.reserved : (data.companion_count ?? (confirmed ? guest.reserved : 0));
+        if (!Number.isInteger(count) || count < 0 || count > event.companion_limit ||
+            (confirmed ? count - guest.reserved : 1 + count) > options.remaining) throw new Error('席位不足，请核对携伴人数。');
+        if (!guest) {
+          guest = { id: row.id, name: row.name, companions: [] };
+          event.guests.push(guest);
+        }
+        const changed = !confirmed || guest.reserved !== count;
+        guest.status = walk ? 'attended' : 'confirmed';
+        guest.reserved = count;
+        if (walk || changed) {
+          record(walk ? (confirmed ? 'checked_in' : 'walk_in') : 'registered', guest, count ? '携伴 ' + count + ' 位' : '');
+          history.get(row.id).unshift({ kind: 'event', at: now(), title: event.name + (walk ? '签到' : '报名') });
+        }
+        return { event: event.id, status: guest.status, companion_count: count, ...(walk ? { registered: !confirmed } : { created: !confirmed }) };
       }
       if (assist[2] === 'notes' && method === 'POST') {
         row.notes = [row.notes, user.display_name + ' · ' + data.note].filter(Boolean).join('\n');
@@ -153,6 +204,7 @@ function createDemo() {
     const guest = event.guests.find(row => row.id === guestId);
     if (eventId !== event.id || guest?.status !== 'confirmed') throw new Error('请选择已确认且未签到的示例客户。');
     guest.status = 'attended';
+    record('checked_in', guest);
     history.get(guestId).unshift({ kind: 'event', at: now(), title: event.name + '签到' });
   }
 

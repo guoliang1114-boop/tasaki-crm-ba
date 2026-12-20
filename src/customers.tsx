@@ -37,11 +37,10 @@ export function Customers({ demo, picking = false }: { demo?: DemoState; picking
     setScanning(false);
     setChecking(true);
     try {
-      const { id } = await crm<{ id: number }>('customers/member-code/resolve/', undefined, { token });
+      const { id } = await crm<{ id: number }>('customers/member-code/', undefined, { token });
       navigate(`/customers/${id}`);
     } catch (error) {
       const messages: Record<string, string> = {
-        member_code_expired: '会员码已过期，请客户刷新后重试。',
         invalid_member_code: '无法识别此会员码，请客户重新打开会员码。',
       };
       setScanError(error instanceof CrmError

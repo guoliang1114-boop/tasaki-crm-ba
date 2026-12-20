@@ -1,5 +1,4 @@
 const { sections, switchSection } = require('../../lib/section-tabs');
-const { growthSummary } = require('../../lib/member-summary');
 const { openWorkspace } = require('../../lib/crm');
 const { customerRow, eventDate, labelDate, money, recordId } = require('../../lib/presentation');
 const customerAssistance = require('../../lib/customer-assistance');
@@ -25,7 +24,8 @@ function timelineTitle(row) {
 Page({
   switchSection,
   ...customerAssistance,
-  data: { sections, tabs, draft: '', busy: false, recording: false, processing: false, tab: 'overview', id: null, customer: null, profile: null, loading: true, opening: false, error: '' },
+  data: { sections, tabs, draft: '', busy: false, recording: false, processing: false, tab: 'overview', activityMode: '', activityBusy: false, events: null, chosenEvent: null, eventConsent: false,
+    eventCount: 0, eventReason: '', eventError: '', eventMessage: '', resettingCode: false, resetMessage: '', resetError: '', id: null, customer: null, profile: null, loading: true, opening: false, error: '' },
 
   onLoad(query) {
     this.focusBooking = query.focus === 'booking';
@@ -61,16 +61,25 @@ Page({
     }
   },
 
-  async loadMembership() {
-    const { id, customer } = this.data;
-    if (this.demoSession || customer?.status !== 'member') return;
-    this.setData({ memberError: '', membership: null });
+  async resetMemberCode() {
+    const { id, customer, profile, resettingCode } = this.data;
+    if (resettingCode || customer?.status !== 'member' || !profile?.canResetMemberCode) return;
+    this.setData({ resettingCode: true, resetError: '', resetMessage: '' });
     try {
-      const info = await this.api('ba/mini/points/?id=' + id + '&summary=1');
-      this.setData({ membership: growthSummary(info), pointsEnabled: info.points_enabled === true });
+      const answer = await wx.showModal({
+        title: '重置' + customer.name + '的会员码？',
+        content: '重置后旧会员码立即失效。会员下次打开会员码页面时会看到新码。',
+        confirmText: '确认重置',
+      });
+      if (!answer.confirm) return;
+      const result = await this.api('customers/' + id + '/member-code/reset/', { data: {} });
+      if (result?.reset !== true) throw new Error('未收到重置确认，请核对后再试。');
+      this.setData({ resetMessage: '会员码已重置。' });
     } catch (error) {
-      this.setData({ memberError: error.message || '会员信息加载失败' });
-    }
+      if (error.status === 403 || error.status === 404) {
+        this.setData({ 'profile.canResetMemberCode': false, resetError: '当前客户档案已不可操作，请刷新后核对。' });
+      } else this.setData({ resetError: error.message || '会员码暂时无法重置，请重试。' });
+    } finally { this.setData({ resettingCode: false }); }
   },
 
   async load() {
@@ -84,11 +93,11 @@ Page({
       ]);
       const interests = { pearl: '珍珠', bridal: '婚戒', engagement: '订婚戒指', gift: '礼赠', diamond: '钻石', care: '保养' };
       this.setData({
-        pointsEnabled: customer.points_enabled === true,
         customer: { ...customerRow(customer), birthdayLabel: labelDate(customer.birthday) },
         profile: {
           historical: !!profile.pending_enrollment,
           canEnroll: profile.can_enroll === true,
+          canResetMemberCode: profile.permissions?.member_code === true,
           method: methods[profile.enrollment?.method] || '未记录',
           joined: profile.enrollment?.at ? eventDate(profile.enrollment.at) : '未记录',
           total: money(profile.summary.total_spend), orders: profile.summary.orders, recent: labelDate(eventDate(profile.summary.last_purchase_at)),
@@ -107,7 +116,6 @@ Page({
         },
       });
       this.loadSharedCount();
-      await this.loadMembership();
       if (this.focusBooking) {
         this.focusBooking = false;
         wx.nextTick(() => wx.pageScrollTo({ selector: '#customer-booking', duration: 0 }));

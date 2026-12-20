@@ -15,6 +15,7 @@
     "pages/enroll/index",
     "pages/contact/index",
     "pages/events/index",
+    "pages/event-log/index",
     "pages/member-tools/index",
     "pages/account/index"
   ],

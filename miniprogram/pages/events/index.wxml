@@ -1,7 +1,7 @@
 <view wx:if="{{demo}}" class="demo-banner">体验活动 · 使用示例来宾签到，无需扫码</view>
 <view wx:if="{{selected}}" class="event-hero">
   <view class="event-condition">
-    <picker class="event-picker" range="{{activities}}" range-key="pickerLabel" value="{{index}}" disabled="{{scanning}}" bindchange="selectEvent">
+    <picker class="event-picker" range="{{activities}}" range-key="pickerLabel" value="{{index}}" disabled="{{scanning || loading || savingCompanions}}" bindchange="selectEvent">
       <view class="event-switch">切换活动<text wx:if="{{activities.length > 1}}">（{{activities.length}} 场）</text> ▾</view>
     </picker>
     <text class="event-status">{{selected.statusLabel}}</text>
@@ -26,22 +26,64 @@
   </navigator>
   <block wx:if="{{selected}}">
     <view class="panel event-rows">
-      <view class="event-list-heading"><text class="heading">我的邀约名单</text><text class="muted">{{selected.guests.length}} 位</text></view>
+      <view class="event-list-heading">
+        <text class="heading">我的邀约名单</text>
+        <button size="mini" class="button compact" bindtap="openEventLog" disabled="{{scanning || loading || savingCompanions}}">操作日志<text class="text-link"> ›</text></button>
+      </view>
+      <view class="muted" wx:if="{{selected.cutoff}}">回复截止 {{selected.cutoff}}</view>
       <view class="choices">
-        <button size="mini" wx:for="{{tabs}}" wx:key="id" id="status-{{item.id}}" data-id="{{item.id}}" bindtap="selectTab" class="tab {{item.id === tab ? 'active' : ''}}" aria-pressed="{{item.id === tab}}">{{item.label}}</button>
+        <button size="mini" wx:for="{{tabs}}" wx:key="id" id="status-{{item.id}}" disabled="{{scanning || loading || savingCompanions}}" data-id="{{item.id}}" bindtap="selectTab" class="tab {{item.id === tab ? 'active' : ''}}" aria-pressed="{{item.id === tab}}">{{item.label}}</button>
       </view>
       <view wx:if="{{!visible.length}}" class="muted event-empty">当前状态暂无客户。</view>
-      <view class="row" wx:for="{{visible}}" wx:key="id">
-        <navigator class="row-main" url="/pages/customer/index?id={{item.id}}">
-          <text class="avatar">{{item.initial}}</text>
-          <view class="row-grow"><view class="row-title">{{item.name}}</view><view wx:if="{{item.status !== 'attended'}}" class="muted row-meta">{{item.label}}</view></view>
-        </navigator>
-        <text wx:if="{{item.status === 'attended'}}" class="badge">{{item.label}}</text>
-        <button size="mini" wx:if="{{selected.status === 'open' && selected.today && item.status === 'confirmed'}}" class="button compact" data-id="{{item.id}}" bindtap="assistCheckIn" disabled="{{scanning || loading}}">代客签到</button>
-        <navigator wx:if="{{item.status !== 'confirmed' && item.status !== 'attended'}}" class="button compact" url="/pages/contact/index?id={{item.id}}&activity={{selected.id}}">联系客户</navigator>
-      </view>
+      <block wx:for="{{visible}}" wx:key="id">
+        <view class="row guest-row">
+          <view wx:if="{{item.host}}" class="row-grow">{{item.name}} · {{item.label}}<view class="muted">{{item.host}} 的同行好友</view></view>
+          <navigator wx:else class="row-main" url="/pages/customer/index?id={{item.id}}">
+            <text class="avatar">{{item.initial}}</text>
+            <view class="row-grow">
+              <view class="row-title">{{item.name}}</view>
+              <view wx:if="{{item.status !== 'attended'}}" class="muted row-meta">{{item.label}}{{item.reserved ? " · 预留 " + item.reserved + " 位" : ""}}</view>
+              <view wx:for="{{item.companions}}" wx:for-item="friend" wx:key="index" class="muted row-meta">{{friend.name}} · {{friend.label}}</view>
+            </view>
+          </navigator>
+          <view class="guest-actions">
+            <button size="mini" wx:if="{{selected.canCancel && item.canEditCompanions}}" class="button compact" data-id="{{item.id}}" bindtap="openCompanionEdit" disabled="{{scanning || loading || savingCompanions}}">修改携伴</button>
+            <button size="mini" wx:if="{{selected.canCancel && item.status === 'confirmed'}}" class="button compact" data-id="{{item.id}}" bindtap="cancelGuest" disabled="{{scanning || loading || edit}}">取消报名</button>
+            <text wx:if="{{item.status === 'attended'}}" class="badge">{{item.label}}</text>
+            <button size="mini" wx:if="{{selected.status === 'open' && !item.host && selected.today && item.status === 'confirmed'}}" class="button compact" data-id="{{item.id}}" bindtap="assistCheckIn" disabled="{{scanning || loading || edit}}">代客签到</button>
+            <navigator wx:if="{{!item.host && item.status !== 'confirmed' && item.status !== 'attended'}}" class="button compact" url="/pages/contact/index?id={{item.id}}&activity={{selected.id}}">联系客户</navigator>
+          </view>
+        </view>
+        <view wx:if="{{edit && edit.id === item.id}}" class="field companion-edit">
+          <view class="heading">保存携伴人数</view>
+          <view class="muted row-meta">{{edit.name}} · {{selected.name}} · {{selected.date}}（北京时间）</view>
+          <view wx:for="{{edit.companions}}" wx:for-item="friend" wx:key="index" class="muted row-meta">已报名好友 {{friend.name}} · {{friend.label}}</view>
+          <view wx:if="{{edit.late}}" class="muted row-meta">回复已截止。同行席位由 SA 确认保留。</view>
+          <view class="field">
+            <view class="label">预留携伴人数</view>
+            <picker range="{{edit.options}}" value="{{editCount}}" bindchange="pickCompanionCount" disabled="{{savingCompanions || loading}}">
+              <view class="picker form-picker">{{edit.options[editCount]}}<text class="muted">▾</text></view>
+            </picker>
+            <view wx:if="{{!edit.hasLimits}}" class="muted row-meta">暂时无法核对新增席位，本次可减少预留人数。</view>
+          </view>
+          <view class="activity-summary field">
+            本人 1 席 · 已报名好友 {{edit.joined}} 位 · 预留 {{editCount}} 位
+            <view>关联共 {{1 + edit.joined + editCount}} 席 · {{editCount > edit.reserved ? '本次增加 ' + (editCount - edit.reserved) + ' 席' : (editCount < edit.reserved ? '本次释放 ' + (edit.reserved - editCount) + ' 席' : '预留人数未变')}}</view>
+          </view>
+          <view wx:if="{{edit.late}}" class="field">
+            <view class="label">修改原因（必填，最多 200 字）</view>
+            <textarea class="textarea" value="{{editReason}}" bindinput="editCompanionReason" maxlength="200" placeholder="填写客户确认的情况" disabled="{{savingCompanions || loading}}"/>
+          </view>
+          <checkbox-group class="field" bindchange="consentCompanions">
+            <label><checkbox color="#323232" checked="{{editConsent}}" value="yes" disabled="{{savingCompanions || loading}}"/>客户已同意调整携伴人数</label>
+          </checkbox-group>
+          <view wx:if="{{editError}}" class="feedback error field">{{editError}}</view>
+          <button class="button primary field" bindtap="saveCompanions" loading="{{savingCompanions}}" disabled="{{savingCompanions || loading || !editConsent || editCount === edit.reserved || (edit.late && !editReason)}}">保存携伴人数</button>
+          <button class="button field" bindtap="closeCompanionEdit" disabled="{{savingCompanions}}">返回邀约名单</button>
+        </view>
+      </block>
       <view wx:if="{{selected.status === 'open'}}" class="field">
-        <button class="button primary" bindtap="scanAndRedeem" loading="{{scanning}}" disabled="{{scanning || loading}}">
+        <button class="button primary" bindtap="scanAndRedeem" loading="{{scanning}}" disabled="{{scanning || loading || edit}}">
           <image wx:if="{{!scanning && !loading}}" src="/assets/navigation/scan-white.png" mode="aspectFit" class="dock-icon" />
           {{demo ? '体验签到' : '扫客户签到码'}}
         </button>

@@ -16,7 +16,7 @@ Page({
       const [customer, profile] = await Promise.all([this.api(path), this.api(path + 'profile/')]);
       if (customer.status !== 'prospect' || !profile.can_enroll) throw new Error('客户状态或权限已变化，请返回档案核实。');
       const store = customer.store_name_translations?.['zh-CN'] || customer.store;
-      this.setData({ pointsEnabled: customer.points_enabled === true, customer: { name: customer.name, store, last: customer.phone.slice(-4) } });
+      this.setData({ customer: { name: customer.name, store, last: customer.phone.slice(-4) } });
     } catch (error) {
       this.setData({ error: error.message });
     } finally {
@@ -39,7 +39,7 @@ Page({
     this.setData({ busy: true, error: '' });
     try {
       const { name, store } = this.data.customer;
-      const result = await wx.showModal({ title: '确认转为会员？', content: name + ' · ' + store + (this.data.pointsEnabled ? '。将成为银卡会员，本次不额外赠送积分。' : '。将成为银卡会员。'), confirmText: '确认入会' });
+      const result = await wx.showModal({ title: '确认转为会员？', content: name + ' · ' + store + '。将成为银卡会员。', confirmText: '确认入会' });
       if (!result.confirm) return;
       await this.api('ba/mini/customers/' + this.id + '/enroll/', { data: { reason } });
       wx.disableAlertBeforeUnload?.();
