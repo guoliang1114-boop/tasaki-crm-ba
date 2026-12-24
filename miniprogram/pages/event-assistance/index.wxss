@@ -1,0 +1,4 @@
+@import "../../styles/review-controls.wxss";
+@import "../../styles/pager.wxss";
+@import "../../styles/customer-search.wxss";
+.activity-summary { padding: 18rpx 22rpx; background: #f5f5f5; font-size: 26rpx; }

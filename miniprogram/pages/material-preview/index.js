@@ -1,7 +1,9 @@
 const { openWorkspace, getToken, isDemo } = require('../../lib/crm');
 const { recordId } = require('../../lib/presentation');
 const { canOpenChat, openChat } = require('../../lib/wecom');
-const { base, recipient, material, chatCustomer, sendCard } = require('../../lib/materials');
+const { base, recipient, material, chatCustomer, sendCard, broadcast } = require('../../lib/materials');
+
+const batchId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function copy(value) {
   return new Promise((resolve, reject) => wx.setClipboardData({
@@ -14,6 +16,7 @@ Page({
   data: {
     loading: true, error: '', item: null, customer: null, toolbar: false, fixed: false,
     index: 0, confirm: false, busy: false, warning: '', state: '',
+    history: false, tasks: [], task: null, recordPage: 1, recordPages: 1, recordsBusy: false, recordsError: '',
   },
 
   onLoad(query) {
@@ -26,11 +29,60 @@ Page({
       this.setData({ loading: false, error: '入口已失效，请返回素材库。' });
       return;
     }
+    if (query.entry === 'broadcasts' && !query.customer) {
+      this.batch = batchId.test(query.batch || '') ? query.batch : null;
+      this.setData({ history: true, loading: false });
+      wx.setNavigationBarTitle({ title: '群发记录' });
+      return this.loadBroadcastRecords();
+    }
     return this.load();
   },
+  onShow() {
+    if (this.data.history && this.wasHidden) {
+      this.wasHidden = false;
+      return this.loadBroadcastRecords(this.data.recordPage, true);
+    }
+  },
+  onHide() { this.wasHidden = true; },
   onUnload() { this.closed = true; },
   active() {
     return !this.closed && isDemo() === !!this.demoSession && this.session === getToken();
+  },
+  openBroadcastHistory() {
+    wx.navigateTo({ url: '/pages/material-preview/index?id=' + this.id + '&entry=broadcasts' });
+  },
+  showBroadcast(event) {
+    const batch = event.currentTarget.dataset.batch;
+    if (this.data.recordsBusy || !batchId.test(batch)) return;
+    this.batch = batch;
+    this.setData({ task: null, tasks: [] });
+    return this.loadBroadcastRecords();
+  },
+  listBroadcasts() {
+    if (this.data.recordsBusy) return;
+    this.batch = null;
+    this.setData({ task: null });
+    return this.loadBroadcastRecords();
+  },
+  turnRecords(event) {
+    if (!this.data.recordsBusy) return this.loadBroadcastRecords(this.data.recordPage + Number(event.currentTarget.dataset.delta));
+  },
+  refreshBroadcast() { return this.loadBroadcastRecords(this.data.recordPage, true); },
+  async loadBroadcastRecords(page = this.data.recordPage, refresh = false) {
+    if (this.data.recordsBusy || !this.active()) return;
+    this.setData({ recordsBusy: true, recordsError: '' });
+    try {
+      const path = base + this.id + '/broadcasts/';
+      const result = await this.api(path + (this.batch ? this.batch + '/' + (refresh ? '?refresh=1' : '') : '?page=' + page));
+      if (!this.active()) return;
+      const next = this.batch ? { task: broadcast(result) }
+        : { tasks: result.rows.map(broadcast), recordPage: result.page, recordPages: result.pages };
+      this.setData({ ...next, item: material(result.material), recordsError: result.sync_error ? '暂时无法更新企微发送结果，请重试。' : '' });
+    } catch (error) {
+      if (this.active()) this.setData({ recordsError: error.message });
+    } finally {
+      if (this.active()) this.setData({ recordsBusy: false });
+    }
   },
   async load() {
     if (!this.id || (this.data.toolbar && !this.customerId) || !this.active()) return;

@@ -22,21 +22,15 @@
       <image class="shortcut-icon" src="/assets/navigation/scan.png" mode="aspectFit" />
       <text>{{demo ? '体验签到' : '扫码签到'}}</text>
     </navigator>
-    <navigator class="shortcut" open-type="switchTab" url="/pages/customers/index">
-      <image class="shortcut-icon" src="/assets/navigation/customers-active.png" mode="aspectFit" />
-      <text>我的客户</text>
+    <navigator class="shortcut" url="/pages/materials/index">
+      <image class="shortcut-icon" src="/assets/navigation/materials.png" mode="aspectFit" />
+      <text>素材库</text>
     </navigator>
     <navigator class="shortcut" open-type="switchTab" url="/pages/account/index">
       <image class="shortcut-icon" src="/assets/navigation/account-active.png" mode="aspectFit" />
       <text>我的门店</text>
     </navigator>
   </view>
-  <navigator class="panel section-head" url="/pages/gifts/index">
-    <view class="heading">礼品任务</view><view class="text-link">{{giftCount == null ? '查看任务' : '进行中 ' + giftCount + ' 项'}} ›</view>
-  </navigator>
-  <navigator class="panel section-head" url="/pages/materials/index">
-    <view class="heading">素材库</view><view class="text-link">查看素材　›</view>
-  </navigator>
   <view class="panel task-panel">
     <view class="section-head">
       <view class="heading">待办事项 <text wx:if="{{invitationSummary}}" class="muted">{{taskCount}} 项</text></view>

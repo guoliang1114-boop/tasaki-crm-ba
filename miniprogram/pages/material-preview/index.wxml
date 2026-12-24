@@ -1,7 +1,39 @@
 <import src="../../templates/material.wxml"/>
 <view wx:if="{{demo}}" class="demo-banner">体验模式 · 模拟发送，不复制内容或联系客户</view>
 <view class="page">
-  <view wx:if="{{loading}}" class="feedback neutral">正在加载素材…</view>
+  <block wx:if="{{history}}">
+    <view wx:if="{{item}}" class="panel"><template is="material-card" data="{{item}}"/></view>
+    <view wx:if="{{recordsError}}" class="feedback error" bindtap="refreshBroadcast">{{recordsError}} 点此重试。</view>
+    <view wx:if="{{recordsBusy && !task && !tasks.length}}" class="feedback neutral">正在加载群发记录…</view>
+    <view wx:elif="{{task}}" class="panel">
+      <view class="heading">{{task.label}}</view>
+      <view wx:if="{{task.status === 'pending'}}" class="muted row-meta">请在企业微信的群发任务中确认发送。返回后可刷新结果。</view>
+      <view wx:elif="{{task.status === 'creating'}}" class="muted row-meta">任务正在创建，请稍后刷新。</view>
+      <view wx:elif="{{task.status === 'unknown'}}" class="feedback neutral">暂未确认任务是否创建。请先到企业微信核对群发任务。</view>
+      <view wx:elif="{{task.status === 'sent'}}" class="feedback broadcast-result">发送成功 {{task.sent}} 位，已计入素材发送次数。</view>
+      <view wx:for="{{task.recipients}}" wx:key="id" class="row">
+        <view class="row-grow">{{item.name}} <text class="muted">{{item.phone}}</text></view>
+        <text class="muted">{{item.label}}</text>
+      </view>
+      <view class="actions">
+        <button class="button" bindtap="listBroadcasts" disabled="{{recordsBusy}}">群发记录</button>
+        <button class="button primary" bindtap="refreshBroadcast" loading="{{recordsBusy}}" disabled="{{recordsBusy}}">刷新结果</button>
+      </view>
+    </view>
+    <view wx:elif="{{tasks.length}}" class="panel">
+      <view wx:for="{{tasks}}" wx:key="batch" class="row" role="button" data-batch="{{item.batch}}" bindtap="showBroadcast">
+        <view class="row-grow">{{item.date}}<view class="muted row-meta">{{item.label}} · 成功 {{item.sent}} 位</view></view>
+        <text class="text-link">查看 ›</text>
+      </view>
+      <view wx:if="{{recordPages > 1}}" class="pager">
+        <button size="mini" class="button compact pager-button" data-delta="-1" bindtap="turnRecords" disabled="{{recordsBusy || recordPage <= 1}}">上一页</button>
+        <text class="muted pager-number">{{recordPage}} / {{recordPages}}</text>
+        <button size="mini" class="button compact pager-button" data-delta="1" bindtap="turnRecords" disabled="{{recordsBusy || recordPage >= recordPages}}">下一页</button>
+      </view>
+    </view>
+    <view wx:elif="{{!recordsError}}" class="feedback neutral">暂无该素材的群发记录。</view>
+  </block>
+  <view wx:elif="{{loading}}" class="feedback neutral">正在加载素材…</view>
   <view wx:elif="{{error}}" class="feedback error" bindtap="load">{{error}} 点此重试。</view>
   <block wx:elif="{{item}}">
     <template wx:if="{{customer}}" is="material-recipient" data="{{customer, toolbar}}"/>
@@ -26,6 +58,7 @@
         <button class="button primary" bindtap="proceed" disabled="{{!item.link || busy}}" loading="{{busy}}">{{!customer ? '选择客户' : (toolbar ? '发送到当前会话' : '复制并打开企微')}}</button>
         <view class="muted row-meta">{{toolbar ? '确认后向当前单聊发送一张素材卡片。' : '请在企微中粘贴发送，返回后确认是否已发送。'}}</view>
         <button wx:if="{{customer && !fixed}}" size="mini" class="text-link field change" bindtap="choose" disabled="{{busy}}">更换客户</button>
+        <button wx:if="{{!toolbar && !fixed}}" size="mini" class="text-link field change" bindtap="openBroadcastHistory" disabled="{{busy}}">群发记录</button>
       </view>
     </block>
     <block wx:else>

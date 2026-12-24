@@ -20,10 +20,16 @@
   <view wx:if="{{notice}}" class="feedback">{{notice}}</view>
   <view wx:if="{{loading && !selected}}" class="feedback neutral">正在加载活动…</view>
   <view wx:if="{{!loading && !selected && !error}}" class="feedback neutral">暂无分配到您的活动。</view>
-  <navigator wx:if="{{selected || !loading}}" class="panel row-main" open-type="switchTab" url="/pages/customers/index">
-    <text class="row-grow">从客户档案代客报名</text>
-    <text class="row-side text-link">›</text>
-  </navigator>
+  <view class="panel">
+    <view class="row">
+      <view class="heading row-grow">活动报名</view>
+      <button size="mini" class="button compact" data-mode="register" bindtap="openAssistance" disabled="{{scanning || savingCompanions}}">代客报名</button>
+    </view>
+    <view class="row">
+      <view class="row-grow">现场登记签到<view class="muted row-meta">活动当天直接到店</view></view>
+      <button size="mini" class="button compact" data-mode="walk" bindtap="openAssistance" disabled="{{scanning || savingCompanions}}">登记签到</button>
+    </view>
+  </view>
   <block wx:if="{{selected}}">
     <view class="panel event-rows">
       <view class="event-list-heading">

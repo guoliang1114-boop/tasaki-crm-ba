@@ -18,6 +18,19 @@
     <text>发送素材</text><text class="text-link">选择素材 ›</text>
   </navigator>
 </view>
+<view wx:if="{{customer && profile && (profileGift || giftLoading || giftError)}}" class="panel">
+  <view class="heading">代客派发礼品</view>
+  <view wx:if="{{giftError}}" class="feedback error field" bindtap="loadProfileGift">{{giftError}} 点此刷新</view>
+  <view wx:if="{{giftMessage}}" class="feedback field">{{giftMessage}}</view>
+  <view wx:if="{{giftLoading}}" class="muted">正在加载礼品任务…</view>
+  <block wx:elif="{{profileGift}}">
+    <view class="row">{{profileGift.task}}<text class="muted">{{profileGift.status}}</text></view>
+    <view class="muted">{{profileGift.gift}} · 1 份</view>
+    <button wx:if="{{profileGift.action}}" class="button primary field" bindtap="applyProfileGift" loading="{{giftSaving}}" disabled="{{giftSaving}}">
+      {{profileGift.action === 'deliver' ? '登记送出' : '预留礼品'}}
+    </button>
+  </block>
+</view>
 <view wx:if="{{!demo && customer.status==='prospect' && profile}}" class="panel">
   <view class="heading">入会条件</view>
   <view class="muted" wx:if="{{profile.historical}}">已有历史消费，待核实后转为会员。</view>
@@ -31,10 +44,6 @@
   <view class="section-head"><view class="heading">会员等级</view></view>
   <view class="row">入会方式<text>{{profile.method}}</text></view>
   <view class="row">入会时间<text>{{profile.joined}}</text></view>
-  <view wx:if="{{profile.canResetMemberCode}}" class="row">
-    <view class="row-grow">会员码<view class="muted row-meta">长期固定，由会员在微信小程序出示</view></view>
-    <button size="mini" class="button compact" bindtap="resetMemberCode" loading="{{resettingCode}}" disabled="{{resettingCode || loading}}">重置会员码</button>
-  </view>
   <view wx:if="{{resetMessage}}" class="feedback field">{{resetMessage}}</view>
   <view wx:if="{{resetError}}" class="feedback error field">{{resetError}}</view>
 </view>
@@ -61,53 +70,6 @@
         <view wx:for="{{profile.anniversaries}}" wx:key="index" class="row">{{item.title || item.name || '纪念日'}}<text class="muted">{{item.date}}</text></view>
         <view class="row"><text>生日</text><text class="muted">{{customer.birthdayLabel}}</text></view>
       </view>
-      <view class="panel">
-        <view class="row">
-          <view class="heading">活动报名</view>
-          <button size="mini" class="button compact" bindtap="eventOptions" disabled="{{busy || recording || activityBusy}}">{{activityMode === 'register' ? '收起' : '代客报名'}}</button>
-        </view>
-        <view class="row">
-          <view class="row-grow">现场登记签到<view class="muted row-meta">活动当天直接到店</view></view>
-          <button size="mini" class="button compact" bindtap="walkInOptions" disabled="{{busy || recording || activityBusy}}">{{activityMode === 'walk' ? '收起' : '登记签到'}}</button>
-        </view>
-        <view wx:if="{{activityMode && !events && activityBusy}}" class="feedback neutral field">正在加载活动…</view>
-        <view wx:if="{{eventError}}" class="feedback error field">{{eventError}}</view>
-        <button wx:if="{{activityMode && !events && eventError}}" class="button field" bindtap="loadActivityOptions" disabled="{{activityBusy}}">重新加载</button>
-        <view wx:if="{{events}}" class="muted field">{{events.length ? (activityMode === 'walk' ? '本店当天活动 · 北京时间' : '本店可报名活动 · 北京时间') : (activityMode === 'walk' ? '当天暂无可现场登记的活动。' : '暂无可代报名的场次。已报名或待审核的活动不重复显示。')}}</view>
-        <view class="row" wx:for="{{events}}" wx:key="id">
-          <view class="row-grow">
-            <view class="row-title">{{item.name}}</view>
-            <view class="muted">{{item.date}}<text wx:if="{{item.statusLabel}}"> · {{item.statusLabel}}</text><text wx:if="{{item.status !== 'attended' && item.status !== 'confirmed'}}"> · 余 {{item.remaining}} 席</text><text wx:if="{{item.late}}"> · 回复已截止</text></view>
-          </view>
-          <button size="mini" class="button compact" data-id="{{item.id}}" bindtap="pickEvent" disabled="{{item.disabled || activityBusy || busy || recording}}">{{item.status === 'attended' ? '已签到' : item.disabled ? '已满席' : chosenEvent.id === item.id ? '已选' : '选择'}}</button>
-        </view>
-        <view wx:if="{{chosenEvent}}" class="field">
-          <view class="heading">{{activityMode === 'walk' ? (chosenEvent.status === 'confirmed' ? '确认代客签到' : '确认登记并签到') : (chosenEvent.late ? '确认补报名' : '确认代客报名')}}</view>
-          <view class="muted row-meta">{{customer.name}} · {{chosenEvent.name}} · {{chosenEvent.date}}（北京时间）</view>
-          <block wx:if="{{chosenEvent.status !== 'confirmed'}}">
-            <view wx:if="{{chosenEvent.companion_limit}}" class="field">
-              <view class="label">携伴人数</view>
-              <picker range="{{chosenEvent.countOptions}}" value="{{eventCount}}" bindchange="pickEventCount" disabled="{{activityBusy || busy || recording}}">
-                <view class="picker form-picker">{{chosenEvent.countOptions[eventCount]}}<text class="muted">▾</text></view>
-              </picker>
-            </view>
-            <view class="activity-summary field">本人 1 席<text wx:if="{{chosenEvent.companion_limit}}"> · 携伴 {{eventCount}} 位</text> · 共 {{1 + eventCount}} 席</view>
-          </block>
-          <view wx:else class="activity-summary field">
-            <text wx:if="{{chosenEvent.reserved !== null}}">本人 1 席 · 已保留携伴 {{chosenEvent.reserved}} 位 · 共 {{1 + chosenEvent.reserved}} 席</text>
-            <text wx:else>已确认的客户直接签到，保留原有携伴名额。</text>
-          </view>
-          <view wx:if="{{chosenEvent.late}}" class="field">
-            <view class="label">补报名原因（必填，最多 200 字）</view>
-            <textarea class="textarea" value="{{eventReason}}" bindinput="editEventReason" maxlength="200" placeholder="填写客户确认的情况" disabled="{{activityBusy || busy || recording}}"/>
-          </view>
-          <checkbox-group class="field" bindchange="consentEvent">
-            <label><checkbox color="#323232" checked="{{eventConsent}}" value="yes" disabled="{{activityBusy || busy || recording}}"/>{{activityMode === 'walk' ? (chosenEvent.status === 'confirmed' ? '客户已同意代客签到' : '客户已同意登记并签到') : '客户已确认参加及携伴人数'}}</label>
-          </checkbox-group>
-          <button class="button primary field" loading="{{activityBusy}}" disabled="{{!eventConsent || activityBusy || busy || recording || (chosenEvent.late && !eventReason)}}" bindtap="registerEvent">{{activityMode === 'walk' ? (chosenEvent.status === 'confirmed' ? '确认代客签到' : '确认登记并签到') : (chosenEvent.late ? '确认补报名' : '确认代客报名')}}</button>
-        </view>
-        <view wx:if="{{eventMessage}}" class="feedback field">{{eventMessage}}</view>
-      </view>
       <view class="panel" id="customer-booking">
         <view class="row">
           <view class="heading row-grow">到店服务</view>
@@ -132,12 +94,6 @@
         <view wx:if="{{bookingMessage}}" class="feedback field">{{bookingMessage}}</view>
       </view>
       <view class="panel">
-        <navigator wx:if="{{!demo}}" class="row shared-notes" url="/pages/shared-notes/index?id={{id}}">
-          <view class="row-grow">查看会员授权分享的笔记
-            <view wx:if="{{sharedCount !== null}}" class="muted row-meta">{{sharedCount ? '共 ' + sharedCount + ' 篇' : '暂无授权笔记'}}</view>
-          </view>
-          <text class="row-side text-link" aria-hidden="true">›</text>
-        </navigator>
         <view class="heading">客户备注</view>
         <view wx:if="{{customer.notes}}" class="muted code-note">{{customer.notes}}</view>
         <textarea class="textarea field" value="{{draft}}" bindinput="editNote" maxlength="500" disabled="{{busy || recording}}" placeholder="新增内部备注，最多 500 字" />

@@ -5,6 +5,8 @@
     "pages/workbench/index",
     "pages/materials/index",
     "pages/material-preview/index",
+    "pages/gift-tasks/index",
+    "pages/gift-log/index",
     "pages/gifts/index",
     "pages/customers/index",
     "pages/new-customer/index",
@@ -15,6 +17,7 @@
     "pages/enroll/index",
     "pages/contact/index",
     "pages/events/index",
+    "pages/event-assistance/index",
     "pages/event-log/index",
     "pages/member-tools/index",
     "pages/account/index"
@@ -35,6 +38,7 @@
     "list": [
       { "pagePath": "pages/workbench/index", "text": "工作台", "iconPath": "assets/navigation/workbench.png", "selectedIconPath": "assets/navigation/workbench-active.png" },
       { "pagePath": "pages/customers/index", "text": "客户", "iconPath": "assets/navigation/customers.png", "selectedIconPath": "assets/navigation/customers-active.png" },
+      { "pagePath": "pages/gift-tasks/index", "text": "礼品任务", "iconPath": "assets/navigation/gift-tasks.png", "selectedIconPath": "assets/navigation/gift-tasks-selected.png" },
       { "pagePath": "pages/events/index", "text": "活动", "iconPath": "assets/navigation/events.png", "selectedIconPath": "assets/navigation/events-active.png" },
       { "pagePath": "pages/account/index", "text": "我的", "iconPath": "assets/navigation/account.png", "selectedIconPath": "assets/navigation/account-active.png" }
     ]

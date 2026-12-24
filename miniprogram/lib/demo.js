@@ -79,10 +79,10 @@ function createDemo() {
     const delivered = givings.filter(item => item.state === 'observing').length;
     return { id: 1, name: '到店礼遇', gift: '珠宝收纳袋', starts_on: started.slice(0, 10),
       ends_on: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
-      state: 'active', quantity: 2, delivered, chosen: givings.length - delivered, remaining: 2 - givings.length };
+      state: 'active', days_left: 30, quantity: 2, delivered, chosen: givings.length - delivered, remaining: 2 - givings.length };
   }
 
-  const materials = require('./demo-materials').demoMaterials(list);
+  const materials = require('./demo-materials').demoMaterials(list, customers);
 
   async function request(path, { data, method = data === undefined ? 'GET' : 'POST' } = {}) {
     const [route, query = ''] = path.split('?');
@@ -92,13 +92,14 @@ function createDemo() {
     if (route === 'ba/mini/gifts/1/') return { ...giftTask(), givings: givings.map(row => ({ ...row })) };
     if (route === 'ba/mini/gifts/1/customers/') {
       const page = list(query);
-      return { has_more: page.next, customers: page.results.map(row => ({ ...row, gifts_12m: [],
+      return { total: page.count, has_more: page.next, customers: page.results.map(row => ({ ...row, gifts_12m: [],
         chosen: givings.some(item => item.customer_id === row.id) })) };
     }
     if (route === 'ba/mini/gifts/1/givings/' && method === 'POST') {
       const rows = data.customer_ids.map(id => customers.find(item => item.id === id));
       if (rows.length > giftTask().remaining || rows.some(row => !row || givings.some(item => item.customer_id === row.id))) throw new Error('无法选择该客户。');
-      for (const row of rows) givings.push({ id: nextGiving++, customer_id: row.id, customer_name: row.name, state: 'chosen' });
+      for (const row of rows) givings.push({ id: nextGiving++, customer_id: row.id, customer_name: row.name,
+        staff: user.name, state: 'chosen', chosen_at: new Date().toISOString() });
       return giftTask();
     }
     const giving = /^ba\/mini\/gifts\/1\/givings\/(\d+)\/(delivered\/)?$/.exec(route);
@@ -106,7 +107,10 @@ function createDemo() {
       const row = givings.find(item => item.id === Number(giving[1]));
       if (!row || row.state !== 'chosen') throw new Error('记录已变化。');
       if (method === 'DELETE') givings = givings.filter(item => item !== row);
-      else if (giving[2] && method === 'POST') row.state = 'observing';
+      else if (giving[2] && method === 'POST') {
+        row.state = 'observing';
+        row.delivered_at = new Date().toISOString();
+      }
       return row;
     }
     if (method === 'GET') {

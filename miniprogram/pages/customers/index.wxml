@@ -3,7 +3,6 @@
 <view class="panel customer-heading">
   <view class="section-head">
     <view class="title">我的客户</view>
-    <button size="mini" class="text-link list-refresh" bindtap="load" disabled="{{loading}}">刷新</button>
   </view>
   <view class="search-field">
     <view class="search-icon" aria-hidden="true"></view>

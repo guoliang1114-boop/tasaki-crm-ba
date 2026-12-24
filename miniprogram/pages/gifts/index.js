@@ -1,27 +1,9 @@
-const { openWorkspace } = require('../../lib/crm');
-const base = 'ba/mini/gifts/';
-const labels = {
-  active: '进行中',
-  scheduled: '未开始',
-  ended: '已结束',
-  chosen: '待送出',
-  observing: '已送出 · 观察中',
-  converted: '已转化',
-  not_converted: '未转化',
-};
-function card(row) {
-  return {
-    ...row,
-    label: labels[row.state],
-    percent: row.quantity ? Math.round((100 * row.delivered) / row.quantity) : 0,
-  };
-}
+const { base, labels, card, lifecycle } = require('../../lib/gift-tasks');
 
 Page({
+  ...lifecycle,
   data: {
     selected: [],
-    tasks: [],
-    notices: [],
     detail: null,
     busy: false,
     error: '',
@@ -32,32 +14,13 @@ Page({
   },
   onLoad(query) {
     this.id = Number(query.id) || 0;
-  },
-  onShow() {
-    if (openWorkspace(this)) return this.run(() => this.load());
-  },
-  onPullDownRefresh() {
-    this.run(() => this.load()).finally(() => wx.stopPullDownRefresh());
-  },
-  async run(action) {
-    if (this.data.busy) return;
-    this.setData({ busy: true, error: '', message: '' });
-    try {
-      await action();
-    } catch (error) {
-      this.setData({ error: error.message || '操作失败，请刷新后重试。' });
-    } finally {
-      this.setData({ busy: false });
-    }
+    const fromProfile = query.from === 'profile';
+    this.setData({ fromProfile });
+    if (fromProfile) wx.setNavigationBarTitle({ title: '选择客户档案' });
   },
   async load() {
     if (!this.id) {
-      const { tasks, conversion } = await this.api(base);
-      this.setData({ tasks: tasks.map(card), conversion });
-      const { notices } = await this.api('ba/mini/notices/?kind=gift');
-      const unread = notices.filter((row) => !row.read && tasks.some((t) => t.id === row.gift_task_id)).slice(0, 5);
-      this.setData({ notices: unread });
-      if (unread.length) await this.api('ba/mini/notices/read/', { data: { ids: unread.map((row) => row.id) } });
+      wx.switchTab({ url: '/pages/gift-tasks/index' });
       return;
     }
     this.path = base + this.id + '/';
@@ -75,7 +38,7 @@ Page({
     if (manager && task.state !== 'ended') {
       const { staff } = await this.api(this.path + 'allocations/');
       this.setData({ team: staff.map((person) => ({ ...person, draft: String(person.quantity) })) });
-    } else if (!manager && task.state === 'active' && task.remaining) await this.customers(1);
+    } else if (!manager && (this.data.fromProfile || (task.state === 'active' && task.remaining))) await this.customers(1);
   },
   async customers(page) {
     const result = await this.api(

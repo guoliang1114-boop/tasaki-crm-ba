@@ -24,15 +24,12 @@ Page({
   async load() {
     this.setData({ loading: true, error: '', date: eventDate(new Date().toISOString()).slice(0, 10) });
     const notices = this.loadNotices();
-    const [session, counts, activities, gifts] = await Promise.allSettled([
+    const [session, counts, activities] = await Promise.allSettled([
       this.api('ba/mini/auth/session/'),
       this.api('dashboard/?include=created_this_month'),
       this.api('campaigns/advisor-events/'),
-      this.api('ba/mini/gifts/'),
     ]);
     const changes = { loading: false };
-    changes.giftCount = gifts.status === 'fulfilled' && gifts.value.tasks
-      ? gifts.value.tasks.filter(task => task.state === 'active').length : null;
     if (session.status === 'fulfilled') changes.user = session.value.user;
     if (counts.status === 'fulfilled') changes.stats = counts.value;
     if (activities.status === 'fulfilled') {

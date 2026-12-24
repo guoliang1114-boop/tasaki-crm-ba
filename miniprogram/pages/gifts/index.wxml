@@ -3,27 +3,7 @@
   <view class="feedback error" wx:if="{{error}}" bindtap="onShow">{{error}} 点此刷新</view>
   <view class="feedback" wx:if="{{message}}">{{message}}</view>
   <view class="muted" wx:if="{{busy}}">正在处理…</view>
-  <block wx:if="{{!detail}}">
-    <navigator wx:for="{{notices}}" wx:key="id" class="panel" url="/pages/gifts/index?id={{item.gift_task_id}}">
-      <view class="section-head">
-        <view class="heading row-grow">{{item.title}}</view><text class="text-link" aria-hidden="true">›</text>
-      </view>
-      <view class="muted">{{item.body}}</view>
-    </navigator>
-    <view class="feedback neutral" wx:if="{{!tasks.length && !busy && !error}}">暂无礼品任务。</view>
-    <navigator wx:for="{{tasks}}" wx:key="id" class="panel" url="/pages/gifts/index?id={{item.id}}">
-      <view class="section-head"><view class="heading row-grow">{{item.name}}</view><text class="row-side text-link">{{item.label}} ›</text></view>
-      <view class="muted">{{item.gift}} · 截止 {{item.ends_on}}</view>
-      <progress percent="{{item.percent}}" activeColor="#426357" stroke-width="4"/>
-      <view class="row-meta">已送 {{item.delivered}} / {{item.quantity}}　待送 {{item.chosen}}　剩余 {{item.remaining}}</view>
-    </navigator>
-    <view class="panel" wx:if="{{conversion}}">
-      <view class="heading">{{conversion.year}} 年赠礼转化</view>
-      <view>已过观察期 {{conversion.matured}} 份　已转化 {{conversion.converted}} 份</view>
-      <view class="muted">{{conversion.rate == null ? '满 30 份后显示转化率' : '转化率 ' + conversion.rate + '%'}}</view>
-    </view>
-  </block>
-  <block wx:else>
+  <block wx:if="{{detail}}">
     <view class="panel">
       <view class="heading">{{detail.name}} · {{detail.label}}</view>
       <view>{{detail.gift}}　{{detail.gift_description}}</view>
@@ -42,15 +22,16 @@
       </view>
       <button class="button primary field" disabled="{{busy || !team.length || unshared < 0}}" bindtap="allocate">保存分配并通知</button>
     </view>
-    <view wx:if="{{!manager && detail.state === 'active' && detail.remaining}}" class="panel">
-      <view class="heading">选择客户</view>
+    <view wx:if="{{!manager && (fromProfile || (detail.state === 'active' && detail.remaining))}}" class="panel">
+      <view class="heading">{{fromProfile ? '选择客户档案' : '选择客户'}}</view>
       <view class="row"><input class="input row-grow" value="{{q}}" placeholder="姓名或手机号" bindinput="query" bindconfirm="search" disabled="{{busy}}"/>
         <button size="mini" class="button compact" disabled="{{busy}}" bindtap="search">搜索</button></view>
       <view class="muted" wx:if="{{!rows.length && !busy}}">暂无匹配客户。</view>
       <view wx:for="{{rows}}" wx:key="id" class="row">
         <view class="row-grow">{{item.name}}　{{item.level || ''}}<view class="muted">最近消费 {{item.last}}</view>
           <view wx:if="{{item.gifts_12m.length}}" style="color:#916a29">近一年收过 {{item.gifts_12m.length}} 份礼品</view></view>
-        <text wx:if="{{item.chosen}}">已选</text>
+        <navigator wx:if="{{fromProfile}}" class="button compact" url="/pages/customer/index?id={{item.id}}&giftTask={{detail.id}}">查看档案</navigator>
+        <text wx:elif="{{item.chosen}}">已选</text>
         <checkbox wx:else color="#35755e" checked="{{item.picked}}" data-id="{{item.id}}" disabled="{{busy || (!item.picked && (selected.length >= detail.remaining || selected.length >= 100))}}" bindtap="togglePick"/>
       </view>
       <view class="pager" wx:if="{{more || page > 1}}">
@@ -58,7 +39,7 @@
         <text class="muted pager-number">第 {{page}} 页</text>
         <button size="mini" class="button compact pager-button" data-page="{{page + 1}}" bindtap="turn" disabled="{{busy || !more}}">下一页</button>
       </view>
-      <button class="button primary field" bindtap="chooseMany" disabled="{{busy || !selected.length}}">确认选择　{{selected.length}} / {{detail.remaining}} 位</button>
+      <button wx:if="{{!fromProfile}}" class="button primary field" bindtap="chooseMany" disabled="{{busy || !selected.length}}">确认选择　{{selected.length}} / {{detail.remaining}} 位</button>
     </view>
     <view class="panel">
       <view class="heading">赠礼明细 · {{givings.length}}</view>

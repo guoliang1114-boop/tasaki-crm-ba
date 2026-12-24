@@ -1,52 +1,152 @@
 <import src="../../templates/material.wxml"/>
 <view wx:if="{{demo}}" class="demo-banner">体验模式 · 仅使用虚构资料，不会联系客户</view>
-<view class="page">
+<template name="materials-pager">
+  <view wx:if="{{pages > 1}}" class="pager">
+    <button size="mini" class="button compact pager-button" data-delta="-1" bindtap="turn" disabled="{{page <= 1}}">上一页</button>
+    <text class="muted pager-number">{{page}} / {{pages}}</text>
+    <button size="mini" class="button compact pager-button" data-delta="1" bindtap="turn" disabled="{{page >= pages}}">下一页</button>
+  </view>
+</template>
+<template name="recipient-name">
+  <text class="avatar">{{item.initial}}</text>
+  <view class="row-grow">
+    <view class="row-title">{{item.name}}<text wx:if="{{item.badge}}" class="badge badge-tier">{{item.badge}}</text></view>
+    <view class="muted row-meta">{{item.phone}}{{!item.linked ? (item.phone ? ' · 未关联企微' : '未关联企微') : ''}}</view>
+  </view>
+</template>
+
+<view wx:if="{{picking || starting || blocked}}" class="page {{multi ? 'with-dock picker-with-dock' : ''}}">
   <view wx:if="{{blocked}}" class="feedback error" bindtap="start">{{blocked}} 点此重试。</view>
   <view wx:elif="{{starting}}" class="feedback neutral">正在加载…</view>
   <block wx:else>
-    <view wx:if="{{picking}}" class="panel"><template is="material-card" data="{{item}}"/></view>
-    <template wx:elif="{{customer}}" is="material-recipient" data="{{customer, toolbar}}"/>
+    <view class="panel"><template is="material-card" data="{{item}}"/></view>
     <view class="panel customer-heading">
       <view class="section-head">
-        <view class="title">{{picking ? '选择客户' : '素材库'}}</view>
-        <button size="mini" class="text-link list-refresh" bindtap="reset">重置</button>
+        <view class="title">选择客户</view>
+        <view class="picker-actions">
+          <button size="mini" class="text-link list-refresh" bindtap="reset">重置</button>
+          <button size="mini" class="text-link list-refresh" aria-pressed="{{multi}}" bindtap="toggleMulti">{{multi ? '退出多选' : '多选'}}</button>
+        </view>
       </view>
       <view class="search-field">
         <view class="search-icon" aria-hidden="true"></view>
-        <input class="search-input" placeholder="{{picking ? '姓名 / 手机号后四位' : '搜索素材标题或说明'}}" value="{{term}}" bindinput="search" maxlength="50" confirm-type="search" />
+        <input class="search-input" placeholder="姓名 / 手机号后四位" value="{{term}}" bindinput="search" maxlength="50" confirm-type="search" />
       </view>
-      <view class="choices" aria-label="{{picking ? '客户类型' : '素材类型'}}">
+      <view class="choices" aria-label="客户类型">
         <button size="mini" wx:for="{{kinds}}" wx:key="id" class="tab {{kind===item.id ? 'active' : ''}}" aria-pressed="{{kind===item.id}}" data-field="kind" data-id="{{item.id}}" bindtap="filter">{{item.label}}</button>
-      </view>
-      <view wx:if="{{!picking}}" class="choices" aria-label="素材形式">
-        <button size="mini" wx:for="{{formats}}" wx:key="id" class="tab {{format===item.id ? 'active' : ''}}" aria-pressed="{{format===item.id}}" data-field="format" data-id="{{item.id}}" bindtap="filter">{{item.label}}</button>
       </view>
     </view>
     <view class="panel customer-list">
       <view wx:if="{{error}}" class="feedback error" bindtap="load">{{error}} 点此重试。</view>
-      <view wx:elif="{{loading}}" class="feedback neutral">正在加载{{picking ? '客户' : '素材'}}…</view>
-      <view wx:elif="{{!rows.length}}" class="feedback neutral">{{picking ? '没有符合条件的客户。' : (term || kind || format ? '没有符合条件的素材。' : '暂无已启用的素材。')}}</view>
+      <view wx:elif="{{loading}}" class="feedback neutral">正在加载客户…</view>
+      <view wx:elif="{{!rows.length}}" class="feedback neutral">没有符合条件的客户。</view>
       <block wx:else>
-        <view class="list-meta"><text>符合条件 {{count}} {{picking ? '位' : '条'}}</text><text>{{picking ? '按最近更新排序' : '按总部排序'}}</text></view>
-        <view>
+        <view class="list-meta"><text>符合条件 {{count}} 位</text><text>按最近更新排序</text></view>
+        <block wx:if="{{multi}}">
+          <checkbox-group wx:for="{{rows}}" wx:key="id" data-index="{{index}}" bindchange="toggleRecipient">
+            <label class="row customer-row select-recipient">
+              <view class="row-main"><template is="recipient-name" data="{{item}}"/></view>
+              <checkbox color="#323232" aria-label="选择{{item.name}}" value="{{item.id}}" checked="{{!!selected[item.id]}}"/>
+            </label>
+          </checkbox-group>
+        </block>
+        <view wx:else>
           <view class="row customer-row" wx:for="{{rows}}" wx:key="id" role="button" data-index="{{index}}" bindtap="choose">
-            <view wx:if="{{picking}}" class="row-main">
-              <text class="avatar">{{item.initial}}</text>
-              <view class="row-grow">
-                <view class="row-title">{{item.name}}<text wx:if="{{item.badge}}" class="badge badge-tier">{{item.badge}}</text></view>
-                <view class="muted row-meta">{{item.phone}}</view>
-              </view>
-            </view>
-            <template wx:else is="material-card" data="{{item}}"/>
-            <text class="text-link">{{picking ? '选择 ' : ''}}›</text>
+            <view class="row-main"><template is="recipient-name" data="{{item}}"/></view>
+            <text class="text-link">选择 ›</text>
           </view>
         </view>
-        <view wx:if="{{pages > 1}}" class="pager">
-          <button size="mini" class="button compact pager-button" data-delta="-1" bindtap="turn" disabled="{{page <= 1}}">上一页</button>
-          <text class="muted pager-number">{{page}} / {{pages}}</text>
-          <button size="mini" class="button compact pager-button" data-delta="1" bindtap="turn" disabled="{{page >= pages}}">下一页</button>
-        </view>
+        <template is="materials-pager" data="{{page, pages}}"/>
       </block>
     </view>
+    <view wx:if="{{multi}}" class="dock">
+      <view class="muted row-meta" aria-live="polite">已选 {{selectedCount}} 位<text wx:if="{{selectedCount > 1 && unlinkedCount}}"> · 未关联 {{unlinkedCount}} 位，群发时跳过</text></view>
+      <button class="button primary" bindtap="confirmSelection" disabled="{{!selectedCount || (selectedCount > 1 && selectedCount === unlinkedCount)}}">{{selectedCount > 1 ? '确认群发' : '下一步'}}</button>
+    </view>
   </block>
+</view>
+
+<block wx:else>
+  <template wx:if="{{customer}}" is="material-recipient" data="{{customer, toolbar}}"/>
+  <view class="materials-header">
+    <view class="search-field">
+      <view class="search-icon" aria-hidden="true"></view>
+      <input class="search-input" aria-label="搜索素材" placeholder="搜索系列、作品或话术" value="{{term}}" bindinput="search" maxlength="50" confirm-type="search"/>
+      <button size="mini" class="materials-filter {{!kind || (kind !== 'script' && format) ? 'materials-filter-active' : ''}}" aria-expanded="{{filtersOpen}}" bindtap="toggleFilters">筛选</button>
+    </view>
+    <view class="line-tabs-inner materials-tabs" aria-label="素材类型">
+      <button size="mini" wx:for="{{categories}}" wx:key="id" class="line-tab {{kind === item.id ? 'active' : ''}}" aria-pressed="{{kind === item.id}}" data-field="kind" data-id="{{item.id}}" bindtap="filter">{{item.label}}</button>
+    </view>
+    <view wx:if="{{filtersOpen}}" class="materials-filters">
+      <view class="tabs" aria-label="素材筛选">
+        <button size="mini" class="tab {{!kind ? 'active' : ''}}" data-field="kind" data-id="" bindtap="filter">全部素材</button>
+        <block wx:if="{{kind !== 'script'}}">
+          <button size="mini" wx:for="{{formats}}" wx:key="id" class="tab {{format === item.id ? 'active' : ''}}" data-field="format" data-id="{{item.id}}" bindtap="filter">{{item.id ? item.label : '全部形式'}}</button>
+        </block>
+        <button size="mini" class="tab" bindtap="reset">重置</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="materials-results">
+    <view wx:if="{{error}}" class="feedback error" bindtap="load">{{error}} 点此重试。</view>
+    <view wx:elif="{{loading}}" class="feedback neutral">正在加载{{kind === 'script' ? '话术' : '素材'}}…</view>
+    <view wx:elif="{{!rows.length}}" class="feedback neutral">{{term || (kind !== 'script' && format) ? '没有符合条件的内容。' : (kind === 'script' ? '暂无可用话术。' : '暂无已启用的素材。')}}</view>
+    <view wx:elif="{{kind === 'script'}}" class="material-scripts">
+      <view wx:for="{{rows}}" wx:key="id" class="material-script">
+        <view class="material-card-footer">
+          <text class="material-card-note">{{item.scene}}</text>
+          <button size="mini" class="material-send" data-index="{{index}}" bindtap="copyScript">复制并发送</button>
+        </view>
+        <view class="material-script-text" user-select>{{item.text}}</view>
+      </view>
+    </view>
+    <block wx:else>
+      <view class="materials-grid">
+        <view wx:for="{{rows}}" wx:key="id" class="material-tile">
+          <view class="material-thumbnail material-tone-{{index % 6}}" role="button" aria-label="预览{{item.title}}" data-index="{{index}}" bindtap="choose">
+            <image wx:if="{{item.image_url}}" mode="aspectFill" src="{{item.image_url}}" data-index="{{index}}" data-id="{{item.id}}" binderror="coverError"/>
+            <view wx:else class="material-placeholder" aria-hidden="true">
+              <view class="material-pearls">
+                <view class="material-pearl" wx:for="{{5}}" wx:for-item="pearl" wx:for-index="pearlIndex" wx:key="*this"/>
+              </view>
+              <view class="material-pearl-line"></view>
+            </view>
+          </view>
+          <view class="material-card-info">
+            <view class="material-card-title">{{item.title}}</view>
+            <view class="material-card-note">{{item.summary || item.description}}</view>
+            <view class="material-card-footer">
+              <text class="material-card-note">已发送 {{item.sent}} 次</text>
+              <button size="mini" class="material-send" data-index="{{index}}" bindtap="choose">发送</button>
+            </view>
+          </view>
+        </view>
+      </view>
+      <template is="materials-pager" data="{{page, pages}}"/>
+    </block>
+  </view>
+</block>
+
+<view wx:if="{{review}}" class="dialog-cover" role="dialog" aria-label="确认群发素材">
+  <view class="panel broadcast-prompt">
+    <view class="heading">确认群发素材</view>
+    <view class="row"><template is="material-card" data="{{item}}"/></view>
+    <view wx:if="{{planning}}" class="feedback neutral">正在核对收件人…</view>
+    <block wx:elif="{{plan}}">
+      <view class="row-meta">可发送 {{plan.eligible.length}} 位</view>
+      <view wx:for="{{plan.eligible}}" wx:key="id" class="muted row-meta">{{item.name}} {{item.phone}}</view>
+      <block wx:if="{{plan.skipped.length}}">
+        <view class="row-meta">跳过 {{plan.skipped.length}} 位</view>
+        <view wx:for="{{plan.skipped}}" wx:key="id" class="muted row-meta">{{item.name}} {{item.phone}} · {{item.reasonLabel}}</view>
+      </block>
+      <view wx:if="{{plan.eligible.length}}" class="muted row-meta">创建群发任务后，请在企业微信确认发送。</view>
+    </block>
+    <view wx:if="{{broadcastError}}" class="feedback error broadcast-error">{{broadcastError}}</view>
+    <view class="actions">
+      <button class="button" disabled="{{planning || submitting}}" bindtap="closeBroadcastReview">取消</button>
+      <button wx:if="{{plan}}" class="button primary" loading="{{submitting}}" disabled="{{!plan.eligible.length || submitting}}" bindtap="submitBroadcast">{{broadcastError ? '重试提交' : '创建群发任务'}}</button>
+      <button wx:elif="{{!planning}}" class="button primary" bindtap="loadBroadcastPlan">重新核对</button>
+    </view>
+  </view>
 </view>

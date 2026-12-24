@@ -1,5 +1,6 @@
 const kinds = ['', 'level', 'phone', 'booking', 'ownership', 'event', 'gift', 'system'];
 const labels = ['全部', '等级', '电话', '预约', '归属', '活动', '礼品', '系统'];
+const giftTab = '/pages/gift-tasks/index';
 
 function noticeLabel({ topic, kind }) {
   const type = topic === 'journey_contact' ? 'phone' : topic === 'event_phone' ? 'event' : kind;
@@ -10,7 +11,7 @@ function noticeLabel({ topic, kind }) {
 function destination(item) {
   const id = item.customer_id;
   if (item.gift_task_id || item.kind === 'gift') {
-    return '/pages/gifts/index' + (item.gift_task_id ? '?id=' + item.gift_task_id : '');
+    return item.gift_task_id ? '/pages/gifts/index?id=' + item.gift_task_id : giftTab;
   }
   if (!id) return '';
   if (item.topic === 'journey_contact' || item.topic === 'event_phone') {
@@ -34,7 +35,11 @@ async function openNotice(event) {
       const notices = list.map(n => n.id === item.id ? { ...n, read: true } : n);
       this.setData(inbox ? { result: { ...this.data.result, unread, notices } } : { unread, notices });
     }
-    if (url) wx.navigateTo({
+    if (url === giftTab) wx.switchTab({
+      url,
+      fail: () => wx.showToast({ title: '暂时无法打开，请重试', icon: 'none' }),
+    });
+    else if (url) wx.navigateTo({
       url,
       success: () => { this.returningFromNotice = this.data.view === 'notices'; },
       fail: () => wx.showToast({ title: '暂时无法打开，请重试', icon: 'none' }),

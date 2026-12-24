@@ -3,6 +3,7 @@ const { openWorkspace } = require('../../lib/crm');
 const { customerRow, eventDate, labelDate, money, recordId } = require('../../lib/presentation');
 const customerAssistance = require('../../lib/customer-assistance');
 const { openChat } = require('../../lib/wecom');
+const { base: giftBase, labels: giftLabels } = require('../../lib/gift-tasks');
 
 const tabs = [{ id: 'overview', label: '概览' }, { id: 'purchases', label: '消费' }, { id: 'services', label: '服务' }, { id: 'timeline', label: '时间线' }];
 const methods = { purchase: '首笔消费', manual: '人工入会', history: '历史名单确认' };
@@ -24,28 +25,65 @@ function timelineTitle(row) {
 Page({
   switchSection,
   ...customerAssistance,
-  data: { sections, tabs, draft: '', busy: false, recording: false, processing: false, tab: 'overview', activityMode: '', activityBusy: false, events: null, chosenEvent: null, eventConsent: false,
-    eventCount: 0, eventReason: '', eventError: '', eventMessage: '', resettingCode: false, resetMessage: '', resetError: '', id: null, customer: null, profile: null, loading: true, opening: false, error: '' },
+  data: { sections, tabs, draft: '', busy: false, recording: false, processing: false, tab: 'overview',
+    resettingCode: false, resetMessage: '', resetError: '', id: null, customer: null, profile: null, loading: true, opening: false, error: '' },
 
   onLoad(query) {
     this.focusBooking = query.focus === 'booking';
+    this.giftTaskId = recordId(query.giftTask);
     this.setData({ id: recordId(query.id), followScene: this.focusBooking ? 'booking' : query.scene || 'event', tab: query.focus === 'purchases' ? 'purchases' : 'overview' });
   },
-  onShow() { if (openWorkspace(this)) this.load(); },
-  onPullDownRefresh() { this.load().finally(() => wx.stopPullDownRefresh()); },
+  onShow() { if (openWorkspace(this)) return this.refreshProfile(); },
+  onPullDownRefresh() { this.refreshProfile().finally(() => wx.stopPullDownRefresh()); },
+  refreshProfile() {
+    return Promise.all([this.load(), this.giftTaskId && this.loadProfileGift()]);
+  },
   pickTab(event) { if (this.data.recording) return; this.setData({ tab: event.currentTarget.dataset.id }); },
 
-  async loadSharedCount() {
-    if (this.demoSession) return;
-    const request = this.countRequest = {};
+  async loadProfileGift() {
+    this.setData({ giftLoading: true, giftError: '' });
     try {
-      const summary = await this.api('ba/mini/customers/' + this.data.id + '/journal/?summary=1');
-      const count = Array.isArray(summary) ? summary.length : summary.count;
-      if (request === this.countRequest && Number.isInteger(count)) {
-        this.setData({ sharedCount: count });
-      }
-    } catch {
-      // Keep the navigation available if the optional count cannot be loaded.
+      const task = await this.api(giftBase + this.giftTaskId + '/');
+      const giving = task.givings.find((row) => row.customer_id === this.data.id);
+      const activeAdvisor = task.state === 'active' && task.unshared == null;
+      const action = activeAdvisor && (giving ? giving.state === 'chosen' && 'deliver' : task.remaining > 0 && 'choose');
+      this.setData({
+        profileGift: {
+          task: task.name, gift: task.gift, givingId: giving?.id || null,
+          status: giving ? giftLabels[giving.state] : '未派发',
+          action: action || '',
+        },
+      });
+    } catch (error) {
+      this.setData({ profileGift: null, giftError: error.message || '礼品任务加载失败。' });
+    } finally {
+      this.setData({ giftLoading: false });
+    }
+  },
+
+  async applyProfileGift() {
+    const { profileGift, giftSaving, giftLoading, customer, id } = this.data;
+    if (giftSaving || giftLoading || !customer || !profileGift?.action) return;
+    const delivery = profileGift.action === 'deliver';
+    const title = delivery ? '登记送出' : '预留礼品';
+    this.setData({ giftSaving: true, giftError: '', giftMessage: '' });
+    try {
+      const answer = await wx.showModal({
+        title,
+        content: delivery ? '确认' + customer.name + '已收到' + profileGift.gift + '？'
+          : '确认给' + customer.name + '预留' + profileGift.gift + ' 1 份？',
+      });
+      if (!answer.confirm) return;
+      const path = giftBase + this.giftTaskId + '/givings/';
+      if (delivery) await this.api(path + profileGift.givingId + '/delivered/', { data: {} });
+      else await this.api(path, { data: { customer_ids: [id] } });
+      await this.loadProfileGift();
+      this.setData({ giftMessage: title + '成功。' });
+    } catch (error) {
+      await this.loadProfileGift();
+      this.setData({ giftError: error.message || '操作失败，请刷新后重试。' });
+    } finally {
+      this.setData({ giftSaving: false });
     }
   },
 
@@ -85,7 +123,7 @@ Page({
   async load() {
     const id = this.data.id;
     if (!id) return this.setData({ loading: false, error: '客户档案不存在。' });
-    this.setData({ loading: true, error: '', sharedCount: null });
+    this.setData({ loading: true, error: '' });
     try {
       const [customer, profile, portrait] = await Promise.all([
         this.api(`customers/${id}/`), this.api(`customers/${id}/profile/`),
@@ -115,7 +153,6 @@ Page({
           })),
         },
       });
-      this.loadSharedCount();
       if (this.focusBooking) {
         this.focusBooking = false;
         wx.nextTick(() => wx.pageScrollTo({ selector: '#customer-booking', duration: 0 }));

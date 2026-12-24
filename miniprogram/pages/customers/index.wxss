@@ -1,19 +1,9 @@
 @import "../../styles/review-controls.wxss";
 @import "../../styles/pager.wxss";
-.customer-heading { padding-bottom: 24rpx; }
-.customer-heading .section-head { margin-bottom: 24rpx; }
+@import "../../styles/customer-search.wxss";
 .customer-heading .scan-member { align-items: center; margin: 16rpx 0 0; }
 .list-refresh { margin: 0; line-height: 2; font-weight: 400; }
 .create-customer .button { border-radius: 10rpx; background: transparent; }
-.search-field { display: flex; align-items: center; gap: 16rpx; background: #f5f5f5; padding: 0 22rpx; }
-.search-icon { position: relative; width: 24rpx; height: 24rpx; flex: 0 0 24rpx; border: 3rpx solid #737373; border-radius: 50%; margin-right: 5rpx; }
-.search-icon::after { content: ""; position: absolute; width: 11rpx; height: 3rpx; background: #737373; right: -9rpx; bottom: -4rpx; transform: rotate(45deg); }
-.search-input { flex: 1; min-width: 0; min-height: 76rpx; padding: 0; border: 0; background: transparent; font-size: 28rpx; }
-.customer-heading .title { font-size: 30rpx; font-weight: 600; }
-.customer-heading .search-field { background: white; border: 2rpx solid var(--border); border-radius: 10rpx; }
 .customer-heading .filter-tabs { margin: 20rpx 0 0; }
 .customer-list .list-meta { display: flex; justify-content: space-between; font-size: 24rpx; color: var(--muted); }
-.customer-list .customer-row { padding: 20rpx 0; }
-.customer-list .feedback { margin-bottom: 0; padding: 0; }
-.customer-row .avatar { width: 72rpx; height: 72rpx; flex-basis: 72rpx; }
 .customer-meta { display: flex; align-items: center; gap: 14rpx; }

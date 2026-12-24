@@ -7,3 +7,4 @@
 .prompt { max-height: 90vh; overflow: auto; overflow-wrap: anywhere; }
 .prompt .heading { margin-bottom: 15rpx; }
 .prompt .row { margin: 15rpx 0 22rpx; }
+.broadcast-result { margin: 12rpx 0 0; }

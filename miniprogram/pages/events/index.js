@@ -116,6 +116,15 @@ Page({
     return true;
   },
 
+  async openAssistance(event) {
+    if (this.data.scanning || !await this.discardCompanionEdit()) return;
+    const mode = event.currentTarget.dataset.mode === 'walk' ? 'walk' : 'register';
+    wx.navigateTo({
+      url: '/pages/event-assistance/index?mode=' + mode,
+      fail: () => this.setData({ error: '暂时无法打开活动办理页，请重试。' }),
+    });
+  },
+
   async openEventLog() {
     const selected = this.data.selected;
     if (!selected || this.data.scanning || this.data.loading || !await this.discardCompanionEdit()) return;
