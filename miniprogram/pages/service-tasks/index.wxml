@@ -16,7 +16,10 @@
     </navigator>
     <view wx:if="{{mode === 'contact'}}">
       <view class="muted">上次联系 {{item.last}}</view>
-      <navigator class="button primary field" url="/pages/contact/index?id={{item.id}}">联系并记录</navigator>
+      <view class="actions">
+        <button class="button primary" disabled="{{!!openingCustomerId}}" loading="{{openingCustomerId === item.id}}" data-customer-id="{{item.id}}" data-customer-name="{{item.customer.name}}" bindtap="openCustomerConversation">联系客户</button>
+        <navigator class="button" url="/pages/contact/index?id={{item.id}}&mode=record">记录结果</navigator>
+      </view>
     </view>
     <block wx:elif="{{mode === 'review'}}">
       <view>{{item.from_tier}} → {{item.to_tier}} · 消费 ¥{{item.spend}}</view>

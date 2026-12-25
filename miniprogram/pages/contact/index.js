@@ -40,9 +40,11 @@ Page({
     const today = eventDate(new Date().toISOString()).slice(0, 10);
     const last = eventDate(new Date(Date.now() + 366 * 86400000).toISOString()).slice(0, 10);
     this.setData({ today, last, phoneTaskId: recordId(query.phoneTaskId), nextDate: '', nextNote: '' });
+    const recordOnly = query.mode === 'record';
+    if (recordOnly) wx.setNavigationBarTitle({ title: '记录跟进' });
     this.scene = query.scene || (query.channel === 'phone' ? 'booking' : 'event');
     this.activityId = recordId(query.activity);
-    this.setData({ id: recordId(query.id), canChat: canOpenChat(),
+    this.setData({ id: recordId(query.id), recordOnly, canChat: !recordOnly && canOpenChat(),
       channel: this.data.phoneTaskId || query.channel === 'phone' ? channels.findIndex(item => item.value === 'phone') : 0 });
     if (openWorkspace(this)) {
       this.load();
@@ -93,7 +95,7 @@ Page({
         ? `您好，想和您确认一下「${activity}」的出席安排。您方便时请回复我，谢谢。`
         : '您好，我是您的 TASAKI 专属顾问。您近期有任何需要，欢迎随时联系我。' });
       this.loadHistory();
-      if (!this.demoSession) this.loadScripts();
+      if (!this.demoSession && !this.data.recordOnly) this.loadScripts();
     } catch (error) {
       this.setData({ error: error.message });
     } finally {

@@ -5,3 +5,7 @@
 .panel > .heading { margin-bottom: 12rpx; }
 progress { margin: 24rpx 0 12rpx; }
 .input.amount { width: 125rpx; min-height: 64rpx; text-align: center; padding: 8rpx 12rpx; }
+.gift-detail-tabs .choices { gap: 10rpx; }
+.gift-detail-tabs .tab { padding-left: 12rpx; padding-right: 12rpx; }
+.gift-stock .stats { margin-top: 22rpx; padding-top: 20rpx; }
+.gift-stock .stats + .stats { border-top: 2rpx solid var(--line); }

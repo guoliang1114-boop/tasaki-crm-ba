@@ -1,5 +1,6 @@
 const { openWorkspace } = require('../../lib/crm');
 const { eventDate, inviteLabels } = require('../../lib/presentation');
+const { takeEventSelection } = require('../../lib/event-navigation');
 const { eventAvailability, eventGuest } = require('../../lib/event-presentation');
 
 const tabs = [{ id: 'all', label: '全部' }, ...['confirmed','tentative','invited','attended','declined','waitlist','no_show'].map((id) => ({ id, label: inviteLabels[id] }))];
@@ -64,7 +65,13 @@ Page({
         };
       });
       this.setData({ activities, activityChoices: [...activities, { pickerLabel: '按客户查找其他场次' }] });
-      this.showEvent(Math.max(0, activities.findIndex(({ id }) => id === selectedId)));
+      const requestedId = takeEventSelection();
+      const requestedIndex = activities.findIndex(({ id }) => id === requestedId);
+      if (requestedId) {
+        this.setData({ tab: 'all', operations: '', notice: requestedIndex < 0 ? '该活动当前不可查看。' : '' });
+      }
+      const previousIndex = activities.findIndex(({ id }) => id === selectedId);
+      this.showEvent(requestedIndex >= 0 ? requestedIndex : Math.max(0, previousIndex));
     } catch (error) {
       this.setData({ error: error.message });
     } finally {

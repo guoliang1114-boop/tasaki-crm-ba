@@ -36,7 +36,7 @@ function noticeAction(item) {
   const link = taskLink(item);
   if (link) return link[0];
   if (item.gift_task_id || item.kind === 'gift') return '查看礼品任务';
-  if (item.topic === 'event_phone' || item.topic === 'journey_contact') return item.customer_id ? '联系客户' : '查看活动';
+  if (item.topic === 'event_phone' || item.topic === 'journey_contact') return item.customer_id ? '记录电话跟进' : '查看活动';
   if (item.kind === 'booking' && item.customer_id) return '查看预约';
   if (item.topic === 'cross_store_purchase' && item.customer_id) return '查看消费';
   if (item.customer_id) return '查看客户';

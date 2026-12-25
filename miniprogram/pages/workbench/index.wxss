@@ -3,10 +3,8 @@
 .shortcuts { display: flex; padding: 26rpx 8rpx; }
 .shortcut { display: flex; flex: 1; min-height: 86rpx; flex-direction: column; align-items: center; justify-content: center; gap: 10rpx; font-size: 24rpx; }
 .shortcut-icon { width: 50rpx; height: 50rpx; }
-.task-panel .section-head { border-bottom: 2rpx solid var(--line); padding-bottom: 18rpx; margin-bottom: 0; }
-.task-panel > .muted { padding-top: 12rpx; }
 .panel.section-head { margin-bottom: 24rpx; }
-.progress-entry { padding-top: 24rpx; }
+button.progress-entry { display: block; width: 100%; padding: 24rpx 0 0; text-align: left; font-size: inherit; line-height: inherit; }
 .progress-entry .section-head { margin-bottom: 10rpx; }
 .progress-track { background: var(--line); height: 12rpx; }
 .progress-fill { background: var(--ink); height: 100%; }
@@ -17,3 +15,16 @@
 .notice-bell-icon::after { content: ''; position: absolute; bottom: -3rpx; left: -7rpx; right: -7rpx; border-bottom: 3rpx solid var(--ink); }
 .notice-bell-clapper { position: absolute; bottom: -10rpx; left: 10rpx; width: 7rpx; height: 4rpx; border-radius: 0 0 10rpx 10rpx; background: var(--ink); }
 .notice-count { position: absolute; top: 11rpx; right: 13rpx; min-width: 28rpx; padding: 0 5rpx; background: var(--ink); color: #fff; border-radius: 30rpx; text-align: center; font-size: 19rpx; }
+
+.today-panel .section-head { align-items: center; min-height: 64rpx; }
+.today-list { border-top: 2rpx solid var(--line); }
+.today-list > view:not(:last-child) { border-bottom: 2rpx solid var(--line); }
+.today-row .row-title { font-weight: 500; }
+button.today-chat { display: block; min-height: 64rpx; padding: 0; text-align: left; line-height: 1.5; }
+button.today-chat[disabled] { background: transparent; color: var(--muted); }
+.today-contact-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 6rpx; flex-shrink: 0; }
+.today-contact-actions .text-link { display: flex; align-items: center; min-height: 52rpx; }
+.today-chevron { flex: 0 0 auto; font-size: 36rpx; line-height: 1; color: var(--muted); }
+.today-alert { color: #942e2e; background: #f8ebeb; border-color: #f8ebeb; }
+.today-more { display: block; margin-top: 12rpx; padding: 8rpx 0; white-space: normal; }
+.today-feedback { margin-bottom: 0; }

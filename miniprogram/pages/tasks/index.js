@@ -1,9 +1,11 @@
+const { openCustomerConversation } = require('../../lib/wecom');
 const { openWorkspace } = require('../../lib/crm');
 const { recordId } = require('../../lib/presentation');
 const { board, taskRow, kinds, statuses, managerKinds } = require('../../lib/tasks');
 const confirmations = { confirmed: '确认到店', unreachable: '未接通', change_requested: '申请改期' };
 
 Page({
+  openCustomerConversation,
   data: {
     scope: 'day', status: '', kind: '', page: 1, rows: [], groups: [], busy: false, message: '', error: '',
     labels: ['全部类型'], states: Object.entries(statuses).map(([key,label]) => ({ key, label })),
@@ -12,9 +14,12 @@ Page({
   onLoad(query) {
     const day = /^\d{4}-\d{2}-\d{2}$/.test(query.date) ? query.date : '';
     this.requestedDate = day;
+    let taskKey = query.task_key || '';
+    try { taskKey = decodeURIComponent(taskKey); } catch { taskKey = ''; }
     this.setData({
       scope: query.scope === 'open' ? 'open' : 'day',
       kind: Object.keys(kinds).includes(query.kind) ? query.kind : '',
+      taskKey,
       team: query.role === 'advisor', appointment: recordId(query.appointment),
     });
   },
@@ -38,11 +43,11 @@ Page({
     this.setData({ labels: this.keys.map(k => kinds[k] || '全部类型') });
   },
   async load() {
-    const { scope, status, kind, page, team, staff, manager, appointment } = this.data;
+    const { scope, status, kind, page, team, staff, manager, appointment, taskKey } = this.data;
     this.setData({ busy: true, error: '', editing: '', rows: [], groups: [], summary: null, more: false, kindIndex: this.keys.indexOf(kind) });
     try {
       const result = await board(this.api, { scope, status, kind, page, page_size: 20,
-        date: scope === 'day' && this.requestedDate, role: team && 'advisor', staff_id: staff });
+        date: scope === 'day' && this.requestedDate, task_key: taskKey, role: team && 'advisor', staff_id: staff });
       this.mini = result.mini;
       const groups = result.groups || [];
       const people = {};
@@ -62,7 +67,10 @@ Page({
       this.requestedDate = '';
       Object.assign(next, { scope: value, status: '', date: '' });
     }
-    if (filter !== 'page') next.appointment = null;
+    if (filter !== 'page') {
+      next.appointment = null;
+      next.taskKey = '';
+    }
     if (filter === 'status') next.status = this.data.status === value ? '' : value;
     if (filter === 'kind') next.kind = this.keys[event.detail.value];
     if (filter === 'page') next.page = Math.max(1, this.data.page + Number(value));

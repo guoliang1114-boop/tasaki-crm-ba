@@ -1,3 +1,4 @@
+const { openCustomerConversation } = require('../../lib/wecom');
 const { openWorkspace } = require('../../lib/crm');
 const { eventDate, recordId } = require('../../lib/presentation');
 const { readTaskApi } = require('../../lib/tasks');
@@ -7,6 +8,7 @@ const labels = { confirmed: '已预约', no_show: '未到店', completed: '已�
 const actions = { complete: '已到店', 'no-show': '未到店', keep: '保留原等级一年' };
 
 Page({
+  openCustomerConversation,
   data: { page: 1, rows: [], modes: Object.keys(modes).slice(0, 3).map(key => ({ key, label: modes[key] })) },
   onLoad(query) {
     const mode = Object.keys(modes).includes(query.mode) ? query.mode : 'upcoming';

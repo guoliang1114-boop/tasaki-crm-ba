@@ -4,7 +4,7 @@
 <view wx:if="{{customer}}" class="panel contact-hero">
   <view class="row-main">
     <view class="row-grow">
-      <view class="title">{{customer.name}} · 企微单聊</view>
+      <view class="title">{{customer.name}} · {{recordOnly ? '记录跟进' : '企微单聊'}}</view>
       <view wx:if="{{activity}}" class="muted row-meta">{{activity}}</view>
     </view>
     <view class="text-link" role="link" bindtap="openProfile">查看客户档案 ›</view>
@@ -14,7 +14,7 @@
   <view wx:if="{{loading}}" class="feedback neutral">正在加载客户档案…</view>
   <view wx:if="{{error && !customer}}" class="feedback error">{{error}} <text wx:if="{{!loading}}" bindtap="load">点此重试</text></view>
   <block wx:if="{{customer}}">
-    <view class="panel">
+    <view wx:if="{{!recordOnly}}" class="panel">
       <view class="section-head">
         <view class="heading">沟通话术</view>
       </view>

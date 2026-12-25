@@ -27,17 +27,17 @@
         <view><view class="gift-metric">{{task.days_left}} 天</view>剩余时间</view>
         <view><view class="gift-metric">{{task.converted}} 份</view>已转化</view>
       </view>
+      <view class="gift-home-entries">
+        <navigator wx:if="{{detailReady && task.canSelect}}" class="button primary gift-home-entry"
+          hover-class="gift-home-entry-pressed" url="/pages/gifts/index?id={{task.id}}&focus=pick">选择客户</navigator>
+        <navigator class="button gift-home-entry"
+          hover-class="gift-home-entry-pressed" url="/pages/gifts/index?id={{task.id}}">查看任务详情</navigator>
+      </view>
     </view>
 
-    <view class="panel gift-home-entries">
-      <navigator wx:if="{{detailReady && task.unshared != null && task.selection && !demo}}" class="gift-home-entry" url="/pages/gift-admin/index?id={{task.id}}">
+    <view wx:if="{{detailReady && task.unshared != null && task.selection && !demo}}" class="panel gift-admin-panel">
+      <navigator class="gift-admin-entry" url="/pages/gift-admin/index?id={{task.id}}">
         <text>门店库存与审批</text><text class="text-link gift-home-arrow">›</text>
-      </navigator>
-      <navigator wx:if="{{detailReady && task.canSelect}}" class="gift-home-entry" url="/pages/gifts/index?id={{task.id}}&focus=pick">
-        <text>选择客户</text><text class="text-link gift-home-arrow" aria-hidden="true">›</text>
-      </navigator>
-      <navigator class="gift-home-entry" url="/pages/gifts/index?id={{task.id}}">
-        <text>查看任务详情</text><text class="text-link gift-home-arrow" aria-hidden="true">›</text>
       </navigator>
     </view>
 

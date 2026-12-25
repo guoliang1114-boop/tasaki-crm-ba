@@ -30,6 +30,7 @@
       </view>
     </block>
   </view>
+  <button wx:if="{{taskKey}}" class="button compact field" data-filter="clear" bindtap="change">查看同日所有任务</button>
   <view wx:if="{{appointment}}" class="feedback neutral" data-filter="clear" bindtap="change">预约 #{{appointment}} · 取消筛选</view>
   <view wx:if="{{message}}" class="feedback">{{message}}</view>
   <view wx:if="{{error && !editing}}" class="feedback error" bindtap="onShow">{{error}} 点此重试</view>
@@ -42,7 +43,8 @@
     <view class="muted">截止 {{item.date}}</view>
     <view wx:if="{{item.target.appointment_id}}" class="muted">预约 #{{item.target.appointment_id}}</view>
     <view class="actions" wx:if="{{!editing}}">
-      <navigator wx:if="{{item.url}}" class="button" url="{{item.url}}">{{item.kind === 'phone' && !manager && item.status !== 'completed' ? '记录电话跟进' : '查看详情'}}</navigator>
+      <button wx:if="{{item.canChat}}" class="button primary" disabled="{{!!openingCustomerId}}" loading="{{openingCustomerId === item.target.customer_id}}" data-customer-id="{{item.target.customer_id}}" data-customer-name="{{item.title}}" bindtap="openCustomerConversation">联系客户</button>
+      <navigator wx:if="{{item.url}}" class="button" url="{{item.url}}">{{item.canChat ? '记录结果' : item.kind === 'phone' && !manager && item.status !== 'completed' ? '记录电话跟进' : '查看详情'}}</navigator>
       <navigator wx:if="{{item.outcomeId}}" class="button primary" url="/pages/service-tasks/index?mode=due&appointment={{item.outcomeId}}">到店结果</navigator>
       <button wx:if="{{item.canConfirm || item.canReview}}" class="button primary" data-key="{{item.key}}" bindtap="edit">{{item.canReview ? '保留等级' : '到店确认'}}</button>
     </view>

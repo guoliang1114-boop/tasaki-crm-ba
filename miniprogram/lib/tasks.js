@@ -45,7 +45,7 @@ function destination(row, manager) {
       return '/pages/contact/index?id=' + customer + '&channel=phone&scene=event&phoneTaskId=' + t.phone_task_id
         + (recordId(t.event_id) ? '&activity=' + t.event_id : '');
     }
-    if (kind === 'contact') return '/pages/contact/index?id=' + customer;
+    if (kind === 'contact') return '/pages/contact/index?id=' + customer + '&mode=record';
   }
   return '/pages/customer/index?id=' + customer;
 }
@@ -70,6 +70,7 @@ function taskRow(row, manager, people) {
     ...row, detail, date: eventDate(row.due_at), state: statuses[row.status],
     owner: manager ? people[row.staff_id] || '店长' : '',
     url: destination({ ...row, target: t }, manager),
+    canChat: Boolean(!manager && active && row.kind === 'contact' && recordId(t.customer_id)),
     canConfirm: Boolean(confirm && active && p.actionable && recordId(t.appointment_id) && recordId(t.slot_id)),
     canReview: Boolean(manager && active && row.kind === 'review' && p.decision === 'pending' && recordId(t.review_id)),
     outcomeId: outcome && active ? recordId(t.appointment_id) : null,

@@ -37,50 +37,52 @@
       <text>我的门店</text>
     </navigator>
   </view>
-  <view class="panel" wx:if="{{!demo}}">
+  <view class="panel today-panel" wx:if="{{!demo}}">
     <navigator class="section-head" url="/pages/tasks/index">
-      <text class="heading">今日任务</text><text class="text-link">任务中心 ›</text>
+      <text class="heading">今日到期</text><text class="text-link">任务中心 ›</text>
     </navigator>
-    <view wx:if="{{summary}}" class="stats">
-      <view class="stat"><view class="metric">{{summary.pending}}</view>待办</view>
-      <view class="stat"><view class="metric">{{summary.overdue}}</view>超期</view>
-      <view class="stat"><view class="metric">{{summary.failed}}</view>异常</view>
-      <view class="stat"><view class="metric">{{summary.completed}}</view>已完成</view>
-    </view>
-    <view wx:elif="{{boardError}}" class="muted" bindtap="loadBoard">统一任务暂不可用 · 点此重试</view>
-    <view wx:else class="muted">正在更新…</view>
-    <view class="actions">
-      <navigator class="button" url="/pages/tasks/index?scope=open">全部待办</navigator>
-      <navigator class="button" url="/pages/service-tasks/index">预约办理</navigator>
-      <navigator class="button" url="/pages/service-tasks/index?mode=contact">到期联系</navigator>
-    </view>
-  </view>
-  <view class="panel task-panel">
-    <view class="section-head">
-      <view class="heading">活动待回执 <text wx:if="{{invitationSummary}}" class="muted">{{taskCount}} 项</text></view>
-      <navigator class="text-link" open-type="switchTab" url="/pages/events/index">查看活动 ›</navigator>
-    </view>
-    <view wx:if="{{!tasks.length && !loading && !error}}" class="muted">暂无未回执客户。</view>
-    <view class="row" wx:for="{{tasks}}" wx:key="key">
-      <navigator class="row-main" url="/pages/customer/index?id={{item.customerId}}">
-        <text class="avatar">{{item.initial}}</text>
-        <view class="row-grow">
-          <view class="row-title">{{item.name}}<text class="badge badge-tier">活动</text></view>
-          <view class="muted row-meta">{{item.title}} · 未回执</view>
+    <block wx:if="{{summary}}">
+      <view class="today-list" wx:if="{{todayTasks.length}}">
+        <view wx:for="{{todayTasks}}" wx:key="key">
+          <view wx:if="{{item.canChat}}" class="row today-row">
+            <button class="row-grow today-chat" disabled="{{!!openingCustomerId}}" loading="{{openingCustomerId === item.customerId}}" data-customer-id="{{item.customerId}}" data-customer-name="{{item.customerName}}" bindtap="openCustomerConversation">
+              <view class="row-title">{{item.action}}</view>
+              <view class="muted row-meta">{{item.meta}}</view>
+            </button>
+            <view class="today-contact-actions">
+              <text class="badge {{item.status === 'overdue' ? 'today-alert' : ''}}">{{item.state}}</text>
+              <navigator class="text-link" url="{{item.url}}">记录结果 ›</navigator>
+            </view>
+          </view>
+          <navigator wx:else class="row today-row" url="{{item.url}}">
+            <view class="row-grow">
+              <view class="row-title">{{item.action}}</view>
+              <view class="muted row-meta">{{item.meta}}</view>
+            </view>
+            <text class="badge {{item.status === 'failed' || item.status === 'overdue' ? 'today-alert' : ''}}">{{item.state}}</text>
+            <text class="today-chevron">›</text>
+          </navigator>
         </view>
+      </view>
+      <navigator wx:if="{{remainingTodayTasks}}" class="text-link today-more" url="/pages/tasks/index">
+        还有 {{remainingTodayTasks}} 项待处理，查看今日任务 ›
       </navigator>
-      <navigator class="button compact" url="/pages/contact/index?id={{item.customerId}}&activity={{item.eventId}}">联系客户</navigator>
-    </view>
+      <view wx:if="{{!todayTasks.length && !remainingTodayTasks}}" class="muted">
+        {{summary.completed ? '今日到期任务已全部处理' : '今天没有到期任务'}}
+      </view>
+    </block>
+    <view wx:elif="{{boardError}}" class="feedback error today-feedback" bindtap="loadBoard">今日任务加载失败 · 点此重试</view>
+    <view wx:else class="muted">正在加载今日任务…</view>
   </view>
   <view wx:if="{{noticeError}}" class="feedback error" bindtap="loadNotices">{{noticeError}} 点此重试通知</view>
   <view wx:if="{{recent.length}}" class="panel">
     <view class="heading">邀约进度</view>
-    <view class="progress-entry" wx:for="{{recent}}" wx:key="id">
+    <button class="progress-entry" wx:for="{{recent}}" wx:key="id" data-id="{{item.id}}" bindtap="openInvitationProgress">
       <view class="section-head">
-        <view class="row-title">{{item.title}}</view><text class="muted">回执 {{item.responded}} / {{item.count}}</text>
+        <view class="row-title">{{item.title}}</view><text class="text-link">回执 {{item.responded}} / {{item.count}} ›</text>
       </view>
       <view class="progress-track"><view class="progress-fill" style="width: {{item.percent}}%;"></view></view>
       <view class="muted progress-date">{{item.date}}</view>
-    </view>
+    </button>
   </view>
 </view>

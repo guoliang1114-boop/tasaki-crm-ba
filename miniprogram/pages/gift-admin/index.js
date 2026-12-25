@@ -2,33 +2,8 @@ const { openWorkspace } = require('../../lib/crm');
 const { base } = require('../../lib/gift-tasks');
 const { eventDate, recordId } = require('../../lib/presentation');
 
-const labels = {
-  stock: '库存', assign: '分配客户', log: '流水与审批', sent: '送出纠错',
-  receipt: '到货入库', adjust: '盘点调整', delivery: '登记送出', delivery_undo: '撤销送出',
-  cancel: '取消预留', promise: '登记承诺', correct: '更正收礼人', wrong: '上报错赠',
-  return: '收回入库', replace: '另建补送单', approve: '通过取消', reject: '驳回取消', undo: '撤销误登记',
-  done: '已处理', void: '已作废', approved: '已通过', rejected: '已驳回', pending: '待复核',
-};
+const { labels, ledgerRows } = require('../../lib/gift-ledger');
 const pageSize = 20;
-
-function ledgerRows(actions, active) {
-  const resolved = new Set(actions.map(a => a.parent + '/' + a.kind));
-  return actions.map(a => {
-    const choices = [];
-    if (a.kind === 'cancel' && a.state === 'pending') choices.push('approve', 'reject');
-    if (a.kind === 'wrong' && a.state === 'approved') {
-      if (!resolved.has(a.id + '/return')) choices.push('return');
-      if (active && !resolved.has(a.id + '/replace')) choices.push('replace');
-    }
-    return {
-      id: a.id, label: labels[a.kind] || a.kind, state: labels[a.state] || a.state,
-      date: eventDate(a.created_at), actor: a.actor, quantity: a.quantity, reference: a.reference,
-      giving: a.giving_id, customer: a.before?.customer_id || a.after?.customer_id,
-      corrected: a.kind === 'correct' ? a.after?.customer_id : null,
-      reason: a.reason, decision: a.decision, reviewer: a.reviewer, reviewed: eventDate(a.reviewed_at), choices,
-    };
-  });
-}
 
 Page({
   data: { labels, busy: false, tab: '', rows: [], page: 1, editing: '', error: '', message: '' },
@@ -36,6 +11,7 @@ Page({
     const id = recordId(query.id);
     if (id) this.path = base + id + '/';
     this.setData({ tab: query.tab || '' });
+    this.initialEdit = query.kind ? { kind: query.kind, id: recordId(query.case) } : null;
   },
   async onShow() {
     if (!openWorkspace(this) || this.demoSession || this.data.busy || this.data.editing) return;
@@ -61,6 +37,14 @@ Page({
       }));
       this.setData({ task: summary, tabs, tab: tab || '', pendingOnly: false });
       await this.loadTab();
+      if (this.initialEdit) {
+        const { kind, id } = this.initialEdit;
+        this.initialEdit = null;
+        const index = id ? this.entries.findIndex(row => row.id === id) : -1;
+        if (index >= 0) this.render(Math.floor(index / pageSize) + 1);
+        this.setData({ busy: false });
+        this.edit({ currentTarget: { dataset: { kind, id } } });
+      }
     } catch (e) { this.setData({ error: e.message }); }
     finally { this.setData({ busy: false }); }
   },

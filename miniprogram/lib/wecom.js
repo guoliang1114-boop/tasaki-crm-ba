@@ -1,4 +1,5 @@
 const { api, isDemo } = require('./crm');
+const { recordId } = require('./presentation');
 
 const failureMessages = {
   login: '未能获取企微身份，请从企业微信工作台重新进入小程序。',
@@ -58,4 +59,18 @@ async function openChat(customerId, customerName, { selectUnlinked = true } = {}
   return Boolean(await call('openEnterpriseChat', { externalUserIds: externalId, groupName: '' }));
 }
 
-module.exports = { canOpenChat, openChat };
+async function openCustomerConversation(event) {
+  const { customerId, customerName } = event.currentTarget.dataset;
+  const id = recordId(customerId);
+  if (!id || this.demoSession || this.data.openingCustomerId) return;
+  this.setData({ openingCustomerId: id });
+  try {
+    await openChat(id, customerName);
+  } catch (error) {
+    wx.showModal({ title: '无法打开企微聊天', content: error.message, showCancel: false });
+  } finally {
+    this.setData({ openingCustomerId: null });
+  }
+}
+
+module.exports = { canOpenChat, openChat, openCustomerConversation };

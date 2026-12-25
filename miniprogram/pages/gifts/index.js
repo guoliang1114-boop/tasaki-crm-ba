@@ -1,4 +1,5 @@
 const { base, card, lifecycle, givingStatus, givingTitle, givingSheet, canPick, reservable } = require('../../lib/gift-tasks');
+const { labels: ledgerLabels, ledgerRows } = require('../../lib/gift-ledger');
 
 Page({
   ...lifecycle,
@@ -14,12 +15,22 @@ Page({
     page: 1,
     tab: 'giving',
     showTabs: false,
+    ledgerLabels,
+    ledgerFilter: 'all',
+    ledgerLimit: 20,
     giftSheet: null,
     sheetSubmitting: false,
   },
   onLoad(query) {
     this.id = Number(query.id) || 0;
     if (query.focus === 'pick') this.setData({ tab: 'pick' });
+  },
+  onShow() {
+    if (this.returningFromManagement) {
+      this.returningFromManagement = false;
+      return this.run(() => this.load(true));
+    }
+    return lifecycle.onShow.call(this);
   },
   async load(keepDraft = false) {
     if (!this.id) {
@@ -33,7 +44,12 @@ Page({
     this.setData({ givings: [] });
     const task = await this.api(this.path);
     const manager = task.unshared != null;
-    const showTabs = !manager && task.selection !== 'named';
+    const showShare = manager && task.state !== 'ended';
+    const showLedger = manager && Boolean(task.selection);
+    const showPick = !manager && task.selection !== 'named';
+    const tabs = ['giving'];
+    if (showPick) tabs.unshift('pick');
+    if (manager) tabs.push('share', 'stock', 'review');
     const pick = canPick(task) && task.remaining > 0;
     const limit = reservable(task);
     this.setData({
@@ -41,8 +57,9 @@ Page({
       manager,
       team: [],
       rows: [],
-      showTabs,
-      tab: showTabs ? this.data.tab : 'giving',
+      showTabs: tabs.length > 1,
+      showPick, showShare, showLedger, tabs,
+      tab: tabs.includes(this.data.tab) ? this.data.tab : 'giving',
       selected: selected.slice(0, limit),
       pick, limit,
       unshared: task.unshared ?? 0,
@@ -53,7 +70,7 @@ Page({
         recordTitle: givingTitle(row),
       })),
     });
-    if (manager && task.state !== 'ended') {
+    if (showShare) {
       const { staff } = await this.api(this.path + 'allocations/');
       const team = staff.map((person) => {
         const previous = draft.find((entry) => entry.id === person.id);
@@ -66,12 +83,49 @@ Page({
       await this.customers(selectedPage);
       if (selectedPage > 1 && !this.data.rows.length) await this.customers(1);
     }
+    if (showLedger && (this.data.tab === 'stock' || this.data.tab === 'review')) await this.loadLedger();
   },
   refreshGivings() { return this.load(true); },
   selectTab(event) {
     const { tab } = event.currentTarget.dataset;
-    if (this.data.busy || !this.data.showTabs || (tab !== 'pick' && tab !== 'giving')) return;
+    if (this.data.busy || !this.data.tabs?.includes(tab) || tab === this.data.tab) return;
     this.setData({ tab });
+    if (this.data.showLedger && (tab === 'stock' || tab === 'review')) return this.run(() => this.loadLedger());
+  },
+  async loadLedger() {
+    this.setData({ stock: null, ledgerLimit: 20, visibleLedger: [], ledgerMore: false });
+    const { stores, actions } = await this.api(this.path + 'stock/');
+    this.ledger = ledgerRows(actions, this.data.detail.state === 'active');
+    this.setData({ stock: stores[0] || null });
+    this.renderLedger();
+  },
+  renderLedger() {
+    const { tab, ledgerFilter, ledgerLimit } = this.data;
+    const rows = (this.ledger || []).filter(row => tab === 'review'
+      ? (row.kind === 'cancel' && row.rawState === 'pending') ||
+        (row.kind === 'wrong' && ['pending', 'approved'].includes(row.rawState))
+      : ledgerFilter === 'all' || Boolean(row.quantity));
+    this.setData({ visibleLedger: rows.slice(0, ledgerLimit), ledgerMore: rows.length > ledgerLimit });
+  },
+  filterLedger(event) {
+    this.setData({ ledgerFilter: event.currentTarget.dataset.filter, ledgerLimit: 20 });
+    this.renderLedger();
+  },
+  moreLedger() {
+    this.setData({ ledgerLimit: this.data.ledgerLimit + 20 });
+    this.renderLedger();
+  },
+  openManagement(event) {
+    if (this.data.busy) return;
+    const { tab, kind, id } = event.currentTarget.dataset;
+    this.returningFromManagement = true;
+    wx.navigateTo({
+      url: '/pages/gift-admin/index?id=' + this.id + '&tab=' + tab + '&kind=' + kind + (id ? '&case=' + id : ''),
+      fail: () => {
+        this.returningFromManagement = false;
+        wx.showToast({ title: '无法打开门店赠礼管理，请重试。', icon: 'none' });
+      },
+    });
   },
   async customers(page) {
     const result = await this.api(

@@ -19,7 +19,19 @@
         <text class="text-link">{{detail.selection ? '库存与审批' : '管理'}} ›</text>
       </navigator>
     </view>
-    <view class="panel" wx:if="{{manager && detail.state !== 'ended'}}">
+    <view wx:if="{{showTabs}}" class="panel gift-detail-tabs" aria-label="礼品任务详情">
+      <view class="choices">
+        <button wx:if="{{showPick}}" size="mini" class="tab {{tab === 'pick' ? 'active' : ''}}" aria-pressed="{{tab === 'pick'}}" data-tab="pick" disabled="{{busy}}" bindtap="selectTab">选择客户</button>
+        <button size="mini" class="tab {{tab === 'giving' ? 'active' : ''}}" aria-pressed="{{tab === 'giving'}}" data-tab="giving" disabled="{{busy}}" bindtap="selectTab">赠礼明细</button>
+        <button wx:if="{{manager}}" size="mini" class="tab {{tab === 'share' ? 'active' : ''}}" aria-pressed="{{tab === 'share'}}" data-tab="share" disabled="{{busy}}" bindtap="selectTab">分配给 SA</button>
+        <button wx:if="{{manager}}" size="mini" class="tab {{tab === 'stock' ? 'active' : ''}}" aria-pressed="{{tab === 'stock'}}" data-tab="stock" disabled="{{busy}}" bindtap="selectTab">到货与库存</button>
+        <button wx:if="{{manager}}" size="mini" class="tab {{tab === 'review' ? 'active' : ''}}" aria-pressed="{{tab === 'review'}}" data-tab="review" disabled="{{busy}}" bindtap="selectTab">异常复核</button>
+      </view>
+    </view>
+    <view class="panel" wx:if="{{manager && !showShare && tab === 'share'}}">
+      <view class="muted">任务已结束，额度分配已关闭。</view>
+    </view>
+    <view class="panel" wx:if="{{showShare && tab === 'share'}}">
       <view class="heading">分配给 SA · 未分配 {{unshared}} 份</view>
       <view wx:if="{{detail.allocation_due}}" class="muted">分配截止 {{detail.allocation_due}}</view>
       <view class="row" wx:for="{{team}}" wx:key="id"><view class="row-grow">{{item.name}}
@@ -29,12 +41,6 @@
         <button size="mini" class="button compact" data-id="{{item.id}}" data-delta="1" disabled="{{busy || !item.working || unshared <= 0}}" bindtap="step">＋</button>
       </view>
       <button class="button primary field" disabled="{{busy || !team.length || unshared < 0}}" bindtap="allocate">保存分配并通知</button>
-    </view>
-    <view wx:if="{{showTabs}}" class="panel gift-detail-tabs" aria-label="礼品任务详情">
-      <view class="choices">
-        <button size="mini" class="tab {{tab === 'pick' ? 'active' : ''}}" aria-pressed="{{tab === 'pick'}}" data-tab="pick" disabled="{{busy}}" bindtap="selectTab">选择客户</button>
-        <button size="mini" class="tab {{tab === 'giving' ? 'active' : ''}}" aria-pressed="{{tab === 'giving'}}" data-tab="giving" disabled="{{busy}}" bindtap="selectTab">赠礼明细</button>
-      </view>
     </view>
     <view wx:if="{{showTabs && tab === 'pick' && !pick}}" class="panel">
       <view class="heading">选择客户</view>
@@ -59,6 +65,54 @@
         <button size="mini" class="button compact pager-button" data-page="{{page + 1}}" bindtap="turn" disabled="{{busy || !more}}">下一页</button>
       </view>
       <button class="button primary field" bindtap="chooseMany" disabled="{{busy || !selected.length}}">确认选择　{{selected.length}} / {{limit}} 位</button>
+    </view>
+    <view class="panel" wx:if="{{manager && !showLedger && (tab === 'stock' || tab === 'review')}}">
+      <view class="muted">{{tab === 'stock' ? '此旧版任务不支持到货登记和库存查询。' : '此旧版任务不支持异常复核。'}}</view>
+    </view>
+    <block wx:if="{{showLedger && tab === 'stock' && stock}}">
+      <view class="panel gift-stock">
+        <view class="heading">门店库存</view>
+        <view class="muted">{{stock.store}}</view>
+        <view class="stats">
+          <view class="stat"><view class="metric">{{stock.quantity}} 份</view><view class="muted">门店额度</view></view>
+          <view class="stat"><view class="metric">{{detail.unshared}} 份</view><view class="muted">待分配</view></view>
+          <view class="stat"><view class="metric">{{stock.received}} 件</view><view class="muted">实收</view></view>
+        </view>
+        <view class="stats">
+          <view class="stat"><view class="metric">{{stock.on_hand}} 件</view><view class="muted">在手</view></view>
+          <view class="stat"><view class="metric">{{stock.reserved}} 件</view><view class="muted">已预留</view></view>
+          <view class="stat"><view class="metric">{{stock.available}} 件</view><view class="muted">可预留</view></view>
+        </view>
+        <view class="stats">
+          <view class="stat"><view class="metric">{{stock.waiting}} 份</view><view class="muted">待到货</view></view>
+          <view class="stat"><view class="metric">{{stock.loss}} 件</view><view class="muted">异常消耗</view></view>
+        </view>
+        <view class="actions" wx:if="{{!demo}}">
+          <button wx:if="{{detail.state !== 'ended'}}" class="button primary" data-tab="stock" data-kind="receipt" bindtap="openManagement">确认到货</button>
+          <button class="button" data-tab="stock" data-kind="adjust" bindtap="openManagement">盘点调整</button>
+        </view>
+      </view>
+    </block>
+    <view class="panel" wx:if="{{showLedger && ((tab === 'stock' && stock) || tab === 'review')}}">
+      <view class="heading">{{tab === 'stock' ? '库存流水' : '异常复核'}}</view>
+      <view class="choices" wx:if="{{tab === 'stock'}}">
+        <button size="mini" class="tab {{ledgerFilter === 'all' ? 'active' : ''}}" data-filter="all" bindtap="filterLedger">全部</button>
+        <button size="mini" class="tab {{ledgerFilter === 'movement' ? 'active' : ''}}" data-filter="movement" bindtap="filterLedger">实物变动</button>
+      </view>
+      <view wx:if="{{!visibleLedger.length && !busy && !error}}" class="muted">{{tab === 'stock' ? '暂无库存流水。' : '暂无待复核事项。'}}</view>
+      <view class="timeline">
+        <view class="timeline-item" wx:for="{{visibleLedger}}" wx:key="id">
+          <view class="timeline-dot" aria-hidden="true"></view>
+          <view class="muted">{{item.date}}</view>
+          <view class="row-title timeline-content">{{item.label}}<text wx:if="{{item.quantity}}"> · {{item.quantity}} 件</text></view>
+          <view class="muted">{{item.actor}}<text wx:if="{{item.state}}"> · {{item.state}}</text><text wx:if="{{item.customer}}"> · 客户 #{{item.customer}}</text></view>
+          <view wx:if="{{item.reason}}" class="muted">{{item.reason}}</view>
+          <view class="choices" wx:if="{{tab === 'review' && !demo && item.choices.length}}">
+            <button wx:for="{{item.choices}}" wx:for-item="choice" wx:key="*this" size="mini" class="tab" data-tab="log" data-id="{{item.id}}" data-kind="{{choice}}" bindtap="openManagement">{{ledgerLabels[choice]}}</button>
+          </view>
+        </view>
+      </view>
+      <button wx:if="{{ledgerMore}}" size="mini" class="button compact field" bindtap="moreLedger">加载更多</button>
     </view>
     <view wx:if="{{!showTabs || tab === 'giving'}}" class="panel">
       <view class="heading">赠礼明细 · {{givings.length}}</view>
