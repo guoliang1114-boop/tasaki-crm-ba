@@ -68,3 +68,4 @@
   </block>
 </view>
 <template is="giving-sheet" data="{{giftSheet, sheetAction, sheetReason, sheetError, sheetSubmitting, aboveTabBar: true}}"/>
+<view wx:if="{{ssoLocked}}" class="sso-shield">正在验证企业微信身份…</view>

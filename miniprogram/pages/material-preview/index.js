@@ -1,4 +1,5 @@
 const { openWorkspace, getToken, isDemo } = require('../../lib/crm');
+const sso = require('../../lib/sso');
 const { recordId } = require('../../lib/presentation');
 const { canOpenChat, openChat } = require('../../lib/wecom');
 const { base, recipient, material, chatCustomer, sendCard, broadcast } = require('../../lib/materials');
@@ -20,7 +21,7 @@ Page({
   },
 
   onLoad(query) {
-    if (!openWorkspace(this)) return;
+    if (!openWorkspace(this, () => this.onLoad(query))) return;
     this.session = getToken();
     this.id = recordId(query.id);
     this.customerId = recordId(query.customer);
@@ -46,7 +47,9 @@ Page({
   onHide() { this.wasHidden = true; },
   onUnload() { this.closed = true; },
   active() {
-    return !this.closed && isDemo() === !!this.demoSession && this.session === getToken();
+    const info = sso.status();
+    const current = info.state === 'active' ? this.ssoGeneration === info.generation : this.session === getToken();
+    return !this.closed && isDemo() === !!this.demoSession && current;
   },
   openBroadcastHistory() {
     wx.navigateTo({ url: '/pages/material-preview/index?id=' + this.id + '&entry=broadcasts' });

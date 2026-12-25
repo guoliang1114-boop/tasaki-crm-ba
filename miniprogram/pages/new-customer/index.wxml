@@ -62,3 +62,4 @@
     <button class="button primary full-width" form-type="submit" loading="{{submitting}}" disabled="{{submitting || (!demo && !consented)}}">{{demo ? '保存体验档案' : (consented ? '保存档案' : '请先阅读并同意协议')}}</button>
   </view>
 </form>
+<view wx:if="{{ssoLocked}}" class="sso-shield">正在验证企业微信身份…</view>

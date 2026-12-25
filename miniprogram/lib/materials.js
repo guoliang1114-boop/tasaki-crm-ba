@@ -1,4 +1,5 @@
 const { customerRow, eventDate, recordId } = require('./presentation');
+const sso = require('./sso');
 
 const base = 'ba/mini/materials/';
 const kinds = { product: '产品图', story: '系列故事', event: '活动' };
@@ -78,7 +79,9 @@ async function chatCustomer(api) {
 }
 
 async function sendCard(item, external) {
+  const round = sso.status().generation;
   if (await currentContact() !== external) throw new Error('当前会话已切换，请重新打开素材库。');
+  await sso.ensureCurrent(round);
   const news = { title: item.title, desc: item.summary || '', link: item.link };
   if (item.image_url) news.imgUrl = item.image_url;
   await invoke('sendChatMessage', { msgtype: 'news', news, enterChat: false }, '企微未能发送卡片，请检查会话后重试。');

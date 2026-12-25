@@ -13,7 +13,7 @@ Page({
   },
 
   onLoad(query = {}) {
-    if (!openWorkspace(this)) return;
+    if (!openWorkspace(this, () => this.onLoad(query))) return;
     const walk = query.mode === 'walk';
     this.eventId = recordId(query.eventId);
     this.invalidEvent = Boolean(query.eventId && !this.eventId);

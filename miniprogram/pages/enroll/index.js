@@ -8,7 +8,7 @@ Page({
     return this.load();
   },
   async load() {
-    if (!openWorkspace(this)) return;
+    if (!openWorkspace(this, () => this.load())) return;
     this.setData({ loading: true, error: '' });
     try {
       if (this.demoSession || !this.id) throw new Error('当前无法办理入会。');

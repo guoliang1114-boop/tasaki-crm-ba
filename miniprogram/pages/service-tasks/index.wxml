@@ -52,3 +52,4 @@
     <button size="mini" class="button compact pager-button" data-step="1" disabled="{{busy || !more}}" bindtap="filter">下一页</button>
   </view>
 </view>
+<view wx:if="{{ssoLocked}}" class="sso-shield">正在验证企业微信身份…</view>

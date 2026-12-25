@@ -1,9 +1,14 @@
+const sso = require('../../lib/sso');
 const { signIn, startDemo, workbench } = require('../../lib/crm');
 
 Page({
   data: { busy: false, error: '' },
 
-  onLoad(query = {}) { this.fromMaterials = query.from === 'material-toolbar'; },
+  onLoad(query = {}) {
+    if (sso.waitForPage(this, () => this.onLoad(query))) return;
+    if (sso.status().state !== 'legacy') return wx.reLaunch({ url: sso.loginPage });
+    this.fromMaterials = query.from === 'material-toolbar';
+  },
 
   startDemo() { if (!this.data.busy) startDemo(); },
 

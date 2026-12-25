@@ -1,3 +1,4 @@
+const sso = require('../../lib/sso');
 const { openWorkspace, getToken, isDemo } = require('../../lib/crm');
 const { recordId } = require('../../lib/presentation');
 const { base, kinds, formats, statuses, tabs, recipient, material, chatCustomer, exclusionLabels } = require('../../lib/materials');
@@ -15,8 +16,9 @@ Page({
   },
 
   onLoad(query = {}) {
+    if (sso.waitForPage(this, () => this.onLoad(query))) return;
     const toolbar = query.entry === 'toolbar';
-    if (toolbar && !isDemo() && !getToken()) {
+    if (toolbar && sso.status().state === 'legacy' && !isDemo() && !getToken()) {
       wx.redirectTo({ url: '/pages/employee-login/index?from=material-toolbar' });
       return;
     }

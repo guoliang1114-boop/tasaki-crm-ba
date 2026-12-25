@@ -120,3 +120,4 @@
   <button wx:if="{{!demo}}" class="button primary" bindtap="chat" loading="{{opening}}" disabled="{{opening}}">{{opening ? '正在打开' : '企微聊天'}}</button>
 </view>
 <template is="section-tabs" data="{{sections, active: 'customers'}}"/>
+<view wx:if="{{ssoLocked}}" class="sso-shield">正在验证企业微信身份…</view>

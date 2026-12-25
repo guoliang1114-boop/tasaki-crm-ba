@@ -84,3 +84,4 @@
     </view>
   </view>
 </view>
+<view wx:if="{{ssoLocked}}" class="sso-shield">正在验证企业微信身份…</view>

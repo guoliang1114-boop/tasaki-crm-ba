@@ -44,7 +44,7 @@ Page({
     this.activityId = recordId(query.activity);
     this.setData({ id: recordId(query.id), canChat: canOpenChat(),
       channel: this.data.phoneTaskId || query.channel === 'phone' ? channels.findIndex(item => item.value === 'phone') : 0 });
-    if (openWorkspace(this)) {
+    if (openWorkspace(this, () => this.onLoad(query))) {
       this.load();
       if (!this.demoSession && !this.data.phoneTaskId) {
         this.getOpenerEventChannel?.()?.on?.('phoneNotice', target => this.matchPhone(target));
