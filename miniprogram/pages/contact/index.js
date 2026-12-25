@@ -1,6 +1,7 @@
+const { board } = require('../../lib/tasks');
 const { sections, switchSection } = require('../../lib/section-tabs');
 const { openWorkspace } = require('../../lib/crm');
-const { customerRow, labelDate, recordId } = require('../../lib/presentation');
+const { customerRow, eventDate, labelDate, recordId } = require('../../lib/presentation');
 const { canOpenChat, openChat } = require('../../lib/wecom');
 
 const channels = [
@@ -36,13 +37,47 @@ Page({
   },
 
   onLoad(query) {
+    const today = eventDate(new Date().toISOString()).slice(0, 10);
+    const last = eventDate(new Date(Date.now() + 366 * 86400000).toISOString()).slice(0, 10);
+    this.setData({ today, last, phoneTaskId: recordId(query.phoneTaskId), nextDate: '', nextNote: '' });
     this.scene = query.scene || (query.channel === 'phone' ? 'booking' : 'event');
     this.activityId = recordId(query.activity);
     this.setData({ id: recordId(query.id), canChat: canOpenChat(),
-      channel: query.channel === 'phone' ? channels.findIndex(item => item.value === 'phone') : 0 });
-    if (openWorkspace(this)) this.load();
+      channel: this.data.phoneTaskId || query.channel === 'phone' ? channels.findIndex(item => item.value === 'phone') : 0 });
+    if (openWorkspace(this)) {
+      this.load();
+      if (!this.demoSession && !this.data.phoneTaskId) {
+        this.getOpenerEventChannel?.()?.on?.('phoneNotice', target => this.matchPhone(target));
+      }
+    }
   },
 
+  onUnload() { this.left = true; },
+  async matchPhone(target) {
+    // 旧通知不含任务 ID，只允许同客户、同轮次、同邀请记录精确匹配。
+    if (!target.round || !target.invitation_id || !target.event_id || this.data.saving || this.data.saved) return;
+    this.setData({ matching: true, unmatched: false });
+    try {
+      let page = 1;
+      while (!this.left) {
+        const response = await board(this.api, { scope: 'open', kind: 'phone', page_size: 100, page });
+        if (this.left) return;
+        const hits = response.results.filter(({ target: t }) => t.customer_id === this.data.id
+          && t.round === target.round && t.invitation_id === target.invitation_id && t.event_id === target.event_id);
+        if (hits.length === 1 && recordId(hits[0].target.phone_task_id)) {
+          this.setData({ phoneTaskId: hits[0].target.phone_task_id, channel: channels.findIndex(c => c.value === 'phone') });
+          return;
+        }
+        if (hits.length || !response.results.length || !response.page_size || !(page * response.page_size < response.count)) break;
+        page++;
+      }
+      if (!this.left) this.setData({ unmatched: true });
+    } catch { if (!this.left) this.setData({ unmatched: true }); }
+    finally { if (!this.left) this.setData({ matching: false }); }
+  },
+  nextDate(e) { this.setData({ nextDate: e.detail.value, saved: false }); this.guardDraft(); },
+  nextNote(e) { this.setData({ nextNote: e.detail.value, saved: false }); this.guardDraft(); },
+  clearNext() { this.setData({ nextDate: '', nextNote: '' }); this.guardDraft(); },
   async load() {
     const id = this.data.id;
     if (!id) return this.setData({ loading: false, error: '客户档案不存在。' });
@@ -86,7 +121,7 @@ Page({
   },
 
   hasFollowDraft() {
-    return Boolean(this.data.note.trim() || (this.edited && this.data.draft.trim()));
+    return Boolean(this.data.nextDate || this.data.note.trim() || (this.edited && this.data.draft.trim()));
   },
   guardDraft() {
     const guarded = this.hasFollowDraft();
@@ -144,7 +179,7 @@ Page({
     this.setData({ draft, scriptIndex: index, contactError: '' });
     this.guardDraft();
   },
-  chooseChannel(event) { this.setData({ channel: Number(event.currentTarget.dataset.channel), saved: false }); },
+  chooseChannel(event) { if (this.data.phoneTaskId || this.data.matching) return; this.setData({ channel: Number(event.currentTarget.dataset.channel), saved: false }); },
 
   copy() {
     const data = this.data.draft.trim();
@@ -182,18 +217,24 @@ Page({
   },
 
   async save() {
-    if (this.data.saving) return;
+    if (this.data.saving || this.data.matching) return;
     const note = this.data.note.trim();
     if (!note) return this.setData({ error: '请填写沟通结果。' });
     const channel = channels[this.data.channel].value;
     this.setData({ saving: true, error: '', saved: false });
     try {
-      if (this.submission?.channel !== channel || this.submission.note !== note) {
-        this.submission = { channel, note, ...(!this.demoSession && { request_id: await requestId() }) };
+      const fields = { channel, note };
+      const { phoneTaskId, nextDate, nextNote } = this.data;
+      if (!this.demoSession && phoneTaskId && channel === 'phone') fields.phone_task_id = phoneTaskId;
+      if (!this.demoSession && nextDate) Object.assign(fields, { next_contact_on: nextDate, next_contact_note: nextNote.trim() });
+      const key = JSON.stringify(fields);
+      if (!this.submission || this.submissionKey !== key) {
+        this.submission = { ...fields, ...(!this.demoSession && { request_id: await requestId() }) };
+        this.submissionKey = key;
       }
       await this.api(`customers/${this.data.id}/follow-ups/`, { data: this.submission });
       this.submission = null;
-      this.setData({ note: '', saved: true });
+      this.setData({ note: '', saved: true, phoneTaskId: null, nextDate: '', nextNote: '', unmatched: false });
       this.guardDraft();
       this.loadHistory();
     } catch (error) {

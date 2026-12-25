@@ -1,0 +1,54 @@
+<view class="page">
+  <view class="panel" wx:if="{{mode !== 'contact' && mode !== 'review'}}">
+    <view class="choices">
+      <button size="mini" wx:for="{{modes}}" wx:key="key" class="tab {{item.key === mode ? 'active' : ''}}" data-mode="{{item.key}}" bindtap="filter">{{item.label}}</button>
+    </view>
+    <navigator wx:if="{{mode === 'upcoming'}}" class="text-link field" url="/pages/tasks/index?scope=open&kind=confirm">查看待确认任务 ›</navigator>
+  </view>
+  <view wx:if="{{appointment || year}}" class="feedback neutral" bindtap="reset">{{appointment ? '预约 #' + appointment : year + ' 年'}} · 取消筛选</view>
+  <view wx:if="{{message}}" class="feedback">{{message}}</view>
+  <view wx:if="{{error && !editing}}" class="feedback error" bindtap="onShow">{{error}} 点此重试</view>
+  <view wx:if="{{busy && !editing}}" class="feedback neutral">正在更新…</view>
+  <view wx:elif="{{!error && !rows.length}}" class="feedback neutral">{{more ? '当前页没有匹配记录，请查看下一页。' : '暂无匹配记录。'}}</view>
+  <view wx:for="{{rows}}" wx:key="id" class="panel">
+    <navigator class="section-head" url="/pages/customer/index?id={{item.customer.id}}">
+      <text class="heading">{{item.customer.name}}</text><text class="text-link">客户档案 ›</text>
+    </navigator>
+    <view wx:if="{{mode === 'contact'}}">
+      <view class="muted">上次联系 {{item.last}}</view>
+      <navigator class="button primary field" url="/pages/contact/index?id={{item.id}}">联系并记录</navigator>
+    </view>
+    <block wx:elif="{{mode === 'review'}}">
+      <view>{{item.from_tier}} → {{item.to_tier}} · 消费 ¥{{item.spend}}</view>
+      <view class="muted">复核截止 {{item.due}}</view>
+      <button wx:if="{{!editing}}" class="button field" bindtap="edit" data-action="keep" data-id="{{item.id}}">保留原等级</button>
+    </block>
+    <block wx:else>
+      <view>{{item.service_name}} · {{item.label}} · #{{item.id}}</view>
+      <view class="muted">{{item.date}} · {{item.store}}</view>
+      <view wx:if="{{item.note}}">{{item.note}}</view>
+      <navigator wx:if="{{item.status === 'confirmed' && mode === 'upcoming' && !item.can_no_show}}" class="text-link field" url="/pages/tasks/index?scope=open&kind={{item.customer.advisor ? 'confirm' : 'unowned'}}&appointment={{item.id}}">查看本次预约确认任务 ›</navigator>
+      <view wx:if="{{!editing}}" class="actions">
+        <button wx:if="{{item.can_complete}}" class="button primary" bindtap="edit" data-action="complete" data-id="{{item.id}}">已到店</button>
+        <button wx:if="{{item.can_no_show}}" class="button" bindtap="edit" data-action="no-show" data-id="{{item.id}}">未到店</button>
+      </view>
+    </block>
+    <form wx:if="{{editing === item.id}}" bindsubmit="submit">
+      <textarea wx:if="{{action === 'keep'}}" class="textarea field" name="reason" placeholder="填写保级理由" maxlength="300"/>
+      <block wx:if="{{action === 'complete' && item.service !== 'visit'}}">
+        <input class="input field" name="item" placeholder="{{item.work || '服务作品（选填）'}}" maxlength="120"/>
+        <view class="section-head field">作品留店继续处理<switch name="leave"/></view>
+      </block>
+      <view wx:if="{{error}}" class="feedback error">{{error}}</view>
+      <view class="actions">
+        <button class="button" bindtap="edit" disabled="{{busy}}">取消</button>
+        <button class="button primary" form-type="submit" disabled="{{busy}}">确认{{label}}</button>
+      </view>
+    </form>
+  </view>
+  <view class="pager" wx:if="{{!editing && (more || page > 1)}}">
+    <button size="mini" class="button compact pager-button" data-step="-1" disabled="{{busy || page === 1}}" bindtap="filter">上一页</button>
+    <text class="pager-number">第 {{page}} 页</text>
+    <button size="mini" class="button compact pager-button" data-step="1" disabled="{{busy || !more}}" bindtap="filter">下一页</button>
+  </view>
+</view>

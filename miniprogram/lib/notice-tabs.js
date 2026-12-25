@@ -1,3 +1,4 @@
+const { recordId } = require('./presentation');
 const kinds = ['', 'ownership', 'level', 'phone', 'booking', 'event', 'gift', 'system'];
 const labels = ['全部', '归属', '等级', '电话', '预约', '活动', '礼品', '系统'];
 const giftTab = '/pages/gift-tasks/index';
@@ -9,7 +10,31 @@ function noticeLabel({ topic, kind }) {
   return labels[kinds.indexOf(type)] || '系统';
 }
 
+function taskLink(item) {
+  const t = item.target || {};
+  const customer = recordId(item.customer_id || t.customer_id);
+  const phone = recordId(t.phone_task_id);
+  if (recordId(t.gift_task_id)) return ['查看礼品任务', '/pages/gifts/index?id=' + t.gift_task_id];
+  if (phone && customer) return ['记录电话跟进', '/pages/contact/index?id=' + customer + '&channel=phone&scene=event&phoneTaskId=' + phone];
+  if (item.topic === 'team_due') return ['团队进度', '/pages/tasks/index?role=advisor' +
+    (/^\d{4}-\d{2}-\d{2}$/.test(t.date) ? '&date=' + t.date : '')];
+  if (recordId(t.broadcast_id)) return ['发送明细', '/pages/broadcast-task/index?ids=' + t.broadcast_id];
+  if (recordId(t.review_year)) return ['年度复核', '/pages/service-tasks/index?mode=review&year=' + t.review_year];
+  if (recordId(t.appointment_id)) {
+    const mode = item.topic === 'appointment_cancelled' ? '&mode=past' : item.topic === 'appointment_overdue' ? '&mode=due' : '';
+    return ['查看预约', '/pages/service-tasks/index?appointment=' + t.appointment_id + mode];
+  }
+  if (item.topic === 'event_changed' && recordId(t.event_id) && customer) {
+    return ['报名详情', '/pages/event-guest/index?eventId=' + t.event_id + '&guestId=' + customer];
+  }
+  if (!customer && t.round && ['event_phone', 'journey_contact'].includes(item.topic)) {
+    return ['电话待办', '/pages/tasks/index?scope=open&kind=phone'];
+  }
+}
+
 function noticeAction(item) {
+  const link = taskLink(item);
+  if (link) return link[0];
   if (item.gift_task_id || item.kind === 'gift') return '查看礼品任务';
   if (item.topic === 'event_phone' || item.topic === 'journey_contact') return item.customer_id ? '联系客户' : '查看活动';
   if (item.kind === 'booking' && item.customer_id) return '查看预约';
@@ -19,6 +44,8 @@ function noticeAction(item) {
 }
 
 function destination(item) {
+  const link = taskLink(item);
+  if (link) return link[1];
   const id = item.customer_id;
   if (item.gift_task_id || item.kind === 'gift') {
     return item.gift_task_id ? '/pages/gifts/index?id=' + item.gift_task_id : giftTab;
@@ -47,6 +74,9 @@ async function openNotice(event) {
           url,
           success: result => {
             if (url === noticeDetail) result?.eventChannel?.emit('notice', item);
+            if (url.startsWith('/pages/contact/') && !item.target?.phone_task_id && item.target?.round) {
+              result?.eventChannel?.emit('phoneNotice', item.target);
+            }
             if (inbox && !switchTab) this.returningFromNotice = true;
             resolve();
           },

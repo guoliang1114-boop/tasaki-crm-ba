@@ -12,12 +12,19 @@
       <view wx:if="{{detail.instructions}}">{{detail.instructions}}</view>
       <progress percent="{{detail.percent}}" activeColor="#426357" stroke-width="4"/>
       <view>已送 {{detail.delivered}} / {{detail.quantity}}　待送 {{detail.chosen}}　剩余 {{detail.remaining}}</view>
+      <view class="muted" wx:if="{{detail.lost}}">错赠占用 {{detail.lost}} 份</view>
+      <view class="muted" wx:if="{{detail.stock}}">到货 {{detail.stock.received}} · 可预留 {{detail.stock.available}} · 待到货 {{detail.stock.waiting}}</view>
+      <navigator wx:if="{{manager && !demo && (detail.selection || detail.state === 'active' || detail.unassigned_candidates)}}" class="row" url="/pages/gift-admin/index?id={{detail.id}}">
+        <view class="row-grow">门店赠礼管理<view wx:if="{{detail.unassigned_candidates}}" class="muted">待指派 {{detail.unassigned_candidates}} 位客户</view></view>
+        <text class="text-link">{{detail.selection ? '库存与审批' : '管理'}} ›</text>
+      </navigator>
     </view>
     <view class="panel" wx:if="{{manager && detail.state !== 'ended'}}">
       <view class="heading">分配给 SA · 未分配 {{unshared}} 份</view>
+      <view wx:if="{{detail.allocation_due}}" class="muted">分配截止 {{detail.allocation_due}}</view>
       <view class="row" wx:for="{{team}}" wx:key="id"><view class="row-grow">{{item.name}}
-        <view class="muted">待送 {{item.chosen}}　已送 {{item.delivered}}</view></view>
-        <button size="mini" class="button compact" data-id="{{item.id}}" data-delta="-1" disabled="{{busy || !item.working || item.draft <= item.chosen + item.delivered}}" bindtap="step">−</button>
+        <view class="muted">待送 {{item.chosen}}　已送 {{item.delivered}}<text wx:if="{{item.lost}}">　错赠 {{item.lost}}</text></view></view>
+        <button size="mini" class="button compact" data-id="{{item.id}}" data-delta="-1" disabled="{{busy || !item.working || item.draft <= item.used}}" bindtap="step">−</button>
         <input class="input amount" type="number" disabled="{{busy || !item.working}}" value="{{item.draft}}" data-id="{{item.id}}" bindinput="amount"/>
         <button size="mini" class="button compact" data-id="{{item.id}}" data-delta="1" disabled="{{busy || !item.working || unshared <= 0}}" bindtap="step">＋</button>
       </view>
@@ -41,8 +48,9 @@
       <view class="muted" wx:if="{{!rows.length && !busy}}">暂无匹配客户。</view>
       <view wx:for="{{rows}}" wx:key="id" class="row">
         <view class="row-grow">{{item.name}}　{{item.level || ''}}<view class="muted">最近消费 {{item.last}}</view>
+          <view wx:if="{{item.preferencesLabel}}" class="muted">偏好 {{item.preferencesLabel}}</view>
           <view wx:if="{{item.gifts_12m.length}}" style="color:#916a29">近一年收过 {{item.gifts_12m.length}} 份礼品</view></view>
-        <text wx:if="{{item.chosen}}">已选</text>
+        <text wx:if="{{item.chosen}}">{{item.chosen === 'lost' ? '错赠 · 联系店长' : '已选'}}</text>
         <checkbox wx:else color="#35755e" checked="{{item.picked}}" data-id="{{item.id}}" disabled="{{busy || (!item.picked && selected.length >= limit)}}" bindtap="togglePick"/>
       </view>
       <view class="pager" wx:if="{{more || page > 1}}">

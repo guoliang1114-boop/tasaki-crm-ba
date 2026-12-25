@@ -58,7 +58,7 @@ Page({
       const team = staff.map((person) => {
         const previous = draft.find((entry) => entry.id === person.id);
         const changed = previous && previous.draft !== String(previous.quantity);
-        return { ...person, draft: changed ? previous.draft : String(person.quantity) };
+        return { ...person, used: person.chosen + person.delivered + (person.lost || 0), draft: changed ? previous.draft : String(person.quantity) };
       });
       const unshared = task.unshared - team.reduce((sum, person) => sum + Number(person.draft) - person.quantity, 0);
       this.setData({ team, unshared });
@@ -80,6 +80,7 @@ Page({
     this.setData({
       rows: result.customers.map((r) => ({
         ...r,
+        preferencesLabel: (r.preferences || []).join(' · '),
         picked: this.data.selected.includes(r.id),
         last: r.last_purchase_at?.slice(0, 10) || '—',
       })),
@@ -135,7 +136,7 @@ Page({
       let total = 0;
       for (const p of this.data.team) {
         const n = Number(p.draft);
-        if (!/^\d+$/.test(p.draft) || n < p.chosen + p.delivered) throw new Error('请检查 ' + p.name + ' 的分配数量。');
+        if (!/^\d+$/.test(p.draft) || n < p.used) throw new Error('请检查 ' + p.name + ' 的分配数量。');
         total += n;
         if (n !== p.quantity) allocations.push({ staff_id: p.id, quantity: n });
       }

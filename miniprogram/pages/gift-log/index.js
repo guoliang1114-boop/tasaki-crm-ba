@@ -26,7 +26,7 @@ Page({
           title: row.customer_name + ' · 已送出 ' + task.gift + ' 1份',
           operator: row.staff,
         }));
-      this.setData({ name: task.name, rows: this.entries.slice(0, pageSize) });
+      this.setData({ managerTask: task.unshared != null && task.selection ? task.id : null, name: task.name, rows: this.entries.slice(0, pageSize) });
     } catch (error) {
       const unavailable = [403, 404].includes(error.status);
       this.setData({ unavailable, error: unavailable ? '礼品任务已不可见。' : '暂时无法读取操作日志。' });

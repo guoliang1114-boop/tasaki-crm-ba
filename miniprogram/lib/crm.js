@@ -37,7 +37,24 @@ const messages = {
   already_chosen: '该客户在本次任务中已被选中。',
   already_delivered: '礼品已送出，无法取消选择。',
   over_allocated: '分配数量超过门店额度。',
-  below_used: '分配数量不能低于已选及已送数量之和。',
+  below_used: '分配数量不能低于已选、已送及错赠占用之和。',
+  insufficient_stock: '门店可用库存不足，请核对到货及预留数量。',
+  difference_reason: '请填写盘点或到货差异原因。',
+  batch_conflict: '该单号已使用，请核对原单内容。',
+  already_assigned: '客户已有归属，请刷新后查看。',
+  case_closed: '此申请已处理，请刷新流水。',
+  review_pending: '赠礼正在复核，暂不能操作。',
+  physical_check_required: '请先核实实物在店。',
+  invalid_giving_state: '赠礼状态已变化，请刷新查看。',
+  appointment_changed: '预约已变更或已到预约时间，请刷新查看。',
+  appointment_cancelled: '预约已取消，请刷新查看。',
+  appointment_completed: '预约已完成，请刷新查看。',
+  appointment_not_started: '尚未到可登记的时间。',
+  already_confirmed: '本次预约已确认，请刷新查看。',
+  already_decided: '已完成年度复核，请刷新查看。',
+  call_not_pending: '电话任务已完成或失效，请返回任务中心核对。',
+  contact_blocked: '当前客户不可联系，请返回任务中心核对。',
+  ba_path_not_allowed: 'CRM 尚未开放该小程序接口。',
   notes_full: '客户备注累计不能超过 2000 字，请先在 CRM 整理已有备注。',
   invalid_member_code: '会员码无效，请扫描顾客的会员码。',
   member_not_visible: '客户不在当前服务范围，请核对。',
@@ -118,6 +135,9 @@ function api(path, options = {}) {
         }
         if (path.endsWith('/enroll/') && [400, 409].includes(status) && typeof body?.detail === 'string') {
           return reject(new Error(body.detail));
+        }
+        if (status === 404 && typeof body === 'string' && /^ba\/mini\/materials\/\d+\/broadcasts\//.test(path)) {
+          return reject(Object.assign(new Error('CRM 尚未开放小程序素材群发接口。'), { status }));
         }
         const code = body && body.code;
         const fallback = {

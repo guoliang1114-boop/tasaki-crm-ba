@@ -1370,3 +1370,298 @@ test('报名遇到席位变化刷新选项，保留补报名原因并要求重�
   assert.equal(customer.data.eventReason, '客户电话确认');
   assert.match(customer.data.eventError, /已刷新/);
 });
+
+const tapData = dataset => ({ currentTarget: { dataset } });
+const submitForm = value => ({ detail: { value } });
+
+// Exercise the native page definitions and request wrapper, including Bearer auth.
+async function taskRuntime(handler) {
+  const env = await advisorRuntime();
+  env.wx.getRandomValues = ({ success }) => success({ randomValues: new Uint8Array(16).buffer });
+  env.wx.request = ({ url, method, header, data, success }) => {
+    assert.equal(header.Authorization, 'Bearer test-session');
+    const path = url.split('/api/')[1];
+    const response = handler(path, method, data);
+    assert.ok(response, '未预期的请求 ' + path);
+    success({ statusCode: response.statusCode || 200, data: response.body || response });
+  };
+  return env;
+}
+
+const taskSummary = { total: 2, completed: 1, pending: 1, overdue: 0, failed: 0 };
+const taskResponse = results => ({ results, page: 1, page_size: 20, summary: taskSummary, count: results.length,
+  groups: [{ staff_id: 7, name: 'SA 7', ...taskSummary }] });
+
+test('任务路径未开放时独立提示，工作台仍显示活动、通知和客户统计', async () => {
+  const { page } = await taskRuntime(path => {
+    if (path.startsWith('tasks/')) return { statusCode: 403, code: 'ba_path_not_allowed' };
+    if (path.startsWith('ba/mini/tasks/')) return { statusCode: 404, body: 'missing' };
+    if (path.startsWith('dashboard/')) return { customers: 12 };
+    if (path.startsWith('ba/mini/notices/')) return { unread: 3 };
+    if (path.startsWith('campaigns/')) return [{ id: 5, status: 'open', guests: [{ id: 1, name: '陈', status: 'invited' }] }];
+    return { user: { role: 'advisor' } };
+  });
+  const home = await page('workbench');
+  assert.equal(home.data.stats.customers, 12);
+  assert.equal(home.data.taskCount, 1);
+  assert.equal(home.data.unread, 3);
+  assert.equal(home.data.summary, null);
+  assert.match(home.data.boardError, /尚未开放/);
+});
+
+test('SA 电话待办保留轮次，跟进携带任务与下次约定，普通跟进不复用这些字段', async () => {
+  const saved = [];
+  const { page } = await taskRuntime((path, method, data) => {
+    if (path === 'ba/mini/auth/session/') return { user: { role: 'advisor' } };
+    if (path.startsWith('tasks/')) return taskResponse([{ key: 'phone:51', kind: 'phone', status: 'pending',
+      target: { phone_task_id: 51, customer_id: 9, event_id: 4, invitation_id: 3, round: 'A' } }]);
+    if (method === 'POST') { saved.push({ path, data }); return { id: 1 }; }
+    if (path === 'customers/9/') return { id: 9, name: '李' };
+    if (path === 'campaigns/advisor-events/') return [];
+    return { timeline: [], scripts: [] };
+  });
+  const board = await page('tasks', { scope: 'open', kind: 'phone' });
+  assert.equal(board.data.summary.pending, 1);
+  assert.equal(board.data.labels.includes('年度复核'), false);
+  const query = Object.fromEntries(new URLSearchParams(board.data.rows[0].url.split('?')[1]));
+  const p = await page('contact', query);
+  p.chooseChannel(tapData({ channel: 0 }));
+  p.editNote(submitForm('电话已接通'));
+  p.nextDate(submitForm('2027-01-15'));
+  p.nextNote(submitForm('  确认到店时间 '));
+  await p.save();
+  assert.equal(saved[0].path, 'customers/9/follow-ups/');
+  assert.equal(saved[0].data.channel, 'phone');
+  assert.equal(saved[0].data.phone_task_id, 51);
+  assert.equal(saved[0].data.next_contact_on, '2027-01-15');
+  assert.equal(saved[0].data.next_contact_note, '确认到店时间');
+  p.editNote(submitForm('普通跟进'));
+  await p.save();
+  assert.deepEqual(Object.keys(saved[1].data).sort(), ['channel', 'note', 'request_id']);
+  const notice = await page('contact', { id: '9', channel: 'phone' });
+  await notice.matchPhone({ round: 'B', invitation_id: 3, event_id: 4 });
+  assert.ok(!notice.data.phoneTaskId);
+  await notice.matchPhone({ round: 'A', invitation_id: 3, event_id: 4 });
+  assert.equal(notice.data.phoneTaskId, 51);
+});
+
+test('店长按人员筛选，团队电话任务不可代办，无归属预约按时段提交确认，复核保留原因', async () => {
+  const calls = [];
+  const { page } = await taskRuntime((path, method, data) => {
+    calls.push({ path, method, data });
+    if (path === 'ba/mini/auth/session/') return { user: { role: 'manager' } };
+    if (method === 'POST') return { id: 1 };
+    return taskResponse([
+      { key: 'phone:4', kind: 'phone', staff_id: 7, target: { customer_id: 9, phone_task_id: 4 } },
+      { key: 'confirm:3', kind: 'unowned', target: { appointment_id: 3, slot_id: 8 }, progress: { phase: 'confirm', actionable: true } },
+      { key: 'review:1', kind: 'review', target: { review_id: 1 }, progress: { decision: 'pending' } },
+      { key: 'review:2', kind: 'review', target: { review_id: 2 }, progress: { decision: 'applied' } },
+    ]);
+  });
+  const p = await page('tasks');
+  assert.equal(p.data.rows[0].owner, 'SA 7');
+  assert.doesNotMatch(p.data.rows[0].url, /phoneTaskId/);
+  assert.equal(p.data.rows[3].canReview, false);
+  p.edit(tapData({ key: 'confirm:3' }));
+  p.choose(tapData({ result: 'unreachable' }));
+  await p.submit();
+  p.edit(tapData({ key: 'review:1' }));
+  p.note(submitForm('客户已预约'));
+  await p.submit();
+  assert.deepEqual(calls.filter(r => r.method === 'POST'), [
+    { path: 'bookings/appointments/3/confirm-contact/', method: 'POST', data: { slot_id: 8, result: 'unreachable', note: '' } },
+    { path: 'tiers/reviews/1/keep/', method: 'POST', data: { reason: '客户已预约' } },
+  ]);
+  await p.change(tapData({ filter: 'staff', value: 7 }));
+  assert.match(calls.at(-1).path, /staff_id=7/);
+  await p.change(tapData({ filter: 'scope', value: 'open' }));
+  assert.doesNotMatch(calls.at(-1).path, /date=/);
+});
+
+test('预约办理按后端允许的操作提交，保养留店和未到店分别回写', async () => {
+  const writes = [];
+  const { page } = await taskRuntime((path, method, data) => {
+    if (method === 'POST') { writes.push([path, data]); return { id: 1 }; }
+    return { appointments: [{ id: 5, service: 'repair', customer: { name: '陈' }, can_complete: true, can_no_show: true },
+      { id: 6, can_no_show: false, customer: { name: '王' } }] };
+  });
+  const p = await page('service-tasks', { mode: 'due' });
+  p.edit(tapData({ id: 6, action: 'no-show' }));
+  await p.submit(submitForm({}));
+  p.edit(tapData({ id: 5, action: 'complete' }));
+  await p.submit(submitForm({ leave: true, item: '戒指' }));
+  p.edit(tapData({ id: 5, action: 'no-show' }));
+  await p.submit(submitForm({}));
+  assert.deepEqual(writes, [
+    ['ba/mini/appointments/5/complete/', { item_name: '戒指', finished: false }],
+    ['ba/mini/appointments/5/no-show/', {}],
+  ]);
+});
+
+test('通知定位指定业务，群发详情可切换同一批次多条消息', async () => {
+  const { page, routes } = await taskRuntime(path => path.includes('broadcasts/')
+    ? { results: [{ customer_id: 12, status: 'limited' }], page_size: 50, count: 1 }
+    : { notices: [] });
+  const inbox = await page('notices');
+  for (const [target, url] of [
+    [{ phone_task_id: 9 }, 'contact/index?id=4&channel=phone&scene=event&phoneTaskId=9'],
+    [{ broadcast_id: 3 }, 'broadcast-task/index?ids=3'],
+    [{ appointment_id: 7 }, 'service-tasks/index?appointment=7'],
+    [{ review_year: 2026 }, 'service-tasks/index?mode=review&year=2026'],
+  ]) {
+    await inbox.openNotice(tapData({ item: { id: 1, read: true, target, customer_id: 4 } }));
+    assert.equal(routes.pop(), '/pages/' + url);
+  }
+  const p = await page('broadcast-task', { ids: '3,4' });
+  await p.change({ currentTarget: { dataset: {} }, detail: { value: 1 } });
+  assert.equal(p.data.index, 1);
+  assert.equal(p.data.rows[0].label, '已达限额');
+});
+
+async function giftRuntime(overrides = {}) {
+  const writes = [];
+  const env = await taskRuntime((path, method, data) => {
+    if (method === 'POST' || method === 'PUT') {
+      writes.push([path, data]);
+      return { state: 'done' };
+    }
+    if (path.endsWith('allocations/')) return { staff: [
+      { id: 7, name: '陈', working: true, quantity: 4, chosen: 1, delivered: 1, lost: 1 },
+      { id: 8, name: '李', working: false, quantity: 0, chosen: 0, delivered: 0 },
+    ] };
+    if (path.endsWith('unassigned/')) return { customers: [{ id: 39, name: '刘' }] };
+    if (path.endsWith('stock/')) return {
+      stores: [{ quantity: 5, available: 1, received: 2 }],
+      actions: [{ id: 13, kind: 'cancel', state: 'pending' }, { id: 14, kind: 'wrong', state: 'approved' },
+        { id: 15, kind: 'replace', parent: 14, state: 'done' }],
+    };
+    if (path.startsWith('customers/?')) return { results: [{ id: 41, name: '刘', phone: '00000001234' }] };
+    return { id: 2, name: '新年', unshared: 1, quantity: 5, selection: 'segment', state: 'active',
+      givings: [{ id: 12, customer_name: '林', customer_id: 32, delivered_at: '2026-01-01T00:00:00Z' }], ...overrides };
+  });
+  return { ...env, writes };
+}
+
+test('店长分配计入损耗，指派只使用在岗 SA，店员不可进入库存操作', async () => {
+  const { page, writes } = await giftRuntime();
+  const gifts = await page('gifts', { id: 2 });
+  gifts.amount({ currentTarget: { dataset: { id: 7 } }, detail: { value: '2' } });
+  await gifts.allocate();
+  assert.match(gifts.data.error, /分配数量/);
+  const p = await page('gift-admin', { id: 2, tab: 'assign' });
+  assert.deepEqual(p.data.staff.map(r => r.id), [7]);
+  await p.assign({ currentTarget: { dataset: { id: 39 } }, detail: { value: 0 } });
+  assert.deepEqual(writes, [['ba/mini/gifts/2/unassigned/', { customer_id: 39, staff_id: 7 }]]);
+  const advisor = await giftRuntime({ unshared: undefined });
+  await assert.rejects(advisor.page('gift-admin', { id: 2 }), /仅店长/);
+  assert.deepEqual(advisor.writes, []);
+});
+
+test('门店登记到货、库存下限、审批和实物收回按单据及申请编号提交', async () => {
+  const { page, writes } = await giftRuntime();
+  const p = await page('gift-admin', { id: '2' });
+  p.edit(tapData({ kind: 'adjust' }));
+  await p.submit(submitForm({ quantity: '-2', reference: 'A', reason: '盘点' }));
+  assert.match(p.data.error, /库存/);
+  await p.submit(submitForm({ quantity: '-1', reference: 'A', reason: '盘点' }));
+  p.edit(tapData({ kind: 'receipt' }));
+  await p.submit(submitForm({ quantity: '2', reference: 'B' }));
+  assert.match(p.data.error, /差异/);
+  await p.submit(submitForm({ quantity: '3', reference: 'B' }));
+  await p.switchTab(tapData({ tab: 'log' }));
+  p.pending();
+  assert.deepEqual(p.data.rows.map(r => r.choices), [['approve','reject'], ['return']]);
+  p.edit(tapData({ kind: 'approve', id: 13 }));
+  await p.submit(submitForm({ reason: '同意' }));
+  p.edit(tapData({ kind: 'return', id: 14 }));
+  await p.submit(submitForm({ reason: '已收回' }));
+  assert.match(p.data.error, /实物/);
+  await p.submit(submitForm({ reason: '已收回', checked: true }));
+  assert.deepEqual(writes, [
+    ['ba/mini/gifts/2/receipts/', { kind: 'adjust', reference: 'A', reason: '盘点', quantity: -1 }],
+    ['ba/mini/gifts/2/receipts/', { kind: 'receipt', reference: 'B', reason: '', quantity: 3 }],
+    ['ba/mini/gifts/2/exceptions/13/', { action: 'approve', reason: '同意' }],
+    ['ba/mini/gifts/2/exceptions/14/', { action: 'return', reason: '已收回', accepted: true }],
+  ]);
+});
+
+test('新任务撤销和纠错经过异常接口，历史任务仍走原撤销接口', async () => {
+  const { page, writes } = await giftRuntime();
+  const p = await page('gift-admin', { id: 2, tab: 'sent' });
+  p.edit(tapData({ kind: 'undo', id: 12 }));
+  await p.submit(submitForm({ reason: '误点', checked: true }));
+  p.edit(tapData({ kind: 'correct', id: 12 }));
+  p.keyword(submitForm('1234'));
+  await p.search();
+  p.select(tapData({ id: 41 }));
+  await p.submit(submitForm({ reason: '更正' }));
+  assert.deepEqual(writes, [
+    ['ba/mini/gifts/2/givings/12/exceptions/', { kind: 'undo', reason: '误点', in_store: true }],
+    ['ba/mini/gifts/2/givings/12/exceptions/', { kind: 'correct', reason: '更正', customer_id: 41 }],
+  ]);
+  const legacy = await giftRuntime({ selection: '' });
+  const old = await legacy.page('gift-admin', { id: 2 });
+  assert.deepEqual(old.data.tabs, ['sent']);
+  old.edit(tapData({ kind: 'undo', id: 12 }));
+  await old.submit(submitForm({}));
+  assert.deepEqual(legacy.writes, [['ba/mini/gifts/2/givings/12/undo/', {}]]);
+});
+
+test('仅路径未开放时使用小程序路由，保级写入不重复，业务拒绝不改用其他路径', async () => {
+  const seen = [];
+  const { page } = await taskRuntime((path, method) => {
+    seen.push(path);
+    if (method === 'POST') return { statusCode: 403, code: 'forbidden' };
+    if (path.startsWith('tiers/')) return { statusCode: 403, code: 'ba_path_not_allowed' };
+    return { results: [{ id: 47, year: 2026, status: 'pending', customer: { name: '李' } }] };
+  });
+  const p = await page('service-tasks', { mode: 'review', year: '2026' });
+  p.edit(tapData({ action: 'keep', id: 47 }));
+  await p.submit(submitForm({ reason: '回店' }));
+  assert.deepEqual(seen, [
+    'tiers/reviews/?status=pending&page=1', 'ba/mini/tiers/reviews/?status=pending&page=1',
+    'ba/mini/tiers/reviews/47/keep/',
+  ]);
+  assert.match(p.data.error, /权限/);
+  assert.equal(p.data.editing, 47);
+});
+
+test('旧电话通知跨页定位同轮次，不把其他轮次的任务作为本次跟进', async () => {
+  const { page } = await taskRuntime(path => {
+    if (path === 'customers/9/') return { id: 9, name: '李' };
+    if (path.startsWith('tasks/')) {
+      const second = path.includes('&page=2');
+      const target = { customer_id: 9, round: second ? 'A' : 'B', event_id: 1, invitation_id: 3, phone_task_id: second ? 52 : 36 };
+      return { ...taskResponse([{ target }]), count: 2, page_size: 1 };
+    }
+    return { scripts: [], timeline: [] };
+  });
+  const p = await page('contact', { id: '9', channel: 'phone' });
+  await p.matchPhone({ round: 'A', event_id: 1, invitation_id: 3 });
+  assert.equal(p.data.phoneTaskId, 52);
+});
+
+test('错赠须上报，获批后才允许补送，不重复处理已收回的实物', async () => {
+  const { page, writes } = await giftRuntime();
+  const p = await page('gift-admin', { id: 2, tab: 'sent' });
+  p.edit(tapData({ kind: 'wrong', id: 12 }));
+  await p.submit(submitForm({ reason: '送错' }));
+  const api = p.api;
+  p.api = async (path, options) => path.endsWith('/stock/') ? {
+    stores: [], actions: [
+      { id: 17, kind: 'wrong', state: 'pending' },
+      { id: 18, kind: 'wrong', state: 'approved' },
+      { id: 19, kind: 'return', parent: 18, state: 'done' },
+    ],
+  } : api(path, options);
+  await p.switchTab(tapData({ tab: 'log' }));
+  p.edit(tapData({ kind: 'approve', id: 17 }));
+  assert.equal(p.data.editing, '');
+  assert.deepEqual(p.data.rows[1].choices, ['replace']);
+  p.edit(tapData({ kind: 'replace', id: 18 }));
+  await p.submit(submitForm({ reason: '补送' }));
+  assert.deepEqual(writes, [
+    ['ba/mini/gifts/2/givings/12/exceptions/', { kind: 'wrong', reason: '送错' }],
+    ['ba/mini/gifts/2/exceptions/18/', { action: 'replace', reason: '补送' }],
+  ]);
+});

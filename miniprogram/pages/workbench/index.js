@@ -1,7 +1,19 @@
+const { board } = require('../../lib/tasks');
 const { openWorkspace } = require('../../lib/crm');
 const { eventDate } = require('../../lib/presentation');
 
 Page({
+  async loadBoard() {
+    if (this.demoSession) return;
+    const request = this.boardRequest = Symbol();
+    this.setData({ boardError: '', summary: null });
+    try {
+      const { summary } = await board(this.api, { scope: 'day', page_size: 1 });
+      if (request === this.boardRequest) this.setData({ summary });
+    } catch (e) {
+      if (request === this.boardRequest) this.setData({ boardError: e.message });
+    }
+  },
   async loadNotices() {
     if (this.demoSession) return;
     this.setData({ noticeError: '' });
@@ -20,6 +32,7 @@ Page({
   async load() {
     this.setData({ loading: true, error: '', date: eventDate(new Date().toISOString()).slice(0, 10) });
     const notices = this.loadNotices();
+    const tasksReady = this.loadBoard();
     const [session, counts, activities] = await Promise.allSettled([
       this.api('ba/mini/auth/session/'),
       this.api('dashboard/?include=created_this_month'),
@@ -50,6 +63,6 @@ Page({
     const failed = [session, counts, activities].find((result) => result.status === 'rejected');
     if (failed) changes.error = failed.reason.message;
     this.setData(changes);
-    await notices;
+    await Promise.all([notices, tasksReady]);
   },
 });

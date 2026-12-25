@@ -2,6 +2,7 @@
   <view class="panel" wx:if="{{name}}">
     <view class="heading">{{name}}</view>
     <view class="muted">发放记录 · 时间倒序 · 北京时间</view>
+    <navigator class="text-link field" wx:if="{{managerTask && !demo}}" url="/pages/gift-admin/index?id={{managerTask}}&tab=log">查看门店库存流水与审批 ›</navigator>
   </view>
   <view wx:if="{{loading}}" class="feedback neutral">正在加载操作日志…</view>
   <block wx:elif="{{error}}">

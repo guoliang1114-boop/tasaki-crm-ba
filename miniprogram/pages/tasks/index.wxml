@@ -1,0 +1,66 @@
+<view class="page">
+  <view class="actions">
+    <navigator class="button" url="/pages/service-tasks/index">预约办理</navigator>
+    <navigator class="button" url="/pages/service-tasks/index?mode=contact">到期联系</navigator>
+    <navigator wx:if="{{manager}}" class="button" url="/pages/service-tasks/index?mode=review">年度复核</navigator>
+  </view>
+  <view class="panel field">
+    <view class="section-head">
+      <view class="heading">{{team ? '团队任务' : manager ? '门店任务' : '我的任务'}}</view>
+      <button wx:if="{{manager}}" size="mini" class="button compact" data-filter="team" bindtap="change">{{team ? '全店' : '只看 SA'}}</button>
+    </view>
+    <view class="choices">
+      <button size="mini" class="tab {{scope === 'day' ? 'active' : ''}}" data-filter="scope" data-value="day" bindtap="change">今日到期</button>
+      <button size="mini" class="tab {{scope === 'open' ? 'active' : ''}}" data-filter="scope" data-value="open" bindtap="change">全部待办</button>
+      <picker range="{{labels}}" value="{{kindIndex || 0}}" data-filter="kind" bindchange="change" disabled="{{busy || editing}}">
+        <view class="tab">{{labels[kindIndex || 0]}} ▾</view>
+      </picker>
+    </view>
+    <view wx:if="{{summary}}" class="muted field">{{scope === 'day' ? date : '跨日期'}} · 共 {{summary.total}} 项</view>
+    <view class="choices" wx:if="{{summary}}">
+      <block wx:for="{{states}}" wx:key="key">
+        <button wx:if="{{scope === 'day' || item.key !== 'completed'}}" size="mini" class="tab {{status === item.key ? 'active' : ''}}" data-filter="status" data-value="{{item.key}}" bindtap="change">{{item.label}} {{summary[item.key]}}</button>
+      </block>
+    </view>
+    <block wx:if="{{manager}}">
+      <button wx:if="{{staff}}" size="mini" class="button compact field" data-filter="staff" bindtap="change">清除人员筛选</button>
+      <view class="row" wx:for="{{groups}}" wx:key="staff_id">
+        <view class="row-grow">{{item.name}}<view class="muted">完成 {{item.completed}} / {{item.total}} · 超期 {{item.overdue}} · 异常 {{item.failed}}</view></view>
+        <button wx:if="{{item.staff_id && !staff}}" size="mini" class="button compact" bindtap="change" data-filter="staff" data-value="{{item.staff_id}}">筛选</button>
+      </view>
+    </block>
+  </view>
+  <view wx:if="{{appointment}}" class="feedback neutral" data-filter="clear" bindtap="change">预约 #{{appointment}} · 取消筛选</view>
+  <view wx:if="{{message}}" class="feedback">{{message}}</view>
+  <view wx:if="{{error && !editing}}" class="feedback error" bindtap="onShow">{{error}} 点此重试</view>
+  <view wx:if="{{busy && !editing}}" class="feedback neutral">正在加载任务…</view>
+  <view wx:elif="{{!error && !rows.length}}" class="feedback neutral">{{appointment && more ? '当前页未找到该预约，请查看下一页。' : '当前条件下暂无任务。'}}</view>
+  <view wx:for="{{rows}}" wx:key="key" class="panel">
+    <view class="section-head"><text class="heading">{{item.action}}</text><text class="badge">{{item.state}}</text></view>
+    <view>{{item.title}} {{item.owner}}</view>
+    <view class="muted">{{item.detail}}</view>
+    <view class="muted">截止 {{item.date}}</view>
+    <view wx:if="{{item.target.appointment_id}}" class="muted">预约 #{{item.target.appointment_id}}</view>
+    <view class="actions" wx:if="{{!editing}}">
+      <navigator wx:if="{{item.url}}" class="button" url="{{item.url}}">{{item.kind === 'phone' && !manager && item.status !== 'completed' ? '记录电话跟进' : '查看详情'}}</navigator>
+      <navigator wx:if="{{item.outcomeId}}" class="button primary" url="/pages/service-tasks/index?mode=due&appointment={{item.outcomeId}}">到店结果</navigator>
+      <button wx:if="{{item.canConfirm || item.canReview}}" class="button primary" data-key="{{item.key}}" bindtap="edit">{{item.canReview ? '保留等级' : '到店确认'}}</button>
+    </view>
+    <view wx:if="{{editing === item.key}}" class="field">
+      <view class="choices" wx:if="{{item.canConfirm}}">
+        <button size="mini" wx:for="{{options}}" wx:key="key" class="tab {{result === item.key ? 'active' : ''}}" data-result="{{item.key}}" bindtap="choose">{{item.label}}</button>
+      </view>
+      <textarea class="textarea field" value="{{note}}" bindinput="note" maxlength="300" placeholder="{{item.canReview ? '请填写保级理由' : '联系备注（选填）'}}" />
+      <view wx:if="{{error}}" class="feedback error">{{error}}</view>
+      <view class="actions">
+        <button class="button" bindtap="edit" disabled="{{busy}}">取消</button>
+        <button class="button primary" bindtap="submit" disabled="{{busy || (item.canReview ? !note : !result)}}">提交</button>
+      </view>
+    </view>
+  </view>
+  <view class="pager" wx:if="{{!editing && (page > 1 || more)}}">
+    <button class="button compact pager-button" size="mini" disabled="{{busy || page === 1}}" data-filter="page" data-value="-1" bindtap="change">上一页</button>
+    <text class="pager-number">第 {{page}} 页</text>
+    <button class="button compact pager-button" size="mini" disabled="{{busy || !more}}" data-filter="page" data-value="1" bindtap="change">下一页</button>
+  </view>
+</view>

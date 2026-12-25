@@ -1,0 +1,92 @@
+<view class="page">
+  <view class="feedback" wx:if="{{message}}">{{message}}</view>
+  <view class="feedback error" wx:if="{{error && !editing}}" bindtap="onShow">{{error}} 点此刷新</view>
+  <view class="feedback neutral" wx:if="{{busy && !editing}}">正在处理…</view>
+  <block wx:if="{{task}}">
+    <view class="panel">
+      <view class="heading">{{task.name}}</view>
+      <view class="muted">{{task.gift}} · 门店额度 {{task.quantity}} 份</view>
+      <view class="choices" wx:if="{{!editing}}">
+        <button wx:for="{{tabs}}" wx:key="*this" size="mini" data-tab="{{item}}" class="tab {{tab === item ? 'active' : ''}}" bindtap="switchTab">{{labels[item]}}</button>
+      </view>
+    </view>
+    <form wx:if="{{editing}}" bindsubmit="submit" class="panel">
+      <view class="heading">{{labels[editing]}}</view>
+      <view wx:if="{{selected}}" class="muted">#{{selected.id}} · {{selected.name || selected.label}} · 客户 #{{selected.customer}}</view>
+      <block wx:if="{{editing === 'receipt' || editing === 'adjust'}}">
+        <input class="input field" name="reference" maxlength="64" placeholder="单据编号，重试请沿用原单号" disabled="{{busy}}"/>
+        <input class="input field" name="quantity" maxlength="8" type="{{editing === 'receipt' ? 'number' : 'text'}}" placeholder="{{editing === 'receipt' ? '本批实收数量' : '调整数量，减少请填写负数'}}" disabled="{{busy}}"/>
+      </block>
+      <block wx:if="{{editing === 'correct'}}">
+        <view class="row">
+          <input class="input row-grow" placeholder="收礼人姓名或手机尾号" bindinput="keyword" bindconfirm="search" disabled="{{busy}}"/>
+          <button class="button compact" size="mini" bindtap="search" disabled="{{busy}}">搜索</button>
+        </view>
+        <view wx:for="{{matches}}" wx:key="id" class="row" data-id="{{item.id}}" bindtap="select">
+          <text>{{item.name}} #{{item.id}} · {{item.tail}}</text><text class="badge">{{item.id === target.id ? '已选' : '选择'}}</text>
+        </view>
+      </block>
+      <view class="section-head field" wx:if="{{task.selection && (editing === 'undo' || editing === 'return')}}">已验收实物并确认在店<switch name="checked" disabled="{{busy}}"/></view>
+      <view class="muted field" wx:if="{{editing === 'replace'}}">补送将另占一份额度和库存，需另行登记送出。</view>
+      <textarea wx:if="{{task.selection}}" class="textarea field" name="reason" maxlength="300" placeholder="{{editing === 'receipt' ? '分批或差异到货须填写说明' : '请填写原因或审批意见'}}" disabled="{{busy}}"/>
+      <view class="feedback error" wx:if="{{error}}">{{error}}</view>
+      <view class="actions">
+        <button class="button" bindtap="edit" disabled="{{busy}}">取消</button>
+        <button class="button primary" form-type="submit" disabled="{{busy}}" loading="{{busy}}">确认提交</button>
+      </view>
+    </form>
+    <block wx:else>
+      <view class="panel" wx:if="{{tab === 'stock' && stock}}">
+        <view class="heading">本店库存 · {{stock.store}}</view>
+        <view class="stats field">
+          <view class="stat"><view class="metric">{{stock.received}}</view>累计到货</view>
+          <view class="stat"><view class="metric">{{stock.on_hand}}</view>在手</view>
+          <view class="stat"><view class="metric">{{stock.available}}</view>可预留</view>
+        </view>
+        <view class="muted field">预留 {{stock.reserved}} · 等待到货 {{stock.waiting}} · 未收回错赠 {{stock.loss}}</view>
+        <view class="actions">
+          <button class="button" data-kind="adjust" bindtap="edit">盘点调整</button>
+          <button class="button primary" wx:if="{{task.state !== 'ended'}}" data-kind="receipt" bindtap="edit">确认到货</button>
+        </view>
+      </view>
+      <block wx:elif="{{tab && tab !== 'stock'}}">
+        <view class="panel" wx:if="{{tab === 'assign'}}">
+          <view class="heading">未分配客户 · {{task.unassigned_candidates}}</view>
+          <view class="muted">指定后将同时变更 CRM 中的客户归属。</view>
+          <view class="row" wx:for="{{rows}}" wx:key="id">
+            <view class="row-grow">{{item.name}} #{{item.id}}</view>
+            <picker range="{{staff}}" range-key="name" data-id="{{item.id}}" disabled="{{busy || !staff.length}}" bindchange="assign">
+              <view class="text-link">{{staff.length ? '指定 SA ›' : '暂无可用 SA'}}</view>
+            </picker>
+          </view>
+        </view>
+        <view wx:if="{{tab === 'log'}}" class="choices">
+          <button class="tab {{pendingOnly ? 'active' : ''}}" size="mini" bindtap="pending" disabled="{{busy}}">{{pendingOnly ? '显示全部流水' : '只看可处理项'}}</button>
+        </view>
+        <view class="feedback neutral" wx:if="{{!rows.length && !busy}}">暂无符合条件的记录。</view>
+        <block wx:if="{{tab !== 'assign'}}">
+          <view class="panel" wx:for="{{rows}}" wx:key="id">
+            <view class="section-head">
+              <text class="heading">{{item.name || item.label}} #{{item.id}}</text>
+              <text wx:if="{{item.state}}" class="badge">{{item.state}}</text>
+            </view>
+            <view class="muted">{{item.date}} · {{item.actor}}</view>
+            <view wx:if="{{item.customer}}">客户 #{{item.customer}} {{item.corrected ? '→ #' + item.corrected : ''}}</view>
+            <view wx:if="{{item.giving}}">赠礼记录 #{{item.giving}}</view>
+            <view wx:if="{{item.quantity}}">库存变化 {{item.quantity}} 份 {{item.reference}}</view>
+            <view wx:if="{{item.reason}}">{{item.reason}}</view>
+            <view wx:if="{{item.reviewer}}" class="muted">{{item.reviewer}} · {{item.reviewed}} · {{item.decision}}</view>
+            <view class="choices" wx:if="{{item.choices.length}}">
+              <button wx:for="{{item.choices}}" wx:for-item="choice" wx:key="*this" size="mini" class="tab" data-kind="{{choice}}" data-id="{{item.id}}" bindtap="edit">{{labels[choice]}}</button>
+            </view>
+          </view>
+        </block>
+        <view class="pager" wx:if="{{more || page > 1}}">
+          <button size="mini" class="button compact pager-button" disabled="{{page === 1}}" data-step="-1" bindtap="turn">上一页</button>
+          <text class="pager-number">第 {{page}} 页</text>
+          <button size="mini" class="button compact pager-button" disabled="{{!more}}" data-step="1" bindtap="turn">下一页</button>
+        </view>
+      </block>
+    </block>
+  </block>
+</view>

@@ -1,0 +1,28 @@
+<view class="page">
+  <picker wx:if="{{ids.length > 1}}" range="{{ids}}" value="{{index}}" bindchange="change" disabled="{{busy}}">
+    <view class="picker">群发 #{{ids[index]}} · 切换消息 ▾</view>
+  </picker>
+  <view wx:if="{{error}}" class="feedback error" bindtap="load">{{error}} 点此重试</view>
+  <view wx:if="{{busy}}" class="feedback neutral">正在加载…</view>
+  <block wx:if="{{detail}}">
+    <view class="panel">
+      <view class="heading">群发 #{{detail.id}} · {{state}}</view>
+      <view>{{detail.content}}</view>
+      <view class="muted field">最近同步 {{sync}}</view>
+      <view class="feedback" wx:if="{{detail.status === 'pending'}}">请在企业微信确认发送。这里展示 CRM 最近同步的结果。</view>
+      <navigator wx:if="{{detail.material_id}}" class="text-link" url="/pages/material-preview/index?id={{detail.material_id}}">查看素材 ›</navigator>
+    </view>
+    <view class="panel">
+      <view class="heading">接收客户 · {{detail.count}}</view>
+      <navigator wx:for="{{rows}}" wx:key="customer_id" class="row" url="/pages/customer/index?id={{item.customer_id}}">
+        <view class="row-grow">{{item.customer_name}}<view wx:if="{{item.sent_at}}" class="muted">{{item.date}}</view></view>
+        <text class="badge">{{item.label}}</text>
+      </navigator>
+    </view>
+    <view class="pager" wx:if="{{more || page > 1}}">
+      <button size="mini" class="button compact pager-button" data-step="-1" disabled="{{page === 1}}" bindtap="change">上一页</button>
+      <text class="pager-number">第 {{page}} 页</text>
+      <button size="mini" class="button compact pager-button" data-step="1" disabled="{{!more}}" bindtap="change">下一页</button>
+    </view>
+  </block>
+</view>

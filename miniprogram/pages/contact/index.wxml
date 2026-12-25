@@ -43,14 +43,26 @@
       <view class="heading">记录跟进</view>
       <view class="field">
         <view class="choices channel-options">
-          <button size="mini" wx:for="{{channels}}" wx:key="value" class="tab {{channel === index ? 'active' : ''}}" data-channel="{{index}}" bindtap="chooseChannel" disabled="{{saving}}" aria-pressed="{{channel === index}}">{{item.label}}</button>
+          <button size="mini" wx:for="{{channels}}" wx:key="value" class="tab {{channel === index ? 'active' : ''}}" data-channel="{{index}}" bindtap="chooseChannel" disabled="{{saving || phoneTaskId || matching}}" aria-pressed="{{channel === index}}">{{item.label}}</button>
         </view>
       </view>
       <view class="field">
         <textarea class="textarea" placeholder="填写本次沟通结果" value="{{note}}" bindinput="editNote" disabled="{{saving}}" maxlength="500" />
       </view>
+      <view wx:if="{{matching}}" class="muted">正在核对电话任务…</view>
+      <view wx:elif="{{phoneTaskId}}" class="feedback">本次记录关联电话任务 #{{phoneTaskId}}</view>
+      <navigator wx:elif="{{unmatched}}" class="feedback neutral" url="/pages/tasks/index?scope=open&kind=phone">未匹配本轮任务，保存仅记录普通跟进。点此查看电话待办。</navigator>
+      <view wx:if="{{!demo}}" class="field">
+        <picker mode="date" value="{{nextDate || today}}" start="{{today}}" end="{{last}}" bindchange="nextDate" disabled="{{saving}}">
+          <view class="picker">下次联系 · {{nextDate || '选择日期（选填）'}}</view>
+        </picker>
+        <block wx:if="{{nextDate}}">
+          <input class="input field" placeholder="下次联系事项（选填）" value="{{nextNote}}" maxlength="200" bindinput="nextNote" disabled="{{saving}}"/>
+          <button class="button compact" size="mini" bindtap="clearNext" disabled="{{saving}}">清除约定</button>
+        </block>
+      </view>
       <view wx:if="{{error}}" class="feedback error field">{{error}}</view>
-      <button class="button primary follow-up-save" bindtap="save" disabled="{{saving}}" loading="{{saving}}">保存跟进</button>
+      <button class="button primary follow-up-save" bindtap="save" disabled="{{saving || matching}}" loading="{{saving}}">保存跟进</button>
       <view wx:if="{{saved}}" class="field">
         <view class="feedback">{{demo ? '已加入体验档案的时间线。' : '已保存到 CRM 客户时间线。'}}</view>
         <button class="button" bindtap="viewProfile">查看客户档案</button>
