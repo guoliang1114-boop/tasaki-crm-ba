@@ -1,0 +1,23 @@
+@import "../../styles/pager.wxss";
+
+.notice-header { background: #fff; }
+.notice-titlebar { position: relative; display: flex; align-items: center; justify-content: center; height: 88rpx; }
+.notice-title { font-size: 32rpx; }
+.notice-titlebar .notice-back { position: absolute; inset: 0 auto 0 0; width: 88rpx; height: 88rpx; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; background: transparent; }
+.notice-arrow { width: 17rpx; height: 17rpx; border-left: 3rpx solid var(--ink); border-bottom: 3rpx solid var(--ink); transform: rotate(45deg); }
+.notice-titlebar .notice-read-all { position: absolute; top: 0; right: 24rpx; width: auto; height: 88rpx; margin: 0; padding: 0 4rpx; color: var(--ink); background: transparent; font-size: 24rpx; line-height: 88rpx; white-space: nowrap; }
+.notice-titlebar .notice-read-all[disabled] { color: #737373; }
+.notice-body { padding: 0 30rpx 30rpx; }
+.notice-card { padding: 24rpx 28rpx; margin-top: 20rpx; background: white; }
+.notice-card-pressed { background: #f0f0f0; }
+.notice-meta { display: flex; align-items: center; justify-content: space-between; gap: 14rpx; }
+.notice-badge { padding: 4rpx 14rpx; font-size: 22rpx; color: #666; background: #f5f5f5; }
+.notice-badge.ownership { background: var(--mint); color: var(--ink); }
+.notice-badge.level { border: 1px solid #b59a5b; color: #7a6432; background: white; }
+.notice-time { display: flex; align-items: center; gap: 12rpx; white-space: nowrap; color: #737373; font-size: 22rpx; }
+.notice-dot { width: 12rpx; height: 12rpx; border-radius: 50%; background: #b40000; }
+.notice-summary { display: flex; align-items: baseline; justify-content: space-between; gap: 16rpx; margin-top: 14rpx; }
+.notice-card-title { min-width: 0; overflow-wrap: anywhere; font-size: 30rpx; }
+.notice-copy { margin-top: 10rpx; font-size: 26rpx; line-height: 1.6; color: #737373; overflow-wrap: anywhere; white-space: pre-wrap; }
+.notice-action { display: flex; align-items: center; flex-shrink: 0; gap: 10rpx; padding-right: 4rpx; color: #666; font-size: 23rpx; white-space: nowrap; }
+.notice-chevron { width: 10rpx; height: 10rpx; border-top: 2rpx solid currentColor; border-right: 2rpx solid currentColor; transform: rotate(45deg); }

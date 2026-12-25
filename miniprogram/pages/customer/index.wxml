@@ -18,18 +18,14 @@
     <text>发送素材</text><text class="text-link">选择素材 ›</text>
   </navigator>
 </view>
-<view wx:if="{{customer && profile && (profileGift || giftLoading || giftError)}}" class="panel">
-  <view class="heading">代客派发礼品</view>
-  <view wx:if="{{giftError}}" class="feedback error field" bindtap="loadProfileGift">{{giftError}} 点此刷新</view>
-  <view wx:if="{{giftMessage}}" class="feedback field">{{giftMessage}}</view>
-  <view wx:if="{{giftLoading}}" class="muted">正在加载礼品任务…</view>
-  <block wx:elif="{{profileGift}}">
-    <view class="row">{{profileGift.task}}<text class="muted">{{profileGift.status}}</text></view>
-    <view class="muted">{{profileGift.gift}} · 1 份</view>
-    <button wx:if="{{profileGift.action}}" class="button primary field" bindtap="applyProfileGift" loading="{{giftSaving}}" disabled="{{giftSaving}}">
-      {{profileGift.action === 'deliver' ? '登记送出' : '预留礼品'}}
-    </button>
-  </block>
+<view wx:if="{{customer && profile}}" class="panel profile-gifts">
+  <view class="heading">赠礼记录</view>
+  <view wx:if="{{!profile.gifts.length}}" class="muted field">暂无赠礼记录。</view>
+  <view wx:for="{{profile.gifts}}" wx:key="id" class="profile-gift-record">
+    <view class="section-head"><text>{{item.gift}} · 1 份</text><text class="badge">已送出</text></view>
+    <view class="muted">{{item.task}}</view>
+    <view class="muted">{{item.date}}<text wx:if="{{item.staff}}"> · 登记顾问 {{item.staff}}</text></view>
+  </view>
 </view>
 <view wx:if="{{!demo && customer.status==='prospect' && profile}}" class="panel">
   <view class="heading">入会条件</view>
@@ -73,25 +69,9 @@
       <view class="panel" id="customer-booking">
         <view class="row">
           <view class="heading row-grow">到店服务</view>
-          <navigator class="text-link" url="/pages/contact/index?id={{id}}&scene=booking">联系客户 ›</navigator>
-          <button size="mini" class="button compact" bindtap="toggleBooking" disabled="{{busy || recording}}">{{options ? '收起' : '代约到店'}}</button>
         </view>
         <view class="muted field" wx:for="{{profile.appointments}}" wx:key="id">{{item.title}}</view>
         <view class="muted field" wx:if="{{!demo && !profile.appointments.length}}">暂无已确认的预约</view>
-        <view wx:if="{{options}}" class="field">
-          <view class="muted">{{options.store}}</view>
-          <block wx:if="{{options.slots.length}}">
-            <picker class="field" range="{{options.services}}" range-key="name" value="{{serviceIndex}}" bindchange="pickService" disabled="{{busy}}">
-              <view class="picker form-picker"><text>{{options.services[serviceIndex].name}}</text><text class="muted">▾</text></view>
-            </picker>
-            <picker class="field" range="{{options.slots}}" range-key="name" value="{{slotIndex < 0 ? 0 : slotIndex}}" bindchange="pickSlot" disabled="{{busy}}">
-              <view class="picker form-picker"><text class="{{slotIndex < 0 ? 'muted' : ''}}">{{slotIndex < 0 ? '选择可预约时段' : options.slots[slotIndex].name}}</text><text class="muted">▾</text></view>
-            </picker>
-            <button class="button primary field" bindtap="book" disabled="{{busy || recording || slotIndex < 0}}">确认预约</button>
-          </block>
-          <view wx:else class="muted field">本店暂无可预约时段。</view>
-        </view>
-        <view wx:if="{{bookingMessage}}" class="feedback field">{{bookingMessage}}</view>
       </view>
       <view class="panel">
         <view class="heading">客户备注</view>
@@ -121,17 +101,15 @@
         <text class="row-side muted">{{item.label}}</text>
       </view>
     </view>
-    <view wx:if="{{tab === 'overview' || tab === 'timeline'}}" class="panel">
+    <view wx:if="{{tab === 'timeline'}}" class="panel">
       <view class="heading">互动时间线</view>
       <view wx:if="{{!profile.timeline.length}}" class="muted">暂无互动记录。</view>
       <view wx:else class="timeline">
-        <block wx:for="{{profile.timeline}}" wx:key="key">
-          <view class="timeline-item" wx:if="{{tab === 'timeline' || index < 4}}">
-            <view class="timeline-dot" aria-hidden="true"></view>
-            <view class="muted">{{item.date}} · {{item.label}}</view>
-            <view class="code-note timeline-content">{{item.title}}</view>
-          </view>
-        </block>
+        <view wx:for="{{profile.timeline}}" wx:key="key" class="timeline-item">
+          <view class="timeline-dot" aria-hidden="true"></view>
+          <view class="muted">{{item.date}} · {{item.label}}</view>
+          <view class="code-note timeline-content">{{item.title}}</view>
+        </view>
       </view>
     </view>
   </block>

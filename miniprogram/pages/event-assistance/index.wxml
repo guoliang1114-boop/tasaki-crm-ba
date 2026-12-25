@@ -2,6 +2,7 @@
 <view class="page">
   <block wx:if="{{!customer}}">
     <view class="panel customer-heading">
+      <view class="muted" wx:if="{{eventName}}">当前场次 · {{eventName}}</view>
       <view class="section-head"><view class="title">选择客户</view></view>
       <view class="search-field">
         <view class="search-icon" aria-hidden="true"></view>
@@ -42,8 +43,9 @@
     <view wx:if="{{!events && activityBusy}}" class="feedback neutral field">正在加载活动…</view>
     <view wx:if="{{eventError}}" class="feedback error field">{{eventError}}</view>
     <button wx:if="{{!events && eventError}}" class="button field" bindtap="loadActivityOptions" disabled="{{activityBusy}}">重新加载</button>
-    <view wx:if="{{events}}" class="muted field">{{events.length ? (activityMode === 'walk' ? '本店当天活动 · 北京时间' : '本店可报名活动 · 北京时间') : (activityMode === 'walk' ? '当天暂无可现场登记的活动。' : '暂无可代报名的场次。已报名或待审核的活动不重复显示。')}}</view>
-    <view class="row" wx:for="{{events}}" wx:key="id">
+    <view wx:if="{{eventName && events && !events.length && !eventMessage}}" class="muted field">该客户当前无法办理本场活动，请核对报名资格或活动时间。</view>
+    <view wx:elif="{{events && !eventName}}" class="muted field">{{events.length ? (activityMode === 'walk' ? '本店当天活动 · 北京时间' : '本店可报名活动 · 北京时间') : (activityMode === 'walk' ? '当天暂无可现场登记的活动。' : '暂无可代报名的场次。已报名或待审核的活动不重复显示。')}}</view>
+    <view class="row" wx:for="{{events}}" wx:key="id" wx:if="{{!eventName || !chosenEvent}}">
       <view class="row-grow">
         <view class="row-title">{{item.name}}</view>
         <view class="muted">{{item.date}}<text wx:if="{{item.statusLabel}}"> · {{item.statusLabel}}</text><text wx:if="{{item.status !== 'attended' && item.status !== 'confirmed'}}"> · 余 {{item.remaining}} 席</text><text wx:if="{{item.late}}"> · 回复已截止</text></view>
@@ -51,7 +53,7 @@
       <button size="mini" class="button compact" data-id="{{item.id}}" bindtap="pickEvent" disabled="{{item.disabled || activityBusy}}">{{item.status === 'attended' ? '已签到' : item.disabled ? '已满席' : chosenEvent.id === item.id ? '已选' : '选择'}}</button>
     </view>
     <view wx:if="{{chosenEvent}}" class="field">
-      <view class="heading">{{activityMode === 'walk' ? (chosenEvent.status === 'confirmed' ? '确认代客签到' : '确认登记并签到') : (chosenEvent.late ? '确认补报名' : '确认代客报名')}}</view>
+      <view class="heading">{{activityMode === 'walk' ? (chosenEvent.status === 'confirmed' ? '确认代客签到' : '确认登记并签到') : (chosenEvent.status === 'declined' ? '客户改意后报名' : (chosenEvent.late ? '确认补报名' : '确认代客报名'))}}</view>
       <view class="muted row-meta">{{customer.name}} · {{chosenEvent.name}} · {{chosenEvent.date}}（北京时间）</view>
       <block wx:if="{{chosenEvent.status !== 'confirmed'}}">
         <view wx:if="{{chosenEvent.companion_limit}}" class="field">
@@ -66,14 +68,14 @@
         <text wx:if="{{chosenEvent.reserved !== null}}">本人 1 席 · 已保留携伴 {{chosenEvent.reserved}} 位 · 共 {{1 + chosenEvent.reserved}} 席</text>
         <text wx:else>已确认的客户直接签到，保留原有携伴名额。</text>
       </view>
-      <view wx:if="{{chosenEvent.late}}" class="field">
-        <view class="label">补报名原因（必填，最多 200 字）</view>
+      <view wx:if="{{chosenEvent.late || (activityMode !== 'walk' && chosenEvent.status === 'declined')}}" class="field">
+        <view class="label">{{chosenEvent.status === 'declined' ? '客户改意原因' : '补报名原因'}}（必填，最多 200 字）</view>
         <textarea class="textarea" value="{{eventReason}}" bindinput="editEventReason" maxlength="200" placeholder="填写客户确认的情况" disabled="{{activityBusy}}"/>
       </view>
       <checkbox-group class="field" bindchange="consentEvent">
-        <label><checkbox color="#323232" checked="{{eventConsent}}" value="yes" disabled="{{activityBusy}}"/>{{activityMode === 'walk' ? (chosenEvent.status === 'confirmed' ? '客户已同意代客签到' : '客户已同意登记并签到') : '客户已确认参加及携伴人数'}}</label>
+        <label><checkbox color="#323232" checked="{{eventConsent}}" value="yes" disabled="{{activityBusy}}"/>{{activityMode === 'walk' ? (chosenEvent.status === 'confirmed' ? '客户已同意代客签到' : '客户已同意登记并签到') : (chosenEvent.status === 'declined' ? '客户本人已重新确认出席' : '客户已确认参加及携伴人数')}}</label>
       </checkbox-group>
-      <button class="button primary field" loading="{{activityBusy}}" disabled="{{!eventConsent || activityBusy || (chosenEvent.late && !eventReason)}}" bindtap="registerEvent">{{activityMode === 'walk' ? (chosenEvent.status === 'confirmed' ? '确认代客签到' : '确认登记并签到') : (chosenEvent.late ? '确认补报名' : '确认代客报名')}}</button>
+      <button class="button primary field" loading="{{activityBusy}}" disabled="{{!eventConsent || activityBusy || ((chosenEvent.late || (activityMode !== 'walk' && chosenEvent.status === 'declined')) && !eventReason)}}" bindtap="registerEvent">{{activityMode === 'walk' ? (chosenEvent.status === 'confirmed' ? '确认代客签到' : '确认登记并签到') : (chosenEvent.late ? '确认补报名' : '确认代客报名')}}</button>
     </view>
   </view>
 </view>

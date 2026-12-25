@@ -39,6 +39,9 @@ function createDemo() {
       tags: customer.intents.map((name, id) => ({ id, name })),
       purchases: member ? [{ id: 1, item_name: '珍珠耳环', purchased_at: started, amount: 28000, store: store.name }] : [],
       services: member ? [{ id: 1, service: '珠宝养护', service_date: started, status: 'completed', store: store.name }] : [],
+      gifts: givings.filter(row => row.customer_id === customer.id).map(row => ({
+        ...row, gift: giftTask().gift, task: giftTask().name,
+      })),
       timeline: history.get(customer.id).slice(),
     };
   }
@@ -99,7 +102,7 @@ function createDemo() {
       const rows = data.customer_ids.map(id => customers.find(item => item.id === id));
       if (rows.length > giftTask().remaining || rows.some(row => !row || givings.some(item => item.customer_id === row.id))) throw new Error('无法选择该客户。');
       for (const row of rows) givings.push({ id: nextGiving++, customer_id: row.id, customer_name: row.name,
-        staff: user.name, state: 'chosen', chosen_at: new Date().toISOString() });
+        staff: user.display_name, state: 'chosen', chosen_at: new Date().toISOString() });
       return giftTask();
     }
     const giving = /^ba\/mini\/gifts\/1\/givings\/(\d+)\/(delivered\/)?$/.exec(route);
@@ -153,8 +156,8 @@ function createDemo() {
         const confirmed = guest?.status === 'confirmed';
         const attended = guest?.status === 'attended';
         const options = eventOptions(guest);
-        if (method === 'GET') return walk || (!confirmed && !attended && guest?.status !== 'declined') ? [options] : [];
-        if (data.event_id !== event.id || attended || (!walk && guest?.status === 'declined') || data.consent !== true) {
+        if (method === 'GET') return walk || (!confirmed && !attended) ? [options] : [];
+        if (data.event_id !== event.id || attended || (!walk && guest?.status === 'declined' && !data.reason?.trim()) || data.consent !== true) {
           throw new Error('该场次暂不可操作。');
         }
         const count = walk && confirmed ? guest.reserved : (data.companion_count ?? (confirmed ? guest.reserved : 0));
@@ -168,7 +171,8 @@ function createDemo() {
         guest.status = walk ? 'attended' : 'confirmed';
         guest.reserved = count;
         if (walk || changed) {
-          record(walk ? (confirmed ? 'checked_in' : 'walk_in') : 'registered', guest, count ? '携伴 ' + count + ' 位' : '');
+          record(walk ? (confirmed ? 'checked_in' : 'walk_in') : 'registered', guest,
+            [data.reason, count ? '携伴 ' + count + ' 位' : ''].filter(Boolean).join(' · '));
           history.get(row.id).unshift({ kind: 'event', at: now(), title: event.name + (walk ? '签到' : '报名') });
         }
         return { event: event.id, status: guest.status, companion_count: count, ...(walk ? { registered: !confirmed } : { created: !confirmed }) };

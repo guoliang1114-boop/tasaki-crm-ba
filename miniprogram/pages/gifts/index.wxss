@@ -1,4 +1,7 @@
 @import "../../styles/pager.wxss";
+@import "../../styles/giving-sheet.wxss";
+.gift-detail-tabs .choices { margin: 0; }
+.gift-detail-tabs .tab.active { font-weight: 600; }
 .panel > .heading { margin-bottom: 12rpx; }
 progress { margin: 24rpx 0 12rpx; }
 .input.amount { width: 125rpx; min-height: 64rpx; text-align: center; padding: 8rpx 12rpx; }

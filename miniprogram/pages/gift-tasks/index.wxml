@@ -1,6 +1,8 @@
+<import src="../../templates/giving-sheet.wxml"/>
 <view wx:if="{{demo}}" class="demo-banner">体验任务 · 仅本次会话有效</view>
 <view class="page gift-page">
   <button class="feedback error gift-retry" wx:if="{{error}}" bindtap="onShow">加载失败，点此刷新<view class="gift-retry-detail">{{error}}</view></button>
+  <view class="feedback" wx:if="{{message}}">{{message}}</view>
   <view class="panel muted" wx:if="{{busy && !task}}">正在加载礼品任务…</view>
   <view class="panel muted" wx:if="{{!task && !busy && !error}}">暂无礼品任务。</view>
 
@@ -13,7 +15,8 @@
         <text class="gift-status">{{task.label}}</text>
       </view>
       <view class="gift-title">{{task.name}}</view>
-      <view class="gift-subtitle">{{task.gift}} · 截止 {{task.ends_on}}</view>
+      <view class="gift-subtitle">{{task.gift}} · 截止 {{task.endsLabel}}</view>
+      <text class="gift-type">{{task.typeLabel}}</text>
       <view class="gift-progress" wx:if="{{detailReady}}">
         <progress percent="{{task.progress}}" activeColor="#677f73" backgroundColor="#c8d9d1" stroke-width="5" border-radius="8" aria-label="礼品发放进度"/>
         <text>已送 {{task.delivered}} / {{task.quantity}} ({{task.progress}}%)</text>
@@ -26,54 +29,39 @@
       </view>
     </view>
 
-    <navigator wx:if="{{task.canDispatch}}" class="panel gift-profile-entry" url="/pages/gifts/index?id={{task.id}}&from=profile">
-      <text>从客户档案代客派发礼品</text><text class="text-link gift-entry-arrow" aria-hidden="true">›</text>
-    </navigator>
+    <view class="panel gift-home-entries">
+      <navigator wx:if="{{detailReady && task.canSelect}}" class="gift-home-entry" url="/pages/gifts/index?id={{task.id}}&focus=pick">
+        <text>选择客户</text><text class="text-link gift-home-arrow" aria-hidden="true">›</text>
+      </navigator>
+      <navigator class="gift-home-entry" url="/pages/gifts/index?id={{task.id}}">
+        <text>查看任务详情</text><text class="text-link gift-home-arrow" aria-hidden="true">›</text>
+      </navigator>
+    </view>
 
-    <view class="panel">
+    <view class="panel gift-roster">
       <view class="gift-roster-header">
         <view class="gift-heading">礼品发放名单</view>
         <button size="mini" class="gift-outline" disabled="{{busy || !detailReady}}" bindtap="openLog">操作日志 <text class="text-link gift-log-arrow" aria-hidden="true">›</text></button>
       </view>
-      <view class="gift-deadline">派发截止 {{task.ends_on}}</view>
+      <view class="gift-deadline">派发截止 {{task.endsLabel}}</view>
       <view class="muted" wx:if="{{busy && !detailReady}}">正在加载发放名单…</view>
-      <block wx:if="{{detailReady}}">
-        <scroll-view class="gift-filters" scroll-x enhanced show-scrollbar="{{false}}" scroll-into-view="gift-filter-{{filter}}">
-          <view class="gift-filter-items">
-            <button size="mini" wx:for="{{filters}}" wx:key="id" id="gift-filter-{{item.id}}"
-              class="gift-filter {{filter === item.id ? 'is-selected' : ''}}" aria-pressed="{{filter === item.id}}"
-              data-id="{{item.id}}" bindtap="selectFilter">{{item.title}}</button>
-          </view>
-        </scroll-view>
-        <view class="gift-recipient" wx:for="{{rows}}" wx:key="id">
-          <text class="avatar gift-avatar" aria-hidden="true">{{item.initial}}</text>
-          <view class="gift-recipient-copy">
-            <view class="gift-name">{{item.name}}</view>
-            <view class="gift-recipient-meta {{item.sent ? 'is-sent' : ''}}">{{item.status}} · {{task.gift}} 1份</view>
-          </view>
-          <button size="mini" wx:if="{{item.sent}}" class="gift-outline" data-id="{{item.record.id}}" bindtap="openReceipt" aria-label="查看{{item.name}}的凭证">查看凭证</button>
-          <navigator wx:else class="gift-outline" url="/pages/contact/index?id={{item.id}}&scene=gift" aria-label="联系客户{{item.name}}">联系客户</navigator>
+      <scroll-view wx:if="{{detailReady}}" class="gift-filters" scroll-x enhanced show-scrollbar="{{false}}" scroll-into-view="gift-filter-{{filter}}">
+        <view class="gift-filter-items">
+          <button size="mini" wx:for="{{filters}}" wx:key="id" id="gift-filter-{{item.id}}"
+            class="gift-filter {{filter === item.id ? 'is-selected' : ''}}" aria-pressed="{{filter === item.id}}"
+            data-id="{{item.id}}" bindtap="selectFilter">{{item.title}}</button>
         </view>
+      </scroll-view>
+      <block wx:if="{{detailReady}}">
+        <block wx:for="{{rows}}" wx:key="id">
+          <template is="giving-row" data="{{id: item.id, customerId: item.id, name: item.name, initial: item.initial, status: item.status, recordTitle: item.recordTitle, gift: task.gift, pending: item.pending, sent: item.sent, busy, openingGivingChat}}"/>
+        </block>
         <view class="muted gift-roster-feedback" wx:if="{{!rows.length && !busy && !visibleCandidateError && !more}}">暂无符合此状态的客户。</view>
         <view class="muted gift-roster-feedback" wx:if="{{busy}}">正在加载客户…</view>
         <button class="gift-outline gift-more" wx:elif="{{visibleCandidateError}}" bindtap="nextPage">候选客户加载失败，点此重试</button>
         <button class="gift-outline gift-more" wx:elif="{{more}}" bindtap="nextPage">加载更多</button>
       </block>
     </view>
-
-    <navigator class="panel gift-profile-entry" url="/pages/gifts/index?id={{task.id}}">
-      <text>查看任务详情</text><text class="text-link gift-entry-arrow" aria-hidden="true">›</text>
-    </navigator>
   </block>
-
-  <view class="feedback error" wx:if="{{noticeError}}" bindtap="onShow">{{noticeError}} 点此重试</view>
-  <navigator wx:for="{{notices}}" wx:key="id" class="panel" url="/pages/gifts/index?id={{item.gift_task_id}}">
-    <view class="section-head"><view class="heading row-grow">{{item.title}}</view><text class="text-link" aria-hidden="true">›</text></view>
-    <view class="muted">{{item.body}}</view>
-  </navigator>
-  <view class="panel" wx:if="{{conversion}}">
-    <view class="gift-heading">{{conversion.year}} 年赠礼转化</view>
-    <view>已过观察期 {{conversion.matured}} 份　已转化 {{conversion.converted}} 份</view>
-    <view class="muted">{{conversion.rate == null ? '满 30 份后显示转化率' : '转化率 ' + conversion.rate + '%'}}</view>
-  </view>
 </view>
+<template is="giving-sheet" data="{{giftSheet, sheetAction, sheetReason, sheetError, sheetSubmitting, aboveTabBar: true}}"/>

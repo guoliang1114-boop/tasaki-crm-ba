@@ -1,0 +1,8 @@
+<view class="page">
+  <view wx:if="{{notice}}" class="panel">
+    <view class="muted">{{notice.category}} · {{notice.date}}</view>
+    <view class="heading" role="heading">{{notice.title}}</view>
+    <view wx:if="{{notice.body}}" class="notice-detail-copy">{{notice.body}}</view>
+  </view>
+  <view wx:else class="feedback neutral">通知暂不可用，请返回列表重新打开。</view>
+</view>

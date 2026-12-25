@@ -1,18 +1,4 @@
 @import "../../styles/section-tabs.wxss";
 @import "../../styles/review-controls.wxss";
-@import "../../styles/pager.wxss";
-.notice-header { margin-bottom: 0; padding-bottom: 0; }
-.notice-header .section-head { align-items: center; }
-.notice-header .text-link { margin: 0; padding: 0; }
-.notice-header .line-tabs-inner { padding: 0; }
-.inbox { padding-top: 0; padding-bottom: 0; }
-.notice-entry { padding: 26rpx 0 12rpx; border-bottom: 2rpx solid var(--line); }
-.notice-entry:last-child { border-bottom: 0; }
-.notice-entry .row-main { align-items: baseline; }
-.notice-entry .row-main > .muted { white-space: nowrap; }
-.notice-actions { display: flex; align-items: center; gap: 0 22rpx; flex-wrap: wrap; margin-top: 8rpx; }
-.notice-actions .muted { margin-right: auto; }
-.notice-actions .text-link { line-height: 60rpx; }
-.notice-actions .muted:only-child { padding: 10rpx 0; }
 .stats .metric { font-size: 36rpx; }
 .summary-stats { margin-top: 26rpx; }

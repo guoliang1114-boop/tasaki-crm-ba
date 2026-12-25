@@ -1,16 +1,5 @@
 <import src="../../templates/section-tabs.wxml"/>
 <view class="page member-page">
-  <view class="panel notice-header" wx:if="{{view==='notices'}}">
-    <view class="section-head">
-      <view class="heading">{{title}}<text class="muted" wx:if="{{result.unread}}">　{{result.unread}} 条未读</text></view>
-      <button class="text-link" size="mini" bindtap="read" disabled="{{busy || !result.unread}}">全部已读</button>
-    </view>
-    <scroll-view class="line-tabs" scroll-x enhanced show-scrollbar="{{false}}" scroll-into-view="notice-{{index}}">
-      <view class="line-tabs-inner">
-        <button size="mini" wx:for="{{tabs}}" wx:for-index="i" wx:key="*this" class="line-tab {{index === i ? 'active' : ''}}" aria-pressed="{{index === i}}" id="notice-{{i}}" data-i="{{i}}" bindtap="pick" disabled="{{busy}}">{{item}}</button>
-      </view>
-    </scroll-view>
-  </view>
   <view wx:if="{{busy}}" class="feedback neutral">正在更新…</view>
   <view wx:if="{{error}}" class="feedback error" bindtap="retry">{{error}} 点此重试</view>
   <block wx:if="{{result && !busy}}">
@@ -43,32 +32,6 @@
           <view class="row-grow">{{item.name}}<view class="muted row-meta">查看客户档案<text wx:if="{{item.item}}"> · {{item.item}}</text></view></view>
           <text class="row-side">{{item.total}} <text class="text-link" aria-hidden="true">›</text></text>
         </navigator>
-      </view>
-    </block>
-    <block wx:elif="{{view==='notices'}}">
-      <view class="panel inbox" wx:if="{{result.notices.length}}">
-        <view class="notice-entry" wx:for="{{result.notices}}" wx:key="id">
-          <view class="row-main" data-item="{{item}}" bindtap="openNotice" role="button">
-            <text class="badge">{{item.category}}</text>
-            <view class="row-grow">
-              <view class="row-title">{{item.title}}</view>
-              <view wx:if="{{item.body}}" class="muted row-meta code-note">{{item.body}}</view>
-            </view>
-            <text class="{{item.read ? 'muted' : 'badge'}}">{{item.read ? '已读' : '未读'}}</text>
-          </view>
-          <view class="notice-actions">
-            <text class="muted">{{item.date}}</text>
-            <text class="text-link" wx:if="{{!item.read}}" data-id="{{item.id}}" bindtap="read" role="button">标为已读</text>
-            <text wx:if="{{item.customer_id}}" class="text-link" role="link" data-profile="{{true}}" data-item="{{item}}" bindtap="openNotice">客户档案 ›</text>
-            <text wx:if="{{item.kind==='gift' || item.kind==='booking' || item.topic==='event_phone' || item.topic==='journey_contact'}}" class="text-link" role="link" data-item="{{item}}" bindtap="openNotice">{{item.kind==='gift' ? '查看礼品任务' : item.kind==='booking' ? '到店服务' : item.customer_id ? '联系客户' : '查看活动'}} ›</text>
-          </view>
-        </view>
-      </view>
-      <view wx:if="{{!result.notices.length}}" class="feedback neutral">暂无通知</view>
-      <view class="pager" wx:if="{{page > 1 || result.has_more}}">
-        <button size="mini" class="button compact pager-button" disabled="{{page===1}}" bindtap="flip" data-step="-1">上一页</button>
-        <text class="muted pager-number">{{page}} / {{result.pages}} · 共 {{result.count}} 条</text>
-        <button size="mini" class="button compact pager-button" disabled="{{!result.has_more}}" bindtap="flip" data-step="1">下一页</button>
       </view>
     </block>
   </block>

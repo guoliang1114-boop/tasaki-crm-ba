@@ -1,5 +1,5 @@
 const { openWorkspace } = require('../../lib/crm');
-const { customerRow, eventDate, inviteLabels } = require('../../lib/presentation');
+const { customerRow, eventDate, inviteLabels, recordId } = require('../../lib/presentation');
 const { registrationOptions, repliesClosed, seatConflict } = require('../../lib/activity-seats');
 
 const activityPaths = { register: 'event-registration/', walk: 'walk-in/' };
@@ -15,7 +15,15 @@ Page({
   onLoad(query = {}) {
     if (!openWorkspace(this)) return;
     const walk = query.mode === 'walk';
-    this.setData({ activityMode: walk ? 'walk' : 'register' });
+    this.eventId = recordId(query.eventId);
+    this.invalidEvent = Boolean(query.eventId && !this.eventId);
+    if (this.invalidEvent) {
+      this.setData({ searchError: '当前场次无效，请返回活动页重试。', loading: false });
+      return;
+    }
+    let eventName = query.eventName || '';
+    try { eventName = decodeURIComponent(eventName); } catch {}
+    this.setData({ activityMode: walk ? 'walk' : 'register', eventName });
     wx.setNavigationBarTitle({ title: walk ? '现场登记签到' : '代客报名' });
     return this.loadCustomers();
   },
@@ -39,6 +47,7 @@ Page({
   },
 
   async loadCustomers() {
+    if (!this.api || this.invalidEvent) return;
     clearTimeout(this.searchTimer);
     const request = this.searchRequest = Symbol();
     const { page, term } = this.data;
@@ -108,7 +117,8 @@ Page({
 
   async refreshActivityOptions() {
     const walk = this.data.activityMode === 'walk';
-    const rows = await this.api(this.activityPath());
+    const results = await this.api(this.activityPath());
+    const rows = this.eventId ? results.filter(row => row.id === this.eventId) : results;
     const confirmed = walk && rows.some(row => row.status === 'confirmed');
     const activities = confirmed ? await this.api('campaigns/advisor-events/').catch(() => []) : [];
     const events = rows.map(row => ({
@@ -119,7 +129,7 @@ Page({
       disabled: row.status === 'attended' || (!row.remaining && row.status !== 'confirmed'),
       countOptions: registrationOptions(row),
     }));
-    const chosen = events.find(row => row.id === this.data.chosenEvent?.id);
+    const chosen = events.find(row => row.id === (this.data.chosenEvent?.id || this.eventId));
     this.setData({ events });
     if (this.data.chosenEvent) {
       if (!chosen || chosen.disabled) {
@@ -127,6 +137,8 @@ Page({
       } else if (this.data.eventCount >= chosen.countOptions.length || chosen.status !== this.data.chosenEvent.status) {
         this.setData({ chosenEvent: chosen, eventConsent: false, eventCount: 0 });
       } else this.setData({ chosenEvent: chosen });
+    } else if (this.eventId && chosen && !chosen.disabled) {
+      this.setData({ chosenEvent: chosen, eventCount: 0, eventConsent: false });
     }
   },
 
@@ -155,22 +167,34 @@ Page({
     const walk = activityMode === 'walk';
     const reason = this.data.eventReason.trim();
     const late = !walk && repliesClosed(event);
-    if (late && !reason) {
-      this.setData({ chosenEvent: { ...event, late }, eventError: '已过回复截止时间，请填写补报名原因。' });
+    const changedMind = !walk && event.status === 'declined';
+    if ((late || changedMind) && !reason) {
+      this.setData({ chosenEvent: { ...event, late },
+        eventError: changedMind ? '请填写客户改意的原因。' : '已过回复截止时间，请填写补报名原因。' });
       return;
     }
     this.submitting = true;
     this.guardDraft();
     this.setData({ activityBusy: true, eventError: '', eventMessage: '' });
     try {
+      if (!walk && !changedMind) {
+        const available = await this.api(this.activityPath());
+        const current = available.find(row => row.id === event.id);
+        if (current?.status === 'declined') {
+          this.setData({ chosenEvent: { ...event, ...current, late: repliesClosed(current),
+              countOptions: registrationOptions(current), disabled: !current.remaining },
+            eventConsent: false, eventCount: 0, eventError: '来宾已婉拒，请重新确认客户意愿并填写原因。' });
+          return;
+        }
+      }
       const result = await this.api(this.activityPath(), {
-        data: { event_id: event.id, consent: true, companion_count: eventCount, ...(late && { reason }) },
+        data: { event_id: event.id, consent: true, companion_count: eventCount, ...((late || changedMind) && { reason }) },
       });
       if (result?.event !== event.id || result.status !== (walk ? 'attended' : 'confirmed')) {
         throw new Error('未收到有效的操作结果，请刷新活动后核对。');
       }
       const action = walk ? (result.registered ? '已完成现场登记签到' : '已完成代客签到')
-        : (result.created ? '代客报名成功' : '报名已确认');
+        : (result.created ? (result.late || late ? '补报名成功' : '代客报名成功') : '报名已确认');
       this.setData({
         events: null, chosenEvent: null, eventConsent: false, eventCount: 0, eventReason: '',
         eventMessage: action + ' · ' + customer.name + (result.companion_count ? ' · 携伴 ' + result.companion_count + ' 位' : ''),

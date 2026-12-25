@@ -18,6 +18,7 @@ function runtime(recorder) {
     setNavigationBarTitle() {},
     showModal: async () => ({ confirm: true }),
     reLaunch: navigate, redirectTo: navigate, switchTab: navigate, navigateTo: navigate,
+    navigateBack: () => routes.push('back'), showToast() {},
     getStorageSync: key => storage.get(key),
     setStorageSync: (key, value) => storage.set(key, value),
     removeStorageSync: key => storage.delete(key),
@@ -131,7 +132,10 @@ test('SA 代客签到、预约、追加备注，体验数据只在本次会话�
   const { page, requests } = runtime();
   (await page('login')).startDemo();
   const events = await page('events');
-  await events.assistCheckIn({ currentTarget: { dataset: { id: 1 } } });
+  const detail = await page('event-guest', { eventId: 1, guestId: 1 });
+  detail.openConfirmation({ currentTarget: { dataset: { action: 'check-in' } } });
+  await detail.submitConfirmation();
+  await events.onShow();
   assert.equal(events.data.visible[0].status, 'attended');
   const customer = await page('customer', { id: '1' });
   await customer.toggleBooking();
@@ -171,83 +175,330 @@ test('语音转写追加到草稿，失败或离开页面时不覆盖原文', as
   assert.equal(other.data.draft, '');
 });
 
+test('按场次开放报名和签到，旧活动保持只读，办理页不会切换到其他活动', async () => {
+  const { page, crm, routes } = runtime();
+  crm.startDemo();
+  routes.length = 0;
+  const now = Date.now();
+  const today = Date.parse(new Date(now + 8 * 3600000).toISOString().slice(0, 10) + 'T00:00:00+08:00');
+  const activities = [
+    { id: 40, name: '明天的活动', starts_at: new Date(today + 86400000).toISOString(), status: 'open', closed: true },
+    { id: 41, name: '今天的活动', starts_at: new Date(today).toISOString(), status: 'open' },
+    { id: 42, name: '昨天的活动', starts_at: new Date(today - 86400000).toISOString(), status: 'open' },
+    { id: 43, name: '关闭的活动', starts_at: new Date(today).toISOString(), status: 'closed' },
+  ].map(row => ({ ...row, guests: [] }));
+  const events = await page('events');
+  events.api = async () => activities;
+  const action = (name) => ({ currentTarget: { dataset: { mode: name } } });
+  const select = value => events.selectEvent({ detail: { value } });
+  await events.load();
+  await events.openOperations();
+  assert.equal(events.data.selected.statusLabel, '邀约中');
+  assert.equal(events.data.selected.registrationLabel, '补报名');
+  await events.openAssistance(action('walk'));
+  assert.equal(routes.length, 0);
+  await events.openAssistance(action('register'));
+  assert.equal(routes.length, 0);
+  await select(1);
+  await events.openOperations();
+  assert.equal(events.data.selected.statusLabel, '活动当天');
+  await events.openAssistance(action('register'));
+  assert.equal(routes.length, 0);
+  await events.openAssistance(action('walk'));
+  assert.match(routes.pop(), /mode=walk&eventId=41&eventName=/);
+  for (const index of [2, 3]) {
+    await select(index);
+    await events.openOperations();
+    assert.equal(events.data.selected.statusLabel, '已结束');
+    await events.openAssistance(action('walk'));
+    assert.equal(routes.length, 0);
+  }
+  await select(4);
+  await events.openAssistance(action('walk'));
+  assert.equal(routes.pop(), '/pages/event-assistance/index?mode=walk');
+  const assistance = await page('event-assistance', { mode: 'register', eventId: '40' });
+  assistance.api = async () => [
+    { id: 39, name: '其他场次', remaining: 3 },
+    { id: 40, name: '明天的活动', remaining: 3, late: true, starts_at: activities[0].starts_at },
+  ];
+  await assistance.selectCustomer({ currentTarget: { dataset: { id: assistance.data.rows[0].id } } });
+  assert.deepEqual(assistance.data.events.map(event => event.id), [40]);
+  assert.equal(assistance.data.chosenEvent.id, 40);
+  assert.equal(assistance.data.chosenEvent.late, true);
+});
+
+test('来宾详情补报名要求填写原因，余位冲突后重新确认才可提交', async () => {
+  const { page, crm, routes } = runtime();
+  crm.startDemo();
+  const activity = await page('event-guest', { eventId: 1, guestId: 2 });
+  activity.eventId = 7;
+  const guest = { id: 2, name: '方先生', status: 'invited' };
+  const event = { id: 7, name: '珠宝鉴赏', status: 'open', closed: true,
+    starts_at: new Date(Date.now() + 3600000).toISOString(), guests: [guest] };
+  const writes = [];
+  let remaining = 3;
+  activity.api = async (path, options) => {
+    if (path === 'campaigns/advisor-events/') return [event];
+    assert.equal(path, 'ba/mini/customers/2/event-registration/');
+    if (!options) return [{ id: 6, remaining: 4 }, { id: 7, remaining, companion_limit: 2, late: true }];
+    writes.push(options.data);
+    if (writes.length === 1) {
+      remaining = 1;
+      throw Object.assign(new Error('席位不足'), { code: 'capacity_reached' });
+    }
+    guest.status = 'confirmed';
+    return { event: 7, status: 'confirmed', late: true };
+  };
+  routes.length = 0;
+  await activity.load();
+  assert.equal(activity.data.guest.canRegister, true);
+  assert.equal(activity.data.activity.registrationLabel, '补报名');
+  await activity.openRegistration();
+  assert.equal(activity.data.options.id, 7);
+  activity.confirmConsent({ detail: { value: ['yes'] } });
+  await activity.saveRegistration();
+  assert.equal(writes.length, 0);
+  assert.match(activity.data.error, /补报名原因/);
+  activity.editReason({ detail: { value: '客户已确认出席' } });
+  activity.pickCount({ detail: { value: 2 } });
+  await activity.saveRegistration();
+  assert.deepEqual(activity.data.options.counts, ['0 位']);
+  assert.equal(activity.data.consent, false);
+  await activity.saveRegistration();
+  assert.equal(writes.length, 1);
+  activity.confirmConsent({ detail: { value: ['yes'] } });
+  await activity.saveRegistration();
+  assert.deepEqual(writes, [
+    { event_id: 7, consent: true, companion_count: 2, reason: '客户已确认出席' },
+    { event_id: 7, consent: true, companion_count: 0, reason: '客户已确认出席' },
+  ]);
+  assert.equal(activity.data.form, '');
+  assert.deepEqual(routes, ['back']);
+});
+
+test('婉拒来宾只有重新确认并填写原因才能报名，截止前也记录原因', async () => {
+  const { page, crm, routes } = runtime();
+  crm.startDemo();
+  const detail = await page('event-guest', { eventId: 1, guestId: 2 });
+  const guest = { id: 2, name: '方先生', status: 'declined' };
+  const event = { id: 1, name: '珠宝鉴赏', status: 'open', starts_at: new Date(Date.now() + 3600000).toISOString(), guests: [guest] };
+  const writes = [];
+  detail.api = async (path, options) => {
+    if (path === 'campaigns/advisor-events/') return [event];
+    assert.equal(path, 'ba/mini/customers/2/event-registration/');
+    if (!options) return [{ id: 1, remaining: 3, companion_limit: 2, status: 'declined' }];
+    writes.push(options.data);
+    return { event: 1, status: 'confirmed' };
+  };
+  await detail.load();
+  assert.equal(detail.data.guest.status, 'declined');
+  await detail.openRegistration();
+  assert.equal(detail.data.options.changedMind, true);
+  detail.confirmConsent({ detail: { value: ['yes'] } });
+  await detail.saveRegistration();
+  assert.equal(writes.length, 0);
+  assert.match(detail.data.error, /改意的原因/);
+  detail.editReason({ detail: { value: '客户本人重新确认出席' } });
+  detail.confirmConsent({ detail: { value: [] } });
+  await detail.saveRegistration();
+  assert.equal(writes.length, 0);
+  detail.confirmConsent({ detail: { value: ['yes'] } });
+  await detail.saveRegistration();
+  assert.deepEqual(writes, [{ event_id: 1, consent: true, companion_count: 0, reason: '客户本人重新确认出席' }]);
+  assert.equal(routes.pop(), 'back');
+});
+
 test('从活动页选客代报名并刷新活动，礼品选客、释放和送出均在体验会话内完成', async () => {
   const { page, crm, requests, routes } = runtime();
   crm.startDemo();
   const tap = (id, action) => ({ currentTarget: { dataset: { id, action } } });
   const events = await page('events');
-  await events.openAssistance({ currentTarget: { dataset: { mode: 'walk' } } });
-  assert.equal(routes.pop(), '/pages/event-assistance/index?mode=walk');
-  await events.openAssistance({ currentTarget: { dataset: { mode: 'register' } } });
-  assert.equal(routes.pop(), '/pages/event-assistance/index?mode=register');
+  const selected = events.data.selected;
+  if (selected.canCheckIn) {
+    await events.openOperations();
+    assert.equal(events.data.operations, 'current');
+    await events.openAssistance({ currentTarget: { dataset: { mode: 'walk' } } });
+    assert.equal(routes.pop(), '/pages/event-assistance/index?mode=walk&eventId=1&eventName=' + encodeURIComponent(selected.name));
+  }
   const profile = await page('customer', { id: 2 });
   assert.equal(profile.registerEvent, undefined);
-  const customer = await page('event-assistance', { mode: 'register' });
-  customer.search({ detail: { value: '1002' } });
-  await customer.loadCustomers();
-  assert.deepEqual(customer.data.rows.map(row => row.id), [2]);
-  await customer.selectCustomer(tap(2));
-  await customer.pickEvent(tap(customer.data.events[0].id));
-  await customer.registerEvent();
-  assert.ok(customer.data.chosenEvent);
-  customer.consentEvent({ detail: { value: ['yes'] } });
-  await customer.registerEvent();
+  await events.openGuest(tap(2));
+  assert.equal(routes.pop(), '/pages/event-guest/index?eventId=1&guestId=2');
+  const detail = await page('event-guest', { eventId: 1, guestId: 2 });
+  await detail.openRegistration();
+  assert.equal(detail.data.options.id, selected.id);
+  await detail.saveRegistration();
+  assert.equal(detail.data.guest.status, 'invited');
+  detail.confirmConsent({ detail: { value: ['yes'] } });
+  await detail.saveRegistration();
+  assert.equal(routes.pop(), 'back');
   await events.onShow();
   assert.equal(events.data.selected.guests.find(g => g.id === 2).status, 'confirmed');
-  assert.equal(customer.data.events.length, 0);
-  const gifts = await page('gifts', { id: 1 });
+  const gifts = await page('gifts', { id: 1, focus: 'pick' });
+  const selectGiftTab = tab => gifts.selectTab({ currentTarget: { dataset: { tab } } });
+  assert.equal(gifts.data.tab, 'pick');
+  assert.equal(gifts.data.showTabs, true);
   gifts.togglePick(tap(1));
+  selectGiftTab('giving');
+  selectGiftTab('pick');
+  assert.deepEqual(gifts.data.selected, [1]);
   await gifts.chooseMany();
+  assert.equal(gifts.data.tab, 'giving');
   assert.equal(gifts.data.detail.remaining, 1);
-  await gifts.act(tap(1, 'release'));
+  gifts.openGiving(tap(1));
+  gifts.startGivingAction(tap(1, 'cancel'));
+  await gifts.submitGiving(tap(1));
   assert.equal(gifts.data.detail.remaining, 2);
+  selectGiftTab('pick');
   gifts.togglePick(tap(1));
   gifts.togglePick(tap(2));
   await gifts.chooseMany();
   assert.equal(gifts.data.givings.length, 2);
   assert.equal(gifts.data.detail.remaining, 0);
-  await gifts.act(tap(2, 'deliver'));
+  assert.equal(gifts.data.showTabs, true);
+  assert.equal(gifts.data.pick, false);
+  gifts.openGiving(tap(2));
+  await gifts.submitGiving(tap(2, 'deliver'));
   assert.equal((await page('gift-tasks')).data.tasks[0].delivered, 1);
   assert.equal(requests.length, 0);
 });
 
-test('礼品任务从客户档案预留和登记送出后，名单筛选、日志与凭证刷新', async () => {
-  const { page, crm, requests, routes, wx } = runtime();
+test('礼品名单打开赠礼操作，客户档案仅显示已送记录', async () => {
+  const { page, crm, requests, routes } = runtime();
   crm.startDemo();
   const taskPage = await page('gift-tasks');
-  const chooser = await page('gifts', { id: 1, from: 'profile' });
-  assert.equal(chooser.data.fromProfile, true);
   const profile = await page('customer', { id: 1, giftTask: 1 });
-  assert.equal(profile.data.profileGift.action, 'choose');
-  await profile.applyProfileGift();
-  assert.equal(profile.data.profileGift.action, 'deliver');
-  await taskPage.onShow();
-  const filter = id => taskPage.selectFilter({ currentTarget: { dataset: { id } } });
+  assert.equal(profile.applyProfileGift, undefined);
+  assert.deepEqual(profile.data.profile.gifts, []);
+  const tap = (id, action) => ({ currentTarget: { dataset: { id, action } } });
+  const filter = id => taskPage.selectFilter(tap(id));
+
+  assert.equal(taskPage.data.rows[0].recordTitle, '预留礼品');
+  taskPage.openGiving(tap(1));
+  assert.equal(taskPage.data.giftSheet.canReserve, true);
+  assert.equal(taskPage.data.giftSheet.title, '预留礼品');
+  await taskPage.submitGiving(tap(1, 'reserve'));
+  await profile.onShow();
+  assert.deepEqual(profile.data.profile.gifts, []);
   await filter('pending');
   assert.deepEqual(taskPage.data.rows.map(row => row.id), [1]);
-  await profile.applyProfileGift();
-  assert.equal(profile.data.profileGift.action, '');
-  await taskPage.onShow();
+  assert.equal(taskPage.data.rows[0].recordTitle, '赠礼记录');
+  taskPage.openGiving(tap(1));
+  assert.equal(taskPage.data.giftSheet.title, '赠礼记录');
+  assert.equal(taskPage.data.giftSheet.canCancel, true);
+  assert.equal(taskPage.data.giftSheet.canDeliver, true);
+  await taskPage.submitGiving(tap(1, 'deliver'));
   assert.equal(taskPage.data.filter, 'pending');
   assert.equal(taskPage.data.rows.length, 0);
+  await profile.onShow();
+  assert.equal(profile.data.profile.gifts[0].gift, '珠宝收纳袋');
+  assert.equal(profile.data.profile.gifts[0].staff, '体验顾问');
   await filter('sent');
   assert.equal(taskPage.data.task.progress, 50);
   assert.deepEqual(taskPage.data.rows.map(row => row.id), [1]);
+  assert.equal(taskPage.data.rows[0].recordTitle, '赠礼凭证');
+  taskPage.openGiving(tap(1));
+  assert.equal(taskPage.data.giftSheet.title, '赠礼凭证');
+  assert.equal(taskPage.data.giftSheet.canCancel, false);
+  assert.match(taskPage.data.giftSheet.deliveredAt, /\d{4}-\d{2}-\d{2}/);
+  taskPage.closeGiving();
   taskPage.openLog();
   assert.equal(routes.pop(), '/pages/gift-log/index?id=1');
   const log = await page('gift-log', { id: 1 });
   assert.equal(log.data.rows.length, 1);
-  assert.match(log.data.rows[0].date, /\d{4}-\d{2}-\d{2}/);
   const previousRows = taskPage.data.rows;
   await taskPage.onShow();
   assert.equal(taskPage.data.filter, 'sent');
   assert.equal(taskPage.data.rows, previousRows);
-  let receipt;
-  wx.showModal = async (options) => { receipt = options; };
-  const id = taskPage.data.rows[0].record.id;
-  await taskPage.openReceipt({ currentTarget: { dataset: { id } } });
-  assert.match(receipt.content, /送出时间/);
   assert.equal(requests.length, 0);
+});
+
+test('礼赠联系客户直接打开关联企微单聊，未关联时提示且不跳转', async () => {
+  const { page, wx, storage, routes, effects } = runtime();
+  storage.set('tasaki.ba.session', 'test-session');
+  let externalId = 'wm_gift_friend';
+  let feedback;
+  wx.request = ({ url, data, success }) => {
+    if (url.endsWith('/gifts/')) return success({ statusCode: 200, data: { tasks: [] } });
+    assert.match(url, /\/auth\/wecom\/$/);
+    assert.deepEqual(data, { code: 'sample', customer_id: 42 });
+    success({ statusCode: 200, data: { external_user_id: externalId } });
+  };
+  wx.qy.openEnterpriseChat = options => {
+    effects.push(options.externalUserIds);
+    options.success({});
+  };
+  wx.qy.selectExternalContact = () => assert.fail('礼赠入口不应让 SA 代选企微好友');
+  wx.showModal = options => { feedback = options; };
+  const taskPage = await page('gift-tasks');
+  const rows = taskPage.data.rows;
+  const event = { currentTarget: { dataset: { customerId: 42, customerName: '陈女士' } } };
+  await taskPage.openGivingContact(event);
+  assert.deepEqual(effects, ['qy.login', 'wm_gift_friend']);
+  assert.deepEqual(routes, []);
+  assert.equal(feedback, undefined);
+  await taskPage.onShow();
+  assert.equal(taskPage.data.rows, rows);
+
+  externalId = null;
+  await taskPage.openGivingContact(event);
+  assert.deepEqual(effects, ['qy.login', 'wm_gift_friend', 'qy.login']);
+  assert.match(feedback.content, /尚未关联企微好友/);
+  assert.deepEqual(routes, []);
+  assert.equal(taskPage.data.openingGivingChat, false);
+});
+
+test('库存任务用现有异常接口取消预留，失败保留原因，已承诺时显示待复核', async () => {
+  const { page, crm } = runtime();
+  crm.startDemo();
+  const taskPage = await page('gift-tasks');
+  const task = { id: 1, name: '节日礼赠', gift: '方巾', selection: 'open', state: 'active', quantity: 3, delivered: 0, remaining: 1 };
+  const rows = [false, true].map((promised, i) => ({
+    id: i + 10, customer_id: i + 1, customer_name: '客户' + (i + 1), state: 'chosen', reserved: true, promised,
+  }));
+  const calls = [];
+  let failed = false;
+  taskPage.api = async (url, options) => {
+    calls.push(url);
+    if (url === 'ba/mini/gifts/') return { tasks: [task] };
+    if (url.endsWith('/1/')) return { ...task, givings: rows, stock: { available: 1 } };
+    if (url.includes('/customers/')) return { customers: [], has_more: false };
+    const row = rows.find(item => url.endsWith('/' + item.id + '/exceptions/'));
+    assert.ok(row);
+    assert.deepEqual(options.data, { kind: 'cancel', reason: '客户改期' });
+    if (row.promised) {
+      row.pending = true;
+      return { state: 'pending' };
+    }
+    if (!failed) {
+      failed = true;
+      throw new Error('网络中断');
+    }
+    rows.splice(rows.indexOf(row), 1);
+    return { state: 'applied' };
+  };
+  const tap = (id, action) => ({ currentTarget: { dataset: { id, action } } });
+  await taskPage.run(() => taskPage.load());
+  taskPage.openGiving(tap(1));
+  taskPage.startGivingAction(tap(1, 'cancel'));
+  await taskPage.submitGiving(tap(1));
+  assert.equal(taskPage.data.sheetError, '请填写原因。');
+  taskPage.editGivingReason({ detail: { value: '客户改期' } });
+  await taskPage.submitGiving(tap(1));
+  assert.equal(taskPage.data.sheetError, '网络中断');
+  assert.equal(taskPage.data.sheetReason, '客户改期');
+  await taskPage.submitGiving(tap(1));
+  assert.equal(taskPage.data.giftSheet, null);
+  assert.deepEqual(taskPage.data.rows.map(row => row.id), [2]);
+  taskPage.openGiving(tap(2));
+  taskPage.startGivingAction(tap(2, 'cancel'));
+  taskPage.editGivingReason({ detail: { value: '客户改期' } });
+  await taskPage.submitGiving(tap(2));
+  assert.equal(taskPage.data.rows[0].status, '待复核');
+  taskPage.openGiving(tap(2));
+  assert.equal(taskPage.data.giftSheet.canCancel, false);
+  assert.equal(taskPage.data.giftSheet.canDeliver, false);
+  assert.ok(!calls.some(url => url.includes('notices')));
 });
 
 test('礼品操作日志按送出时间倒序，滚到底追加下一批，并支持失败后重试', async () => {
@@ -311,6 +562,43 @@ test('礼品任务切换后不保留旧候选，候选分页失败后重试且�
   await taskPage.selectTask({ detail: { value: '1' } });
   assert.equal(taskPage.data.task.id, 2);
   assert.deepEqual(taskPage.data.rows.map(row => row.id), [12]);
+});
+
+test('礼品任务首页展示任务类型和四条名单，加载更多优先使用已有候选', async () => {
+  const { page, crm } = runtime();
+  crm.startDemo();
+  const taskPage = await page('gift-tasks');
+  const task = {
+    id: 1, name: '节日礼赠', gift: '真丝方巾', selection: 'open', state: 'active',
+    ends_on: '2026-12-24', quantity: 5, delivered: 2, remaining: 1,
+  };
+  const customers = Array.from({ length: 8 }, (_, index) => ({ id: index + 1, name: '客户' + (index + 1) }));
+  const calls = [];
+  let availableStock = 1;
+  taskPage.api = async path => {
+    calls.push(path);
+    if (path === 'ba/mini/gifts/') return { tasks: [task] };
+    if (path === 'ba/mini/gifts/1/') return { ...task, stock: { available: availableStock }, givings: [] };
+    assert.equal(path, 'ba/mini/gifts/1/customers/?page=1');
+    return { customers, has_more: false };
+  };
+  await taskPage.load();
+  assert.equal(taskPage.data.task.typeLabel, 'SA 自选');
+  assert.equal(taskPage.data.task.canSelect, true);
+  assert.equal(taskPage.data.task.endsLabel, '12 月 24 日');
+  assert.equal(taskPage.data.task.progress, 40);
+  assert.equal(taskPage.data.filters[0].title, '全部 (8)');
+  assert.equal(taskPage.data.rows.length, 4);
+  assert.equal(taskPage.data.more, true);
+  await taskPage.nextPage();
+  assert.equal(taskPage.data.rows.length, 8);
+  assert.equal(taskPage.data.more, false);
+  assert.equal(calls.length, 3);
+  await taskPage.load();
+  assert.equal(taskPage.data.rows.length, 8);
+  availableStock = 0;
+  await taskPage.load();
+  assert.equal(taskPage.data.task.canSelect, false);
 });
 
 test('店长分配礼品时不能挪用已选份额，也不能超过本店总量', async () => {
@@ -427,9 +715,16 @@ test('活动已确认含已签到，已签到不能再次代客签到', async ()
   assert.deepEqual(p.data.visible.map(row => row.status), ['confirmed', 'attended']);
   select('attended');
   assert.deepEqual(p.data.visible.map(row => row.id), [2]);
-  p.api = async () => { throw Error('不应再次提交'); };
-  await p.assistCheckIn({ currentTarget: { dataset: { id: 2 } } });
-  assert.equal(p.data.error, '');
+  const detail = await page('event-guest', { eventId: 1, guestId: 2 });
+  detail.eventId = 4;
+  detail.api = p.api;
+  await detail.load();
+  assert.equal(detail.data.guest.status, 'attended');
+  detail.api = async () => { throw Error('不应再次提交'); };
+  detail.openConfirmation({ currentTarget: { dataset: { action: 'check-in' } } });
+  await detail.submitConfirmation();
+  assert.equal(detail.data.form, '');
+  assert.equal(detail.data.error, '');
 });
 
 test('话术延迟加载保留手写内容，切换后仍可再次选用总部话术', async () => {
@@ -453,8 +748,8 @@ test('话术延迟加载保留手写内容，切换后仍可再次选用总部�
   assert.equal(p.data.scriptIndex, 0);
 });
 
-test('工作台独立展示待办和最新三条通知，未读数取全量，通知重试不刷新待办', async () => {
-  const { page, wx, routes } = await advisorRuntime();
+test('工作台铃铛显示全量未读，刷新通知不影响原待办', async () => {
+  const { page, wx } = await advisorRuntime();
   const notices = [5, 4, 3, 2, 1].map(id => ({ id, kind: 'system', read: false }));
   const events = [{ id: 3, status: 'open', starts_at: '2026-12-18T09:00:00Z',
     guests: [{ id: 1, name: '林女士', status: 'invited' }, { id: 2, name: '陈女士', status: 'confirmed' }] }];
@@ -464,38 +759,30 @@ test('工作台独立展示待办和最新三条通知，未读数取全量，�
     success({ statusCode: 200, data });
   };
   const home = await page('workbench');
-  assert.deepEqual(home.data.notices.map(n => n.id), [5, 4, 3]);
   assert.equal(home.data.unread, 5);
   assert.equal(home.data.taskCount, 1);
-  home.api = async (url, { data }) => {
-    assert.equal(url, 'ba/mini/notices/read/');
-    assert.deepEqual(data.ids, [5]);
-    return { unread: 4 };
-  };
-  await home.openNotice({ currentTarget: { dataset: { item: notices[0] } } });
-  assert.equal(routes.pop(), '/pages/member-tools/index?view=notices');
-  assert.equal(home.data.unread, 4);
-  assert.equal(home.data.notices[0].read, true);
   home.api = async () => { throw Error('暂时离线'); };
   await home.loadNotices();
   assert.equal(home.data.noticeError, '暂时离线');
   home.api = async () => ({ notices: [], unread: 0 });
   await home.loadNotices();
   assert.equal(home.data.noticeError, '');
-  assert.deepEqual(home.data.notices, []);
+  assert.equal(home.data.unread, 0);
   assert.equal(home.data.tasks[0].customerId, 1);
-  const inbox = await page('member-tools', { view: 'notices' });
+  const inbox = await page('notices');
   assert.equal(inbox.data.tabs[inbox.data.index], '全部');
   assert.equal(inbox.data.result.notices.length, 5);
 });
 
-test('通知按单条标读，再打开相应业务页，群发提醒不猜客户', async () => {
+test('通知打开相应页面后按单条标读，预约汇总打开详情', async () => {
   const { page, wx, routes } = await advisorRuntime();
   wx.request = ({ success }) => success({ statusCode: 200, data: { notices: [] } });
-  const p = await page('member-tools', { view: 'notices' });
+  const p = await page('notices');
   const ids = [];
+  let expectedRoute;
   const markRead = async (url, {data}) => {
     assert.equal(url, 'ba/mini/notices/read/');
+    assert.equal(routes.at(-1), expectedRoute);
     ids.push(data.ids);
     return {unread: 2};
   };
@@ -503,16 +790,20 @@ test('通知按单条标读，再打开相应业务页，群发提醒不猜客�
     [{customer_id: 42, topic:'journey_contact'}, 'contact/index?id=42&channel=phone'],
     [{customer_id: 42, kind:'booking'}, 'customer/index?id=42&focus=booking'],
     [{customer_id: 42, kind:'booking'}, 'customer/index?id=42', true],
+    [{kind:'booking', topic:'appointment_overdue'}, 'notice-detail/index'],
     [{customer_id: 42, topic:'cross_store_purchase'}, 'customer/index?id=42&focus=purchases'],
     [{gift_task_id: 3}, 'gifts/index?id=3'],
     [{kind:'gift'}, 'gift-tasks/index'],
     [{topic:'event_phone'}, 'events/index'],
+    [{customer_id: 42, topic:'event_phone', target: { event_id: 7, invitation_id: 12, round: 'manual' }},
+      'contact/index?id=42&channel=phone&scene=event'],
   ]) {
     const item = {id: 55, ...fields};
+    expectedRoute = '/pages/' + dest;
     p.api = markRead;
     p.setData({view: 'notices', page: 2, index: 2, result: {notices: [item]}});
     await p.openNotice({currentTarget:{dataset:{item, profile}}});
-    assert.equal(routes.pop(), '/pages/' + dest);
+    assert.equal(routes.pop(), expectedRoute);
     assert.equal(p.data.result.notices[0].read, true);
     assert.equal(p.data.page, 2);
     assert.deepEqual(ids.pop(), [55]);
@@ -522,6 +813,37 @@ test('通知按单条标读，再打开相应业务页，群发提醒不猜客�
       assert.equal(p.data.index, 2);
     }
   }
+});
+
+test('通知跳转失败保留未读，已读预约汇总可再次打开正文', async () => {
+  const { page, wx } = await advisorRuntime();
+  wx.request = ({ success }) => success({ statusCode: 200, data: { notices: [], unread: 1 } });
+  const p = await page('notices');
+  const item = { id: 55, kind: 'booking', title: '6 条预约待标记到店结果', body: '预约名单', read: false };
+  const result = { notices: [item], unread: 1 };
+  p.setData({ result });
+  let readRequests = 0;
+  let errorToast;
+  p.api = async () => { readRequests++; return { unread: 0 }; };
+  wx.showToast = ({ title }) => { errorToast = title; };
+  wx.navigateTo = ({ fail }) => fail();
+  await p.openNotice({ currentTarget: { dataset: { item } } });
+  assert.equal(p.data.result, result);
+  assert.equal(errorToast, '暂时无法打开，请重试');
+  assert.equal(readRequests, 0);
+
+  let detail;
+  wx.navigateTo = ({ url, success }) => {
+    assert.equal(url, '/pages/notice-detail/index');
+    success({ eventChannel: { emit(type, data) { assert.equal(type, 'notice'); detail = data; } } });
+  };
+  await p.openNotice({ currentTarget: { dataset: { item } } });
+  const readItem = p.data.result.notices[0];
+  assert.equal(readItem.read, true);
+  assert.equal(p.data.result.unread, 0);
+  await p.openNotice({ currentTarget: { dataset: { item: readItem } } });
+  assert.deepEqual(detail, { ...item, read: true });
+  assert.equal(readRequests, 1);
 });
 
 test('预约提醒定位客户现有预约，不自动打开代约表单', async () => {
@@ -943,11 +1265,13 @@ test('修改携伴使用现有预留数，无活动容量字段时只允许减�
   const { page, crm } = runtime();
   crm.startDemo();
   const activity = await page('events');
+  const detail = await page('event-guest', { eventId: 1, guestId: 1 });
+  detail.eventId = 7;
   const guest = { id: 1, name: '林女士', status: 'confirmed', reserved: 2,
     companions: [{ name: '王女士', status: 'confirmed' }], brought_by: null };
   const event = { id: 7, name: '活动', starts_at: new Date(Date.now() + 3600000).toISOString(), status: 'open', closed: false, guests: [guest] };
   const requests = [];
-  activity.api = async (path, options) => {
+  activity.api = detail.api = async (path, options) => {
     if (path === 'campaigns/advisor-events/') return [event];
     assert.equal(path, 'ba/mini/customers/1/event-registration/');
     requests.push(options.data);
@@ -956,18 +1280,20 @@ test('修改携伴使用现有预留数，无活动容量字段时只允许减�
   };
   await activity.load();
   await activity.selectTab({ currentTarget: { dataset: { id: 'confirmed' } } });
-  await activity.openCompanionEdit({ currentTarget: { dataset: { id: 1 } } });
-  assert.equal(activity.data.editCount, 2);
-  assert.equal(activity.data.edit.hasLimits, false);
-  assert.equal(activity.data.edit.joined, 1);
-  assert.deepEqual(activity.data.edit.options, ['0 位', '1 位', '2 位']);
-  activity.consentCompanions({ detail: { value: ['yes'] } });
-  activity.pickCompanionCount({ detail: { value: 3 } });
-  await activity.saveCompanions();
+  await detail.load();
+  detail.openCompanions();
+  assert.equal(detail.data.count, 2);
+  assert.equal(detail.data.options.hasLimits, false);
+  assert.equal(detail.data.options.joined, 1);
+  assert.deepEqual(detail.data.options.options, ['0 位', '1 位', '2 位']);
+  detail.confirmConsent({ detail: { value: ['yes'] } });
+  detail.pickCount({ detail: { value: 3 } });
+  await detail.saveCompanions();
   assert.equal(requests.length, 0);
-  activity.pickCompanionCount({ detail: { value: 0 } });
-  await activity.saveCompanions();
+  detail.pickCount({ detail: { value: 0 } });
+  await detail.saveCompanions();
   assert.deepEqual(requests, [{ event_id: 7, consent: true, companion_count: 0 }]);
+  await activity.load();
   assert.equal(activity.data.tab, 'confirmed');
   assert.equal(activity.data.selected.guests[0].reserved, 0);
 });
@@ -976,10 +1302,12 @@ test('体验会话可改携伴、代签和现场登记，操作日志倒序显�
   const { page, crm, wx, requests } = runtime();
   crm.startDemo();
   const activity = await page('events');
-  await activity.openCompanionEdit({ currentTarget: { dataset: { id: 1 } } });
-  activity.pickCompanionCount({ detail: { value: 2 } });
-  activity.consentCompanions({ detail: { value: ['yes'] } });
-  await activity.saveCompanions();
+  const detail = await page('event-guest', { eventId: 1, guestId: 1 });
+  detail.openCompanions();
+  detail.pickCount({ detail: { value: 2 } });
+  detail.confirmConsent({ detail: { value: ['yes'] } });
+  await detail.saveCompanions();
+  await activity.onShow();
   assert.equal(activity.data.selected.guests[0].reserved, 2);
   const member = await page('customer', { id: 1 });
   const originalModal = wx.showModal;

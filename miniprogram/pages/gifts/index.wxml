@@ -1,3 +1,4 @@
+<import src="../../templates/giving-sheet.wxml"/>
 <view wx:if="{{demo}}" class="demo-banner">体验任务 · 仅本次会话有效</view>
 <view class="page">
   <view class="feedback error" wx:if="{{error}}" bindtap="onShow">{{error}} 点此刷新</view>
@@ -22,35 +23,42 @@
       </view>
       <button class="button primary field" disabled="{{busy || !team.length || unshared < 0}}" bindtap="allocate">保存分配并通知</button>
     </view>
-    <view wx:if="{{!manager && (fromProfile || (detail.state === 'active' && detail.remaining))}}" class="panel">
-      <view class="heading">{{fromProfile ? '选择客户档案' : '选择客户'}}</view>
+    <view wx:if="{{showTabs}}" class="panel gift-detail-tabs" aria-label="礼品任务详情">
+      <view class="choices">
+        <button size="mini" class="tab {{tab === 'pick' ? 'active' : ''}}" aria-pressed="{{tab === 'pick'}}" data-tab="pick" disabled="{{busy}}" bindtap="selectTab">选择客户</button>
+        <button size="mini" class="tab {{tab === 'giving' ? 'active' : ''}}" aria-pressed="{{tab === 'giving'}}" data-tab="giving" disabled="{{busy}}" bindtap="selectTab">赠礼明细</button>
+      </view>
+    </view>
+    <view wx:if="{{showTabs && tab === 'pick' && !pick}}" class="panel">
+      <view class="heading">选择客户</view>
+      <view class="muted">{{detail.state === 'active' ? '个人额度已用完。' : detail.state === 'scheduled' ? '任务尚未开始。' : '任务已结束。'}}</view>
+    </view>
+    <view wx:if="{{showTabs && tab === 'pick' && pick}}" class="panel">
+      <view class="heading">选择客户</view>
+      <view wx:if="{{!limit}}" class="muted">门店暂无可预留实物。</view>
       <view class="row"><input class="input row-grow" value="{{q}}" placeholder="姓名或手机号" bindinput="query" bindconfirm="search" disabled="{{busy}}"/>
         <button size="mini" class="button compact" disabled="{{busy}}" bindtap="search">搜索</button></view>
       <view class="muted" wx:if="{{!rows.length && !busy}}">暂无匹配客户。</view>
       <view wx:for="{{rows}}" wx:key="id" class="row">
         <view class="row-grow">{{item.name}}　{{item.level || ''}}<view class="muted">最近消费 {{item.last}}</view>
           <view wx:if="{{item.gifts_12m.length}}" style="color:#916a29">近一年收过 {{item.gifts_12m.length}} 份礼品</view></view>
-        <navigator wx:if="{{fromProfile}}" class="button compact" url="/pages/customer/index?id={{item.id}}&giftTask={{detail.id}}">查看档案</navigator>
-        <text wx:elif="{{item.chosen}}">已选</text>
-        <checkbox wx:else color="#35755e" checked="{{item.picked}}" data-id="{{item.id}}" disabled="{{busy || (!item.picked && (selected.length >= detail.remaining || selected.length >= 100))}}" bindtap="togglePick"/>
+        <text wx:if="{{item.chosen}}">已选</text>
+        <checkbox wx:else color="#35755e" checked="{{item.picked}}" data-id="{{item.id}}" disabled="{{busy || (!item.picked && selected.length >= limit)}}" bindtap="togglePick"/>
       </view>
       <view class="pager" wx:if="{{more || page > 1}}">
         <button size="mini" class="button compact pager-button" data-page="{{page - 1}}" bindtap="turn" disabled="{{busy || page === 1}}">上一页</button>
         <text class="muted pager-number">第 {{page}} 页</text>
         <button size="mini" class="button compact pager-button" data-page="{{page + 1}}" bindtap="turn" disabled="{{busy || !more}}">下一页</button>
       </view>
-      <button wx:if="{{!fromProfile}}" class="button primary field" bindtap="chooseMany" disabled="{{busy || !selected.length}}">确认选择　{{selected.length}} / {{detail.remaining}} 位</button>
+      <button class="button primary field" bindtap="chooseMany" disabled="{{busy || !selected.length}}">确认选择　{{selected.length}} / {{limit}} 位</button>
     </view>
-    <view class="panel">
+    <view wx:if="{{!showTabs || tab === 'giving'}}" class="panel">
       <view class="heading">赠礼明细 · {{givings.length}}</view>
       <view wx:if="{{!givings.length}}" class="muted">还没有选定客户。</view>
-      <view wx:for="{{givings}}" wx:key="id" class="row">
-        <view class="row-grow">{{item.customer_name}}<view class="muted">{{item.label}} {{manager ? item.staff : ''}}</view></view>
-        <block wx:if="{{detail.state === 'active' && item.state === 'chosen'}}">
-          <button size="mini" class="button compact" data-action="release" data-id="{{item.id}}" disabled="{{busy}}" bindtap="act">取消选择</button>
-          <button size="mini" class="button compact primary" data-action="deliver" data-id="{{item.id}}" disabled="{{busy}}" bindtap="act">登记送出</button>
-        </block>
-      </view>
+      <block wx:for="{{givings}}" wx:key="id">
+        <template is="giving-row" data="{{id: item.id, customerId: item.customer_id, name: item.customer_name, initial: item.initial, status: item.label, recordTitle: item.recordTitle, gift: detail.gift, staff: manager ? item.staff : '', pending: item.state === 'chosen', sent: item.state !== 'chosen', busy, openingGivingChat}}"/>
+      </block>
     </view>
   </block>
 </view>
+<template is="giving-sheet" data="{{giftSheet, sheetAction, sheetReason, sheetError, sheetSubmitting}}"/>

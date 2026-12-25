@@ -1,18 +1,34 @@
-const { base, card, lifecycle } = require('../../lib/gift-tasks');
-const { customerRow, eventDate } = require('../../lib/presentation');
+const { base, card, lifecycle, givingStatus, givingTitle, givingSheet, canPick, reservable } = require('../../lib/gift-tasks');
+const { customerRow } = require('../../lib/presentation');
 
 const filters = [
   { id: 'all', label: '全部' }, { id: 'sent', label: '已送出' },
   { id: 'pending', label: '待送出' }, { id: 'available', label: '未派发' },
   { id: 'converted', label: '已转化' },
 ];
-const pageSize = 20;
+const pageSize = 4;
+
+const taskTypes = {
+  open: 'SA 自选', staff: 'SA 自选', store: '按门店分配',
+  segment: '人群包内选客', named: '总部指定',
+};
+
+function summary(task) {
+  const date = /^\d{4}-(\d{2})-(\d{2})$/.exec(task.ends_on);
+  return {
+    ...card(task),
+    typeLabel: taskTypes[task.selection || task.mode] || '历史任务',
+    endsLabel: date ? Number(date[1]) + ' 月 ' + Number(date[2]) + ' 日' : task.ends_on,
+  };
+}
 
 Page({
   ...lifecycle,
+  ...givingSheet,
   data: {
-    tasks: [], notices: [], task: null, taskIndex: 0, filter: 'all', filters: [],
+    tasks: [], task: null, taskIndex: 0, filter: 'all', filters: [],
     rows: [], more: false, candidateError: '', busy: false, error: '', message: '',
+    giftSheet: null, sheetSubmitting: false,
   },
   onShow() {
     if (this.returningFromLog) {
@@ -22,31 +38,23 @@ Page({
     return lifecycle.onShow.call(this);
   },
   async load() {
-    const { tasks, conversion } = await this.api(base);
-    const cards = tasks.map(card);
+    const { tasks } = await this.api(base);
+    const cards = tasks.map(summary);
     const index = Math.max(0, cards.findIndex((task) => task.id === this.data.task?.id));
-    this.setData({ tasks: cards, conversion: conversion || null });
-    const [selected] = await Promise.allSettled([this.loadTask(index), this.loadNotices(cards)]);
-    if (selected.status === 'rejected') throw selected.reason;
+    const visible = cards[index]?.id === this.data.task?.id ? this.visible : pageSize;
+    this.setData({ tasks: cards });
+    await this.loadTask(index, visible);
   },
-  async loadNotices(tasks) {
-    this.setData({ noticeError: '' });
-    try {
-      const { notices } = await this.api('ba/mini/notices/?kind=gift');
-      const unread = notices.filter((row) => !row.read && tasks.some((task) => task.id === row.gift_task_id)).slice(0, 5);
-      this.setData({ notices: unread });
-      if (unread.length) await this.api('ba/mini/notices/read/', { data: { ids: unread.map((row) => row.id) } });
-    } catch (error) {
-      this.setData({ noticeError: error.message || '礼品通知加载失败。' });
-    }
+  refreshGivings() {
+    return this.loadTask(this.data.taskIndex, this.visible);
   },
-  async loadTask(taskIndex) {
+  async loadTask(taskIndex, visible = pageSize) {
     const task = this.data.tasks[taskIndex];
     const filter = this.data.task?.id === task?.id ? this.data.filter : 'all';
     this.givings = [];
     this.candidates = [];
     this.nextCandidatePage = 1;
-    this.visible = pageSize;
+    this.visible = visible;
     this.setData({
       task: task || null, taskIndex, filter, rows: [], filters: [], more: false,
       candidateError: '', detailReady: false,
@@ -59,15 +67,23 @@ Page({
       pending: row.state === 'chosen',
       sent: Boolean(row.delivered_at) || ['delivered', 'observing', 'converted', 'not_converted'].includes(row.state),
       converted: row.state === 'converted',
-      status: ({ chosen: '待送出', converted: '已转化' })[row.state] || '已送出',
+      status: givingStatus(row),
+      recordTitle: givingTitle(row),
     }));
     const converted = this.givings.filter((row) => row.converted).length;
     const progress = detail.quantity ? Math.round(1000 * detail.delivered / detail.quantity) / 10 : 0;
     this.setData({
-      task: { ...card(detail), converted, progress, canDispatch: detail.unshared == null },
+      task: { ...summary(detail), converted, progress, canSelect: canPick(detail) && reservable(detail) > 0 },
       detailReady: true,
     });
-    if (filter === 'all' || filter === 'available') await this.loadCandidates();
+    if (!canPick(detail)) this.nextCandidatePage = 0;
+    if (filter === 'all' || filter === 'available') {
+      do {
+        await this.loadCandidates();
+      } while (this.nextCandidatePage && !this.data.candidateError
+        && this.candidates.length + (filter === 'all' ? this.givings.length : 0) < visible
+        && visible > pageSize);
+    }
     this.renderRoster();
   },
   async loadCandidates() {
@@ -78,7 +94,7 @@ Page({
       const used = new Set([...this.givings, ...this.candidates].map((row) => row.id));
       for (const row of customers) {
         if (row.chosen || used.has(row.id)) continue;
-        this.candidates.push({ ...customerRow(row), status: '未派发' });
+        this.candidates.push({ ...customerRow(row), status: '未派发', recordTitle: givingTitle() });
         used.add(row.id);
       }
       this.nextCandidatePage = has_more ? this.nextCandidatePage + 1 : 0;
@@ -145,19 +161,9 @@ Page({
       },
     });
   },
-  openReceipt(event) {
+  openGiving(event) {
     const id = Number(event.currentTarget.dataset.id);
-    const row = this.givings.find((item) => item.record.id === id && item.sent);
-    if (!row) return;
-    return wx.showModal({
-      title: '查看凭证',
-      content: [
-        row.name + ' · ' + this.data.task.gift + ' 1份',
-        row.record.delivered_at && '送出时间 ' + eventDate(row.record.delivered_at),
-        row.record.staff && '登记顾问 ' + row.record.staff,
-      ].filter(Boolean).join('\n'),
-      showCancel: false,
-      confirmText: '关闭',
-    });
+    const row = this.data.rows.find((item) => item.id === id);
+    if (row) this.showGiving(this.data.task, row.name, id, row.record);
   },
 });

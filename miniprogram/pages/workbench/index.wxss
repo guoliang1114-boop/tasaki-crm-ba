@@ -11,3 +11,9 @@
 .progress-track { background: var(--line); height: 12rpx; }
 .progress-fill { background: var(--ink); height: 100%; }
 .progress-date { margin-top: 8rpx; }
+.workbench-brand { margin-bottom: 0; align-items: center; }
+.notice-bell { position: relative; width: 86rpx; height: 80rpx; display: flex; align-items: center; justify-content: center; margin-right: -18rpx; }
+.notice-bell-icon { position: relative; width: 30rpx; height: 32rpx; border: 3rpx solid var(--ink); border-radius: 22rpx 22rpx 0 0; }
+.notice-bell-icon::after { content: ''; position: absolute; bottom: -3rpx; left: -7rpx; right: -7rpx; border-bottom: 3rpx solid var(--ink); }
+.notice-bell-clapper { position: absolute; bottom: -10rpx; left: 10rpx; width: 7rpx; height: 4rpx; border-radius: 0 0 10rpx 10rpx; background: var(--ink); }
+.notice-count { position: absolute; top: 11rpx; right: 13rpx; min-width: 28rpx; padding: 0 5rpx; background: var(--ink); color: #fff; border-radius: 30rpx; text-align: center; font-size: 19rpx; }

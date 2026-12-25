@@ -15,8 +15,11 @@
 .event-hero { margin: 24rpx 30rpx 0; }
 .event-rows .tab { padding-left: 15rpx; padding-right: 15rpx; }
 .event-empty { padding: 22rpx 0; }
-.guest-row { align-items: flex-start; }
-.guest-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; gap: 8rpx; max-width: 220rpx; }
-.guest-actions > .button { margin: 0; }
-.companion-edit { margin-bottom: 26rpx; }
-.activity-summary { padding: 18rpx 22rpx; background: #f5f5f5; font-size: 26rpx; }
+.guest-row { align-items: center; gap: 22rpx; }
+.guest-entry-arrow { flex: none; }
+.event-entry { display: flex; justify-content: flex-end; }
+.dialog-cover.event-operations-cover { align-items: flex-end; padding: 0; }
+.event-operations-backdrop { position: absolute; inset: 0; }
+.event-operations-cover .event-operations-sheet { position: relative; max-height: 78vh; padding: 32rpx 36rpx 24rpx; border-radius: 32rpx 32rpx 0 0; }
+.event-operations-heading { align-items: center; overflow-wrap: anywhere; }
+.event-operations-close { width: 80rpx; min-height: 80rpx; margin: -14rpx -12rpx 0 0; font-size: 40rpx; flex: none; }

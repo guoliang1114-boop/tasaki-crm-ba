@@ -1,7 +1,8 @@
-const { base, labels, card, lifecycle } = require('../../lib/gift-tasks');
+const { base, card, lifecycle, givingStatus, givingTitle, givingSheet, canPick, reservable } = require('../../lib/gift-tasks');
 
 Page({
   ...lifecycle,
+  ...givingSheet,
   data: {
     selected: [],
     detail: null,
@@ -11,34 +12,66 @@ Page({
     q: '',
     rows: [],
     page: 1,
+    tab: 'giving',
+    showTabs: false,
+    giftSheet: null,
+    sheetSubmitting: false,
   },
   onLoad(query) {
     this.id = Number(query.id) || 0;
-    const fromProfile = query.from === 'profile';
-    this.setData({ fromProfile });
-    if (fromProfile) wx.setNavigationBarTitle({ title: '选择客户档案' });
+    if (query.focus === 'pick') this.setData({ tab: 'pick' });
   },
-  async load() {
+  async load(keepDraft = false) {
     if (!this.id) {
       wx.switchTab({ url: '/pages/gift-tasks/index' });
       return;
     }
     this.path = base + this.id + '/';
+    const draft = keepDraft ? this.data.team : [];
+    const selected = keepDraft ? this.data.selected : [];
+    const selectedPage = keepDraft ? this.data.page : 1;
+    this.setData({ givings: [] });
     const task = await this.api(this.path);
     const manager = task.unshared != null;
+    const showTabs = !manager && task.selection !== 'named';
+    const pick = canPick(task) && task.remaining > 0;
+    const limit = reservable(task);
     this.setData({
       detail: card(task),
       manager,
       team: [],
       rows: [],
-      selected: [],
+      showTabs,
+      tab: showTabs ? this.data.tab : 'giving',
+      selected: selected.slice(0, limit),
+      pick, limit,
       unshared: task.unshared ?? 0,
-      givings: task.givings.map((row) => ({ ...row, label: labels[row.state] })),
+      givings: task.givings.map((row) => ({
+        ...row,
+        initial: Array.from(row.customer_name || '')[0] || '客',
+        label: givingStatus(row),
+        recordTitle: givingTitle(row),
+      })),
     });
     if (manager && task.state !== 'ended') {
       const { staff } = await this.api(this.path + 'allocations/');
-      this.setData({ team: staff.map((person) => ({ ...person, draft: String(person.quantity) })) });
-    } else if (!manager && (this.data.fromProfile || (task.state === 'active' && task.remaining))) await this.customers(1);
+      const team = staff.map((person) => {
+        const previous = draft.find((entry) => entry.id === person.id);
+        const changed = previous && previous.draft !== String(previous.quantity);
+        return { ...person, draft: changed ? previous.draft : String(person.quantity) };
+      });
+      const unshared = task.unshared - team.reduce((sum, person) => sum + Number(person.draft) - person.quantity, 0);
+      this.setData({ team, unshared });
+    } else if (pick) {
+      await this.customers(selectedPage);
+      if (selectedPage > 1 && !this.data.rows.length) await this.customers(1);
+    }
+  },
+  refreshGivings() { return this.load(true); },
+  selectTab(event) {
+    const { tab } = event.currentTarget.dataset;
+    if (this.data.busy || !this.data.showTabs || (tab !== 'pick' && tab !== 'giving')) return;
+    this.setData({ tab });
   },
   async customers(page) {
     const result = await this.api(
@@ -65,10 +98,10 @@ Page({
   },
   togglePick(e) {
     const id = Number(e.currentTarget.dataset.id);
-    const { rows, selected, detail, busy } = this.data;
+    const { rows, selected, limit, busy } = this.data;
     if (busy || !rows.some((r) => r.id === id && !r.chosen)) return;
     const next = selected.includes(id) ? selected.filter((n) => n !== id) : [...selected, id];
-    if (next.length > Math.min(detail.remaining, 100)) return;
+    if (next.length > limit) return;
     this.setData({ selected: next, rows: rows.map((r) => ({ ...r, picked: next.includes(r.id) })) });
   },
   chooseMany() {
@@ -81,6 +114,7 @@ Page({
       });
       if (!ok.confirm) return;
       await this.api(this.path + 'givings/', { data: { customer_ids: ids } });
+      this.setData({ tab: 'giving' });
       await this.load();
       this.setData({ message: '已选定 ' + ids.length + ' 位客户，请在当面送出后登记。' });
     });
@@ -117,27 +151,9 @@ Page({
       this.setData({ message: '已保存分配。' });
     });
   },
-  act(e) {
-    return this.run(async () => {
-      const { action, id } = e.currentTarget.dataset;
-      const row = this.data.givings.find((item) => item.id === Number(id));
-      if (!row || row.state !== 'chosen' || this.data.detail.state !== 'active') return;
-      const title = { release: '取消选择', deliver: '登记送出' }[action];
-      if (!title) return;
-      const result = await wx.showModal({
-        title,
-        content:
-          (row.name || row.customer_name) +
-          ' · ' +
-          this.data.detail.gift +
-          (action === 'deliver' ? '，确认客户已收到礼品？' : '，确认' + title + '？'),
-      });
-      if (!result.confirm) return;
-      const path = this.path + 'givings/';
-      if (action === 'release') await this.api(path + row.id + '/', { method: 'DELETE' });
-      else await this.api(path + row.id + '/delivered/', { data: {} });
-      await this.load();
-      this.setData({ message: title + '成功。' });
-    });
+  openGiving(event) {
+    const id = Number(event.currentTarget.dataset.id);
+    const row = this.data.givings.find((item) => item.id === id);
+    if (row) this.showGiving(this.data.detail, row.customer_name, row.customer_id, row);
   },
 });

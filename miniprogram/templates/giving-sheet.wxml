@@ -1,0 +1,50 @@
+<template name="giving-row">
+  <view class="gift-roster-row">
+    <view class="gift-roster-customer" role="button" aria-disabled="{{busy}}" aria-label="{{recordTitle}}：{{name}}" data-id="{{id}}" bindtap="openGiving">
+      <text class="avatar gift-roster-avatar" aria-hidden="true">{{initial}}</text>
+      <view class="gift-roster-copy">
+        <view class="gift-roster-name">{{name}}</view>
+        <view class="gift-roster-meta">{{status}} · {{gift}} <text class="gift-roster-quantity">1 份</text></view>
+        <view wx:if="{{staff}}" class="gift-roster-meta">登记顾问 {{staff}}</view>
+      </view>
+    </view>
+    <button wx:if="{{pending}}" size="mini" class="gift-outline" disabled="{{busy || openingGivingChat}}" data-customer-id="{{customerId}}" data-customer-name="{{name}}" bindtap="openGivingContact">联系客户</button>
+    <button wx:else size="mini" class="gift-outline" disabled="{{busy}}" data-id="{{id}}" bindtap="openGiving">{{sent ? '查看凭证' : '预留礼品'}}</button>
+  </view>
+</template>
+
+<template name="giving-sheet">
+  <view wx:if="{{giftSheet}}" class="dialog-cover giving-cover" role="dialog" aria-label="{{giftSheet.title}}">
+    <view class="giving-backdrop" bindtap="closeGiving" catchtouchmove="ignoreSheetTouch"></view>
+    <scroll-view scroll-y class="panel prompt giving-sheet {{aboveTabBar ? 'giving-sheet-above-tab' : ''}}">
+      <view class="section-head giving-sheet-head">
+        <view class="heading">{{sheetAction === 'cancel' ? '取消预留' : sheetAction === 'promise' ? '登记承诺' : giftSheet.title}}</view>
+        <button class="giving-close" aria-label="{{sheetAction ? '返回礼赠记录' : '关闭'}}" disabled="{{sheetSubmitting}}" bindtap="closeGiving">×</button>
+      </view>
+      <view class="giving-field"><text>收礼人</text><text>{{giftSheet.name}}</text></view>
+      <view class="giving-field"><text>礼品</text><text>{{giftSheet.gift}} · 1 份</text></view>
+      <view class="giving-field"><text>状态</text><text>{{giftSheet.status}}</text></view>
+      <view class="giving-field" wx:if="{{giftSheet.deliveredAt}}"><text>送出时间</text><text>{{giftSheet.deliveredAt}}</text></view>
+      <view class="giving-field" wx:if="{{giftSheet.staff}}"><text>登记顾问</text><text>{{giftSheet.staff}}</text></view>
+      <view class="field" wx:if="{{sheetAction}}">
+        <view class="muted" wx:if="{{sheetAction === 'cancel'}}">普通预留取消后释放额度，已承诺的预留提交店长复核。</view>
+        <view class="muted" wx:else>请确认已向客户承诺赠送这份礼品。</view>
+        <textarea wx:if="{{giftSheet.managed}}" class="textarea field" aria-label="原因" placeholder="填写原因（必填）" maxlength="300" value="{{sheetReason}}" disabled="{{sheetSubmitting}}" bindinput="editGivingReason"/>
+      </view>
+      <block wx:else>
+        <view class="muted field" wx:if="{{giftSheet.notice}}">{{giftSheet.notice}}</view>
+        <button wx:if="{{giftSheet.canPromise}}" class="text-link giving-promise" data-action="promise" disabled="{{sheetSubmitting}}" bindtap="startGivingAction">登记承诺</button>
+      </block>
+      <view class="feedback error field" wx:if="{{sheetError}}" role="alert">{{sheetError}}</view>
+      <view class="actions giving-actions" wx:if="{{sheetAction}}">
+        <button class="button" disabled="{{sheetSubmitting}}" bindtap="closeGiving">返回</button>
+        <button class="button primary" disabled="{{sheetSubmitting}}" loading="{{sheetSubmitting}}" bindtap="submitGiving">{{sheetAction === 'cancel' ? '确认取消预留' : '确认承诺'}}</button>
+      </view>
+      <view class="actions giving-actions" wx:elif="{{giftSheet.canCancel || giftSheet.canDeliver || giftSheet.canReserve}}">
+        <button wx:if="{{giftSheet.canCancel}}" class="button" data-action="cancel" disabled="{{sheetSubmitting}}" bindtap="startGivingAction">取消预留</button>
+        <button wx:if="{{giftSheet.canDeliver}}" class="button primary" data-action="deliver" disabled="{{sheetSubmitting}}" loading="{{sheetSubmitting}}" bindtap="submitGiving">确认送出</button>
+        <button wx:if="{{giftSheet.canReserve}}" class="button primary" data-action="reserve" disabled="{{sheetSubmitting}}" loading="{{sheetSubmitting}}" bindtap="submitGiving">确认预留</button>
+      </view>
+    </scroll-view>
+  </view>
+</template>

@@ -1,7 +1,13 @@
 <view wx:if="{{demo}}" class="demo-banner">体验模式 · 仅使用虚构资料，可在「我的」退出体验</view>
 
 <view class="hero workbench-hero">
-  <view class="wordmark">TASAKI</view>
+  <view class="section-head workbench-brand">
+    <view class="wordmark">TASAKI</view>
+    <navigator wx:if="{{!demo}}" class="notice-bell" aria-label="{{unread ? '通知，' + unread + ' 条未读' : '通知'}}" url="/pages/notices/index">
+      <view class="notice-bell-icon"><view class="notice-bell-clapper"></view></view>
+      <text class="notice-count" wx:if="{{unread}}">{{unread > 99 ? '99+' : unread}}</text>
+    </navigator>
+  </view>
   <view class="title">{{user ? '您好，' + user.display_name : 'SA 工作台'}}</view>
   <view class="muted">{{user.store || '门店导购'}}<text wx:if="{{date}}"> · {{date}}</text></view>
 </view>
@@ -33,7 +39,7 @@
   </view>
   <view class="panel task-panel">
     <view class="section-head">
-      <view class="heading">待办事项 <text wx:if="{{invitationSummary}}" class="muted">{{taskCount}} 项</text></view>
+      <view class="heading">今日待办 <text wx:if="{{invitationSummary}}" class="muted">{{taskCount}} 项</text></view>
       <navigator class="text-link" open-type="switchTab" url="/pages/events/index">查看活动 ›</navigator>
     </view>
     <view wx:if="{{!tasks.length && !loading && !error}}" class="muted">暂无未回执客户。</view>
@@ -48,22 +54,7 @@
       <navigator class="button compact" url="/pages/contact/index?id={{item.customerId}}&activity={{item.eventId}}">联系客户</navigator>
     </view>
   </view>
-  <view wx:if="{{!demo}}" class="panel task-panel">
-    <navigator class="section-head" url="/pages/member-tools/index?view=notices">
-      <view class="heading">通知中心</view>
-      <text class="text-link">{{unread ? unread + ' 条未读' : '查看全部'}} ›</text>
-    </navigator>
-    <view class="muted" wx:if="{{busy}}">正在加载通知…</view>
-    <view class="muted" wx:elif="{{noticeError}}" bindtap="loadNotices">{{noticeError}} 点此重试。</view>
-    <view class="muted" wx:elif="{{!notices.length}}">暂无通知</view>
-    <view class="row" wx:for="{{notices}}" wx:key="id" data-item="{{item}}" bindtap="openNotice" role="button">
-      <view class="row-grow">
-        <view class="row-title">{{item.title}}</view>
-        <view class="muted row-meta">{{item.body}}</view>
-      </view>
-      <text wx:if="{{!item.read}}" class="badge">未读</text>
-    </view>
-  </view>
+  <view wx:if="{{noticeError}}" class="feedback error" bindtap="loadNotices">{{noticeError}} 点此重试通知</view>
   <view wx:if="{{recent.length}}" class="panel">
     <view class="heading">邀约进度</view>
     <view class="progress-entry" wx:for="{{recent}}" wx:key="id">

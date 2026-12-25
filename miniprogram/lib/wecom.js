@@ -40,14 +40,17 @@ async function chooseContact(customerName) {
   return ids[0];
 }
 
-async function openChat(customerId, customerName) {
+async function openChat(customerId, customerName, { selectUnlinked = true } = {}) {
   if (!canOpenChat()) throw new Error('请从企业微信工作台打开小程序，并确认企业微信已更新。');
   const login = await call('login');
   if (!login) return false;
   if (!login.code) throw new Error('未获取企微登录凭证，请重试。');
   const result = await api('ba/mini/auth/wecom/', { data: { code: login.code, customer_id: customerId } });
   let externalId = result?.external_user_id;
-  if (externalId === null) externalId = await chooseContact(customerName);
+  if (externalId === null) {
+    if (!selectUnlinked) throw new Error('该客户尚未关联企微好友，请先在 CRM 的「企微好友」中关联档案。');
+    externalId = await chooseContact(customerName);
+  }
   if (externalId === null) return false;
   if (typeof externalId !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(externalId)) {
     throw new Error('无法确认要联系的企微客户，请核对 CRM 好友关联。');

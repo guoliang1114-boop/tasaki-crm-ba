@@ -1,0 +1,4 @@
+@import "../../styles/review-controls.wxss";
+
+.guest-profile { display: block; }
+.activity-summary { padding: 18rpx 22rpx; background: #f5f5f5; }

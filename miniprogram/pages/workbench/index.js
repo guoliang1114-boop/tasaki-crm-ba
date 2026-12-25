@@ -1,24 +1,20 @@
 const { openWorkspace } = require('../../lib/crm');
 const { eventDate } = require('../../lib/presentation');
 
-const { openNotice } = require('../../lib/notice-tabs');
 Page({
-  openNotice,
   async loadNotices() {
     if (this.demoSession) return;
-    this.setData({ busy: true, noticeError: '', notices: [], unread: 0 });
+    this.setData({ noticeError: '' });
     try {
       const result = await this.api('ba/mini/notices/?page=1');
-      this.setData({ notices: result.notices.slice(0, 3), unread: result.unread });
+      this.setData({ unread: result.unread });
     } catch (error) {
       this.setData({ noticeError: error.message });
-    } finally {
-      this.setData({ busy: false });
     }
   },
   data: { loading: true, stats: null, user: null, tasks: [], taskCount: 0, recent: [], invitationSummary: null, error: '', date: '' },
 
-  onShow() { if (openWorkspace(this)) this.load(); },
+  onShow() { if (openWorkspace(this)) return this.load(); },
   onPullDownRefresh() { this.load().finally(() => wx.stopPullDownRefresh()); },
 
   async load() {

@@ -1,8 +1,7 @@
 const { sections, switchSection } = require('../../lib/section-tabs');
 const { openWorkspace } = require('../../lib/crm');
-const { recordId, eventDate, money } = require('../../lib/presentation');
+const { recordId, money } = require('../../lib/presentation');
 const periods = ['month', 'quarter', 'year'];
-const { kinds, labels, openNotice, noticeLabel } = require('../../lib/notice-tabs');
 
 function periodFigures(figures) {
   return {
@@ -18,33 +17,28 @@ function periodFigures(figures) {
 
 Page({
   switchSection,
-  openNotice,
   data: { sections, view: '', index: 0, page: 1, error: '', busy: false },
   onLoad(q) {
     const { view } = q;
-    if (view !== 'performance' && view !== 'notices') {
+    if (view === 'notices') return wx.redirectTo({ url: '/pages/notices/index?kind=' + encodeURIComponent(q.kind || '') });
+    if (view !== 'performance') {
       const id = recordId(q.id);
       if (id) return wx.redirectTo({ url: '/pages/customer/index?id=' + id });
       return wx.switchTab({ url: '/pages/customers/index' });
     }
-    const title = view === 'performance' ? '经营情况' : '通知中心';
+    const title = '经营情况';
     wx.setNavigationBarTitle({ title });
     this.setData({
       view,
-      index: view === 'notices' ? Math.max(0, kinds.indexOf(q.kind)) : 0,
+      index: 0,
       title,
-      tabs: view === 'performance' ? ['本月', '本季', '本年'] : labels,
+      tabs: ['本月', '本季', '本年'],
     });
   },
   onHide() { this.periodRequest = null; },
   onUnload() { this.periodRequest = null; },
   onShow() {
     if (!this.data.view || !openWorkspace(this) || this.demoSession) return;
-    // The tapped notice was already marked read. Keep its page and scroll position on return.
-    if (this.data.view === 'notices' && this.data.result && this.returningFromNotice) {
-      this.returningFromNotice = false;
-      return;
-    }
     return this.load();
   },
   async onPullDownRefresh() {
@@ -55,11 +49,7 @@ Page({
     }
   },
   pick(e) {
-    if (this.data.busy || this.openingNotice) return;
-    const index = Number(e.currentTarget.dataset.i);
-    if (this.data.view === 'performance') return this.switchPeriod(index);
-    this.setData({ index, page: 1 });
-    return this.load();
+    if (!this.data.busy) return this.switchPeriod(Number(e.currentTarget.dataset.i));
   },
   async switchPeriod(index) {
     if (!periods[index] || !this.data.result || this.periodRequest?.index === index) return;
@@ -83,47 +73,28 @@ Page({
       if (this.periodRequest === request) this.periodRequest = null;
     }
   },
-  flip(e) {
-    if (this.data.busy || this.openingNotice) return;
-    this.setData({ page: this.data.page + Number(e.currentTarget.dataset.step) });
-    this.load();
-  },
   retry() {
     return this.load();
   },
-  async load(payload) {
-    if (!this.data.view || this.demoSession || !this.api || this.data.busy || this.openingNotice) return;
-    const { view, index, page } = this.data;
-    if (view === 'performance') this.periodRequest = null;
+  async load() {
+    if (!this.data.view || this.demoSession || !this.api || this.data.busy) return;
+    this.periodRequest = null;
     this.setData({ busy: true, error: '' });
     try {
-      let result;
-      if (view === 'performance') {
-        const [session, figures] = await Promise.all([
-          this.session || this.api('ba/mini/auth/session/'),
-          this.api('ba/mini/performance/?period=' + periods[index]),
-        ]);
-        this.session = session;
-        const manager = session.user?.role === 'manager';
-        const title = manager ? '门店业绩' : '我的业绩';
-        wx.setNavigationBarTitle({ title });
-        this.setData({ title });
-        result = { ...periodFigures(figures), portrait: figures.portrait, scope: manager ? '本店客户' : '名下客户' };
-      } else {
-        if (payload) await this.api('ba/mini/notices/read/', { data: payload });
-        result = await this.api('ba/mini/notices/?page=' + page + (index ? '&kind=' + kinds[index] : ''));
-        this.setData({ page: result.page || page });
-        result.notices = result.notices.map((t) => ({ ...t, category: noticeLabel(t), date: eventDate(t.created_at) }));
-      }
-      this.setData({ result });
+      const [session, figures] = await Promise.all([
+        this.session || this.api('ba/mini/auth/session/'),
+        this.api('ba/mini/performance/?period=' + periods[this.data.index]),
+      ]);
+      this.session = session;
+      const manager = session.user?.role === 'manager';
+      const title = manager ? '门店业绩' : '我的业绩';
+      wx.setNavigationBarTitle({ title });
+      const result = { ...periodFigures(figures), portrait: figures.portrait, scope: manager ? '本店客户' : '名下客户' };
+      this.setData({ title, result });
     } catch (error) {
       this.setData({ error: error.message, result: null });
     } finally {
       this.setData({ busy: false });
     }
-  },
-  read(e) {
-    const id = e.currentTarget.dataset.id;
-    return this.load(id ? { ids: [id] } : {});
   },
 });

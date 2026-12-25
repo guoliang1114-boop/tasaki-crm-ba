@@ -1,0 +1,35 @@
+<view class="notice-header" style="padding-top: {{top}}px">
+  <view class="notice-titlebar">
+    <button class="notice-back" bindtap="back" aria-label="返回"><view class="notice-arrow"></view></button>
+    <view class="notice-title" role="heading">通知</view>
+    <button wx:if="{{result.unread}}" class="notice-read-all" bindtap="readAll" disabled="{{busy}}">全部标为已读</button>
+  </view>
+  <scroll-view class="line-tabs" scroll-x enhanced show-scrollbar="{{false}}" scroll-into-view="notice-{{index}}">
+    <view class="line-tabs-inner">
+      <button size="mini" wx:for="{{tabs}}" wx:for-index="i" wx:key="*this" class="line-tab {{index === i ? 'active' : ''}}" aria-pressed="{{index === i}}" id="notice-{{i}}" data-i="{{i}}" bindtap="pick" disabled="{{busy}}">{{item}}</button>
+    </view>
+  </scroll-view>
+</view>
+<view class="notice-body">
+  <view wx:if="{{busy}}" class="feedback neutral">正在加载通知…</view>
+  <view wx:elif="{{error}}" class="feedback error" bindtap="retry">{{error}} 点此重试</view>
+  <block wx:elif="{{result}}">
+    <view wx:for="{{result.notices}}" wx:key="id" class="notice-card" role="button" hover-class="notice-card-pressed" data-item="{{item}}" bindtap="openNotice">
+      <view class="notice-meta">
+        <text class="notice-badge {{item.kind}}">{{item.category}}</text>
+        <view class="notice-time"><view wx:if="{{!item.read}}" class="notice-dot" aria-label="未读"></view>{{item.date}}</view>
+      </view>
+      <view class="notice-summary">
+        <view class="notice-card-title">{{item.title}}</view>
+        <view class="notice-action">{{item.action}}<view class="notice-chevron" aria-hidden="true"></view></view>
+      </view>
+      <view class="notice-copy" wx:if="{{item.body}}">{{item.body}}</view>
+    </view>
+    <view wx:if="{{!result.notices.length}}" class="feedback neutral">暂无通知</view>
+    <view class="pager" wx:if="{{page > 1 || result.has_more}}">
+      <button size="mini" class="button compact pager-button" disabled="{{page <= 1}}" bindtap="flip" data-step="-1">上一页</button>
+      <text class="muted pager-number">{{page}} / {{result.pages}} · 共 {{result.count}} 条</text>
+      <button size="mini" class="button compact pager-button" disabled="{{!result.has_more}}" bindtap="flip" data-step="1">下一页</button>
+    </view>
+  </block>
+</view>

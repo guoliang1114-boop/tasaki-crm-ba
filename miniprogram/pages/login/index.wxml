@@ -5,8 +5,6 @@
     <view class="title">SA 工作台</view>
     <view class="muted welcome-audience">正式工作台仅限内部员工使用</view>
     <navigator class="button primary welcome-action" url="/pages/employee-login/index">员工登录</navigator>
-    <button class="button demo-entry" bindtap="startDemo">免登录体验工作台</button>
-    <view class="demo-caption">使用虚构资料练习建档、跟进和签到，退出体验后清空。</view>
   </view>
   <view class="page welcome-content">
     <view wx:if="{{error}}" class="feedback error">{{error}}</view>
