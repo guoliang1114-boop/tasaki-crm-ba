@@ -1,10 +1,11 @@
-<view wx:if="{{checking}}" class="page"><view class="feedback neutral">正在验证登录会话…</view></view>
+<view wx:if="{{checking}}" class="page"><view class="feedback neutral">正在验证登录身份…</view></view>
 <block wx:else>
   <view class="welcome-hero">
     <view class="wordmark">TASAKI</view>
     <view class="title">SA 工作台</view>
     <view class="muted welcome-audience">正式工作台仅限内部员工使用</view>
-    <navigator class="button primary welcome-action" url="/pages/employee-login/index">员工登录</navigator>
+    <button wx:if="{{wecom}}" class="button primary welcome-action" bindtap="retry">使用当前企微身份进入</button>
+    <navigator wx:else class="button primary welcome-action" url="/pages/employee-login/index">员工登录</navigator>
   </view>
   <view class="page welcome-content">
     <view wx:if="{{error}}" class="feedback error">{{error}}</view>

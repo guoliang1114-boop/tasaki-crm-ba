@@ -6,3 +6,4 @@
   </view>
   <view wx:else class="feedback neutral">通知暂不可用，请返回列表重新打开。</view>
 </view>
+<view wx:if="{{ssoLocked}}" class="sso-shield">正在验证企业微信身份…</view>

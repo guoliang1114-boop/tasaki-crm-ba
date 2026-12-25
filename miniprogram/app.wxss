@@ -84,3 +84,12 @@ button.button, .button { width: 100%; min-height: 84rpx; display: flex; align-it
 .timeline-dot { position: absolute; left: -10rpx; top: 10rpx; width: 18rpx; height: 18rpx; border: 2rpx solid var(--ink); border-radius: 50%; background: #fff; }
 .timeline-item:first-child .timeline-dot { background: var(--ink); }
 .timeline-content { margin-top: 6rpx; }
+
+/* Cover the previous employee's pages while the foreground identity is being checked. */
+.sso-shield {
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 2147483647;
+  display: flex; align-items: center; justify-content: center;
+  background: #f7f7f7; color: #365446;
+}

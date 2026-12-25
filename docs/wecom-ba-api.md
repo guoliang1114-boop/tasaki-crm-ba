@@ -1,14 +1,18 @@
 # TASAKI CRM 企微 BA 原生小程序接口清单
 
-核对日期为 2026 年 12 月 10 日。按 HTTP 方法和路径去重，`tasaki-crm-ba/miniprogram` 共直接调用 **13 个 CRM 接口**。
+本文列出常用 CRM 接口，含企微免登录和原有账号密码登录。
 
 ## 请求地址与认证
 
 - 小程序直接请求 CRM 后端。在小程序管理后台将 `https://tasaki.d2cgo.com` 配为 `request` 合法域名。项目配置中的 AppID 为 `wwcdc8868fca0ff6a3`。 [项目配置](../project.config.json) · [请求地址](../miniprogram/lib/config.js)
-- BA 使用 PC CRM 的门店导购账号登录。密码登录接口无需会话，其余接口使用 `Authorization: Bearer <token>`。`POST` 请求发送 JSON。 [小程序请求封装](../miniprogram/lib/crm.js)
+- BA 使用 PC CRM 的门店导购账号登录。密码登录与企微免登录入口无需会话，业务接口使用 `Authorization: Bearer <token>`。`POST` 请求发送 JSON。 [小程序请求封装](../miniprogram/lib/crm.js)
 - 路径中的 `{id}` 为 CRM 客户 ID。请求体中的 `event_id` 为 CRM 活动场次 ID。
 
-## 登录与身份（4 个）
+## 登录与身份
+
+- **`GET /api/ba/mini/auth/wecom-login/`** 企微冷启动查询 `{enabled}`。关闭时、旧后端没有该入口时或普通微信环境沿用原登录。PC 管理员需先核对门店、员工角色和成员 UserID 并核准免登录。
+- **`POST /api/ba/mini/auth/wecom-login/`** 提交 `{"code":"本次 wx.qy.login 返回值"}`。后台返回时可携带上次企微 Bearer 供复用。返回 `{token, expires_at, subject, auth_version, store_id, user}`。免登令牌仅存内存，默认 8 小时。员工、角色、门店或授权版本变化会清空原页面栈。企微聊天和工具栏仍需各自重新取码。[身份模块](../miniprogram/lib/sso.js)
+- 收到 `wecom_not_pilot` 或 `wecom_sso_disabled` 可使用密码登录。未绑定、未核准、企业错误或停用时拒绝进入，请提供错误排查编号给管理员。业务 401 合并重验，身份未变时仅重试一次 GET，赠礼、建档和签到等写请求需先核对结果。403 不自动重试。主动退出后需手动再次进入。
 
 - **`POST /api/ba/mini/auth/login/`** 登录页提交 `{username, password}`。后端验证 CRM 凭据和 BA 角色，成功返回 `{token, user}`。 [调用代码](../miniprogram/lib/crm.js)
 - **`GET /api/ba/mini/auth/session/`** 校验已保存的会话，返回 `{user}`。登录页、工作台及「我的」会调用。 [登录页](../miniprogram/pages/login/index.js) · [工作台](../miniprogram/pages/workbench/index.js) · [我的](../miniprogram/pages/account/index.js)

@@ -20,3 +20,4 @@
     <view class="actions"><button class="button" disabled="{{busy}}" bindtap="cancel">取消</button></view>
   </view>
 </block>
+<view wx:if="{{ssoLocked}}" class="sso-shield">正在验证企业微信身份…</view>

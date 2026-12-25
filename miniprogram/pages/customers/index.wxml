@@ -45,3 +45,4 @@
     <navigator class="button" url="/pages/new-customer/index">＋ 新客建档</navigator>
   </view>
 </view>
+<view wx:if="{{ssoLocked}}" class="sso-shield">正在验证企业微信身份…</view>

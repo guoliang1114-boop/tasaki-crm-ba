@@ -14,7 +14,7 @@ Page({
   },
 
   onLoad() {
-    if (openWorkspace(this) && this.demoSession) {
+    if (openWorkspace(this, () => this.onLoad()) && this.demoSession) {
       this.setData({ samplePhone: this.demoSession.nextPhone(), sampleName: '顾', sources: [...this.data.sources, '其他'] });
     }
   },

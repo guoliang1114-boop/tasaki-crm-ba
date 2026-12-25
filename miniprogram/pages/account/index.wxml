@@ -34,5 +34,10 @@
     <view wx:if="{{store.address}}" class="row"><text>地址</text><text class="muted store-value">{{store.address}}</text></view>
     <view wx:if="{{store.phone}}" class="row"><text>电话</text><text class="muted store-value">{{store.phone}}</text></view>
   </view>
+  <view class="row">
+    <navigator class="text-link" url="/pages/service-agreement/index">用户服务协议</navigator>
+    <navigator class="text-link" url="/pages/privacy-policy/index">隐私政策</navigator>
+  </view>
   <button class="button logout-button" bindtap="logout" disabled="{{pending}}" loading="{{pending}}">{{demo ? '退出体验' : '退出登录'}}</button>
 </view>
+<view wx:if="{{ssoLocked}}" class="sso-shield">正在验证企业微信身份…</view>
