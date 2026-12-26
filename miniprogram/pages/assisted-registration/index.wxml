@@ -1,0 +1,59 @@
+<view class="page">
+  <view class="feedback error" wx:if="{{error}}">{{error}}</view>
+  <view class="muted" wx:if="{{busy}}">正在处理…</view>
+  <view class="panel" wx:if="{{stage === 'lookup' && notice}}">
+    <view class="heading">请先向顾客展示并说明</view>
+    <view class="field">{{notice.notice}}</view>
+    <scroll-view class="notice field" scroll-y><text>{{notice.title}} · {{notice.version}}</text><view>{{notice.body}}</view></scroll-view>
+    <checkbox-group class="field" bindchange="agree"><label><checkbox value="yes" disabled="{{busy}}" color="#35755e"/>我已向顾客完成告知，并取得顾客本人明确同意，允许为本次注册查询会员状态、录入及临时保存必要资料。</label></checkbox-group>
+    <input class="input field" wx:if="{{confirmed}}" value="{{phone}}" bindinput="edit" data-field="phone" disabled="{{busy}}" placeholder="手机号，境外号码含国际区号"/>
+    <button class="button primary field" disabled="{{busy || !confirmed || !phone}}" bindtap="lookup">查询会员状态</button>
+    <view class="muted field">顾客拒绝时请结束流程，不录入手机号。</view>
+  </view>
+  <view class="panel" wx:if="{{stage === 'form'}}">
+    <view class="heading">{{message}}</view>
+    <block wx:if="{{editable}}">
+      <view class="field">手机号 · {{phone}}</view>
+      <input class="input field" placeholder="顾客姓名（必填）" maxlength="120" data-field="name" bindinput="edit"/>
+      <picker mode="date" data-field="birthday" bindchange="edit"><view class="picker field">{{birthday || '生日（可由顾客补充）'}}</view></picker>
+      <view class="muted field">请核对手机号。顾客本人确认后才会入会，邀请两小时内有效。</view>
+      <button class="button primary field" disabled="{{busy || !name}}" bindtap="create">生成注册邀请</button>
+    </block>
+    <navigator class="button field" wx:if="{{customerId}}" url="/pages/customer/index?id={{customerId}}">查看客户详情</navigator>
+    <button class="button field" disabled="{{busy}}" bindtap="restart">重新发起</button>
+  </view>
+  <view class="panel" wx:if="{{stage === 'invite'}}">
+    <view class="heading">注册邀请 · {{record.label}}</view>
+    <view wx:if="{{record.reason === 'identity_review'}}" class="muted">需由门店核实顾客身份，确认后重新发起。</view>
+    <block wx:if="{{record.status === 'pending'}}">
+      <view class="muted field">有效至 {{record.until}}，重复分享不会延长时间。</view>
+      <image wx:if="{{image}}" src="{{image}}" bindtap="preview" class="code" mode="aspectFit"/>
+      <view wx:if="{{image}}" class="muted">请顾客用微信扫码{{trial ? '（客户小程序体验版）' : ''}}</view>
+      <button class="button primary field" wx:if="{{image}}" bindtap="share">分享邀请二维码</button>
+      <button class="button field" wx:else data-id="{{record.id}}" bindtap="showCode">重新获取二维码</button>
+      <button class="button field" bindtap="reload">刷新结果</button>
+      <button class="button field" data-id="{{record.id}}" bindtap="revoke">撤销邀请</button>
+    </block>
+    <navigator wx:if="{{record.customer_id}}" class="button field" url="/pages/customer/index?id={{record.customer_id}}">查看客户详情</navigator>
+    <button wx:if="{{records}}" class="button field" bindtap="backList">返回记录</button>
+    <button wx:elif="{{record.status !== 'pending'}}" class="button field" bindtap="restart">重新发起</button>
+  </view>
+  <block wx:if="{{stage === 'records'}}">
+    <view wx:if="{{!busy && !rows.length}}" class="panel">暂无注册记录</view>
+    <view class="panel" wx:for="{{rows}}" wx:key="id">
+      <view class="section-head"><text>{{item.date}}</text><text>{{item.label}}</text></view>
+      <view class="muted ref">{{item.id}}</view>
+      <view class="actions field" wx:if="{{item.status === 'pending'}}">
+        <button class="button" data-id="{{item.id}}" bindtap="showCode">查看邀请</button>
+        <button class="button" data-id="{{item.id}}" bindtap="revoke">撤销</button>
+      </view>
+      <navigator class="button field" wx:elif="{{item.customer_id}}" url="/pages/customer/index?id={{item.customer_id}}">查看客户详情</navigator>
+      <button wx:elif="{{item.status !== 'completed'}}" class="button field" bindtap="restart">重新发起</button>
+    </view>
+    <view class="actions" wx:if="{{pages > 1}}">
+      <button class="button" data-step="-1" bindtap="turn" disabled="{{busy || page <= 1}}">上一页</button>
+      <button class="button" data-step="1" bindtap="turn" disabled="{{busy || page >= pages}}">下一页</button>
+    </view>
+  </block>
+</view>
+<view wx:if="{{ssoLocked}}" class="sso-shield">正在验证企业微信身份…</view>

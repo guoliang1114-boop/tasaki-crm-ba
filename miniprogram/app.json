@@ -3,6 +3,7 @@
     "pages/login/index",
     "pages/employee-login/index",
     "pages/workbench/index",
+    "pages/assisted-registration/index",
     "pages/tasks/index",
     "pages/service-tasks/index",
     "pages/broadcast-task/index",

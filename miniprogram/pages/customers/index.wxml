@@ -4,6 +4,10 @@
   <view class="section-head">
     <view class="title">我的客户</view>
   </view>
+  <view class="actions field" wx:if="{{!demo}}">
+    <navigator class="button primary" url="/pages/assisted-registration/index">代客注册</navigator>
+    <navigator class="button" url="/pages/assisted-registration/index?records=1">注册记录</navigator>
+  </view>
   <view class="search-field">
     <view class="search-icon" aria-hidden="true"></view>
     <input class="search-input" aria-label="搜索客户" placeholder="姓名 / 手机号后四位" value="{{term}}" bindinput="search" maxlength="120" confirm-type="search" />

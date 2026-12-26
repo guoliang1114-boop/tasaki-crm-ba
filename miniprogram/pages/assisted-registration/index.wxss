@@ -1,0 +1,3 @@
+.notice { height: 340rpx; background: #f4f7f5; padding: 18rpx; box-sizing: border-box; white-space: pre-line; line-height: 1.7; }
+.code { display: block; width: 460rpx; height: 460rpx; margin: 30rpx auto; }
+.ref { font-size: 23rpx; overflow-wrap: anywhere; margin-top: 12rpx; }
