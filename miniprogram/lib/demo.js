@@ -1,3 +1,5 @@
+const { eventDate } = require('./presentation');
+
 // 每次体验重新创建。只处理明确支持的操作，不依赖网络、账号或本地存储。
 function createDemo() {
   const now = () => new Date().toISOString();
@@ -178,7 +180,7 @@ function createDemo() {
         return { event: event.id, status: guest.status, companion_count: count, ...(walk ? { registered: !confirmed } : { created: !confirmed }) };
       }
       if (assist[2] === 'notes' && method === 'POST') {
-        row.notes = [row.notes, user.display_name + ' · ' + data.note].filter(Boolean).join('\n');
+        row.notes = `${eventDate(now())} · ${user.display_name}\n${data.note}`;
         return { notes: row.notes };
       }
       if (method === 'GET') return { ...options };

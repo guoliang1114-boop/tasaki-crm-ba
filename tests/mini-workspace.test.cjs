@@ -128,7 +128,7 @@ test('退出后员工登录仍需授权，建档需要同意并以 POST 提交',
   assert.equal(form.data.customerId, 42);
 });
 
-test('SA 代客签到、预约、追加备注，体验数据只在本次会话生效', async () => {
+test('SA 代客签到、预约、编辑备注，体验数据只在本次会话生效', async () => {
   const { page, requests } = runtime();
   (await page('login')).startDemo();
   const events = await page('events');
@@ -143,12 +143,13 @@ test('SA 代客签到、预约、追加备注，体验数据只在本次会话�
   await customer.book();
   assert.match(customer.data.bookingMessage, /预约成功/);
   assert.match(customer.data.profile.timeline[0].title, /到店鉴赏/);
+  assert.equal(customer.data.savedNote, '偏好简约款式。');
+  customer.startNoteEdit();
   customer.editNote({ detail: { value: '优先电话联系' } });
   await customer.saveNote();
   await customer.load();
-  assert.match(customer.data.customer.notes, /偏好简约款式/);
-  assert.match(customer.data.customer.notes, /优先电话联系/);
-  assert.equal(customer.data.draft, '');
+  assert.match(customer.data.noteHeader, / · 体验顾问$/);
+  assert.equal(customer.data.draft, '优先电话联系');
   assert.equal(requests.length, 0);
 });
 
@@ -157,6 +158,8 @@ test('语音转写追加到草稿，失败或离开页面时不覆盖原文', as
   const { page } = runtime(recorder);
   (await page('login')).startDemo();
   const customer = await page('customer', { id: '2' });
+  customer.startNoteEdit();
+  assert.equal(customer.data.draft, '');
   customer.editNote({ detail: { value: '周末' } });
   customer.dictate();
   recorder.onError();
@@ -169,10 +172,68 @@ test('语音转写追加到草稿，失败或离开页面时不覆盖原文', as
   customer.dictate();
   customer.onHide();
   const other = await page('customer', { id: '1' });
+  other.startNoteEdit();
   other.dictate();
   recorder.onStop({ result: '延迟返回' });
   assert.equal(customer.data.draft, '周末到店');
-  assert.equal(other.data.draft, '');
+  assert.equal(other.data.draft, '偏好简约款式。');
+});
+
+test('客户备注默认只读，编辑回填正文，支持取消、刷新及失败重试', async () => {
+  const { page, wx } = await advisorRuntime();
+  const submitted = [];
+  let notes = '2026-12-26 13:00 · zongji\n好搞笑啊\n\n第二段';
+  let failSave = true;
+  wx.request = ({ url, data, success }) => {
+    const route = new URL(url).pathname;
+    if (route.endsWith('/notes/')) {
+      submitted.push(data);
+      if (failSave) return success({ statusCode: 500, data: {} });
+      notes = '2026-12-26 13:10 · zongji\n' + data.note;
+      return success({ statusCode: 200, data: { notes } });
+    }
+    const responses = {
+      '/api/customers/42/': { id: 42, name: '示例客户', notes },
+      '/api/customers/42/profile/': { summary: {}, tags: [], purchases: [], services: [], timeline: [] },
+      '/api/ba/mini/customers/42/portrait/': {},
+    };
+    assert.ok(Object.hasOwn(responses, route), '意外的档案请求 ' + route);
+    success({ statusCode: 200, data: responses[route] });
+  };
+  const customer = await page('customer', { id: '42' });
+  assert.equal(customer.data.noteHeader, '2026-12-26 13:00 · zongji');
+  assert.equal(customer.data.editingNote, false);
+  customer.editNote({ detail: { value: '只读时的输入' } });
+  assert.equal(customer.data.draft, '好搞笑啊\n\n第二段');
+  customer.startNoteEdit();
+  assert.equal(customer.data.editingNote, true);
+  assert.equal(customer.data.draft, '好搞笑啊\n\n第二段');
+  await customer.saveNote();
+  assert.deepEqual(submitted, []);
+
+  customer.editNote({ detail: { value: '未保存的修改' } });
+  customer.cancelNoteEdit();
+  assert.equal(customer.data.editingNote, false);
+  assert.equal(customer.data.draft, '好搞笑啊\n\n第二段');
+  assert.deepEqual(submitted, []);
+
+  customer.startNoteEdit();
+  customer.editNote({ detail: { value: '更新后的正文' } });
+  await customer.load();
+  await customer.saveNote();
+  assert.notEqual(customer.data.feedback, '备注已保存。');
+  assert.equal(customer.data.editingNote, true);
+  assert.equal(customer.data.draft, '更新后的正文');
+  assert.equal(customer.data.savedNote, '好搞笑啊\n\n第二段');
+
+  failSave = false;
+  await customer.saveNote();
+  assert.deepEqual(submitted, [{ note: '更新后的正文' }, { note: '更新后的正文' }]);
+  assert.equal(customer.data.noteHeader, '2026-12-26 13:10 · zongji');
+  assert.equal(customer.data.draft, '更新后的正文');
+  assert.equal(customer.data.savedNote, customer.data.draft);
+  assert.equal(customer.data.editingNote, false);
+  assert.equal(customer.data.feedback, '备注已保存。');
 });
 
 test('按场次开放报名和签到，旧活动保持只读，办理页不会切换到其他活动', async () => {
@@ -651,13 +712,14 @@ test('旧积分和礼遇链接回到客户档案或客户列表，打开时不�
 test('会员档案直接显示入会资料，并能重置会员码', async () => {
   const { page, wx } = await advisorRuntime();
   const calls = [];
+  let enrollmentMethod = 'manual';
   wx.request = ({ url, method, success }) => {
     const path = new URL(url).pathname;
     calls.push([method, path]);
     const responses = {
       '/api/customers/42/': { id: 42, name: '示例会员', status: 'member', level: 'gold' },
       '/api/customers/42/profile/': {
-        enrollment: { method: 'manual', at: '2026-12-18T00:00:00Z' },
+        enrollment: { method: enrollmentMethod, at: '2026-12-18T00:00:00Z' },
         permissions: { member_code: true },
         summary: { total_spend: 0, orders: 0 }, tags: [], purchases: [], services: [], timeline: [],
       },
@@ -675,6 +737,71 @@ test('会员档案直接显示入会资料，并能重置会员码', async () =>
   await profile.resetMemberCode();
   assert.deepEqual(calls.at(-1), ['POST', '/api/customers/42/member-code/reset/']);
   assert.equal(profile.data.resetMessage, '会员码已重置。');
+
+  enrollmentMethod = 'wechat';
+  const wechatProfile = await page('customer', { id: '42' });
+  assert.equal(wechatProfile.data.profile.method, '微信注册入会');
+  assert.equal(wechatProfile.data.profile.joined, '2026-12-18 08:00');
+});
+
+test('客户档案展示已有资料，业务标签可增删、取消及失败重试', async () => {
+  const { page, wx } = await advisorRuntime();
+  const submitted = [];
+  const ruleTag = { id: 10, name: '系统标签', kind: 'rule' };
+  const crmTag = { id: 11, name: '总部标签', kind: 'manual' };
+  const pearl = { id: 12, name: '珍珠', kind: 'manual' };
+  let failSave = true;
+  const groups = selected => [{ name: '偏好', tags: [
+    { id: 12, name: '珍珠', selected: selected === 12 },
+    { id: 13, name: '钻石', selected: selected === 13 },
+  ] }];
+  wx.request = ({ url, method, data, success }) => {
+    const route = new URL(url).pathname;
+    if (route.endsWith('/portrait/') && method === 'PATCH') {
+      submitted.push(data);
+      return success(failSave ? { statusCode: 500, data: {} } : { statusCode: 200, data: { groups: groups(13) } });
+    }
+    const responses = {
+      '/api/customers/42/': { id: 42, name: '陈佳怡', status: 'member', advisor: '小王', wechat: { bound: true } },
+      '/api/customers/42/profile/': {
+        summary: { total_spend: 2000, spend_12m: 1000, orders: 2 },
+        tags: [ruleTag, crmTag, pearl], purchases: [], services: [],
+        timeline: [{ kind: 'event', at: '2026-12-18', title: '鉴赏会', meta: { status: 'attended' } }],
+      },
+      '/api/ba/mini/customers/42/portrait/': { groups: groups(12), source: 'walk_in' },
+    };
+    assert.ok(Object.hasOwn(responses, route), '意外的档案请求 ' + route);
+    success({ statusCode: 200, data: responses[route] });
+  };
+  const profile = await page('customer', { id: '42' });
+  assert.equal(profile.data.customer.advisor, '小王');
+  assert.equal(profile.data.customer.bindingLabel, '已绑定');
+  assert.equal(profile.data.customer.sourceLabel, '自然到店');
+  assert.equal(profile.data.profile.spend12m, '¥1,000');
+  assert.equal(profile.data.profile.timeline[0].title, '鉴赏会 · 已签到');
+
+  const toggle = (tagIndex, remove = false) => profile.toggleTag({ currentTarget: { dataset: { groupIndex: 0, tagIndex, remove } } });
+  await profile.editTags();
+  assert.deepEqual(profile.data.tagPreview.filter(tag => tag.removable).map(tag => tag.id), [12]);
+  toggle(0, true);
+  assert.deepEqual(profile.data.tagPreview, [ruleTag, crmTag]);
+  profile.cancelTags();
+  assert.deepEqual(submitted, []);
+  assert.deepEqual(profile.data.profile.tags, [ruleTag, crmTag, pearl]);
+
+  await profile.editTags();
+  toggle(0, true);
+  toggle(1);
+  assert.deepEqual(profile.data.tagPreview.filter(tag => tag.removable).map(tag => tag.id), [13]);
+  await profile.saveTags();
+  assert.ok(profile.data.tagError);
+  assert.equal(profile.data.editingTags, true);
+  assert.deepEqual(profile.data.profile.tags, [ruleTag, crmTag, pearl]);
+  failSave = false;
+  await profile.saveTags();
+  assert.deepEqual(submitted, [{ tag_ids: [13] }, { tag_ids: [13] }]);
+  assert.deepEqual(profile.data.profile.tags, [ruleTag, crmTag, { id: 13, name: '钻石', group: '偏好', kind: 'manual' }]);
+  assert.equal(profile.data.tagMessage, '业务标签已保存。');
 });
 
 test('已编辑的话术可取消、追加或替换，超过字数上限时保留原文', async () => {
@@ -1022,9 +1149,20 @@ test('店长转会员须填写原因，拒绝二次确认不提交，失败保�
   assert.ok(p.data.saved && returned && !guarded);
 });
 
-test('话术按入口选择，放弃前阻止切换，未确认保留草稿', async () => {
+test('话术按入口选择，客户档案和跟进草稿切换栏目时不弹确认', async () => {
   const {page,crm,wx,routes} = runtime();
   crm.startDemo();
+  wx.showModal = () => assert.fail('切换栏目无需弹窗');
+  wx.enableAlertBeforeUnload = () => assert.fail('跟进草稿无需拦截返回');
+  const event = { currentTarget: { dataset: { id: 'account' } } };
+  const customer = await page('customer', { id: '1' });
+  customer.switchSection(event);
+  assert.equal(routes.pop(), '/pages/account/index');
+  customer.startNoteEdit();
+  customer.editNote({ detail: { value: '备注草稿' } });
+  customer.switchSection(event);
+  assert.equal(routes.pop(), '/pages/account/index');
+
   const scripts = ['活动邀约','等级礼遇','预约确认'].map((scene,id)=>({id,scene,text:scene+'正文'}));
   for (const [index,scene] of ['event','level','booking'].entries()) {
     const p = await page('contact',{id:'1',scene});
@@ -1033,14 +1171,7 @@ test('话术按入口选择，放弃前阻止切换，未确认保留草稿', as
     assert.equal(p.data.scriptIndex,index);
     assert.equal(p.data.draft,scripts[index].text);
     p.editNote({detail:{value:'保留草稿'}});
-    const n = routes.length;
-    wx.showModal = async () => ({confirm:false});
-    const event={currentTarget:{dataset:{id:'account'}}};
-    await p.switchSection(event);
-    assert.equal(routes.length,n);
-    assert.equal(p.data.note,'保留草稿');
-    wx.showModal = async () => ({confirm:true});
-    await p.switchSection(event);
+    p.switchSection(event);
     assert.equal(routes.pop(),'/pages/account/index');
   }
 });

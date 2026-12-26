@@ -1,20 +1,31 @@
 const { sections, switchSection } = require('../../lib/section-tabs');
 const { openWorkspace } = require('../../lib/crm');
-const { customerRow, eventDate, labelDate, money, recordId } = require('../../lib/presentation');
+const { customerRow, eventDate, inviteLabels, labelDate, money, recordId } = require('../../lib/presentation');
 const customerAssistance = require('../../lib/customer-assistance');
 const { openChat } = require('../../lib/wecom');
 
 const tabs = [{ id: 'overview', label: '概览' }, { id: 'purchases', label: '消费' }, { id: 'services', label: '服务' }, { id: 'timeline', label: '时间线' }];
-const methods = { purchase: '首笔消费', manual: '人工入会', history: '历史名单确认' };
+const methods = { purchase: '首笔消费', wechat: '微信注册入会', manual: '人工入会', history: '历史名单确认' };
 const kinds = { enrollment: '入会', appointment: '预约', purchase: '消费', service: '服务', event: '活动', consent: '授权', merge: '档案合并', created: '建档', follow_up: '跟进' };
 const channels = { wecom: '企微消息', phone: '电话', in_store: '到店', other: '其他' };
 const statusLabels = { completed: '已完成', scheduled: '已预约', in_progress: '处理中' };
+const sources = { walk_in: '自然到店', referral: '老客转介绍', brand_event: '品牌活动', online_booking: '线上预约' };
+const salutations = { mr: '先生', ms: '女士' };
 
 const serviceNames = { visit: '到店鉴赏', care: '保养清洁', restring: '珍珠项链重穿', repair: '维修', resize: '尺寸调整' };
 const appointmentStates = { confirmed: '已确认', completed: '已完成', cancelled: '已取消' };
 
+function tagsInEditor(savedTags, groups) {
+  const choices = groups.flatMap((group, groupIndex) => group.tags.map((tag, tagIndex) => ({
+    ...tag, groupIndex, tagIndex, removable: true,
+  })));
+  const editableIds = new Set(choices.map(tag => tag.id));
+  return [...savedTags.filter(tag => !editableIds.has(tag.id)), ...choices.filter(tag => tag.selected)];
+}
+
 function timelineTitle(row) {
-  if (row.kind === 'enrollment') return [methods[row.meta?.method], { silver: '银卡', gold: '金卡' }[row.title] || row.title.toUpperCase()].join(' · ');
+  if (row.kind === 'enrollment') return [methods[row.meta?.method], { silver: '银卡', gold: '金卡' }[row.title] || row.title.toUpperCase()].filter(Boolean).join(' · ');
+  if (row.kind === 'event') return [row.title, inviteLabels[row.meta?.status]].filter(Boolean).join(' · ');
   if (row.kind !== 'appointment' || !row.meta) return row.title;
   const { starts_at, status, store, store_name_translations } = row.meta;
   return [serviceNames[row.title] || row.title, eventDate(starts_at), store_name_translations?.['zh-CN'] || store,
@@ -24,7 +35,8 @@ function timelineTitle(row) {
 Page({
   switchSection,
   ...customerAssistance,
-  data: { sections, tabs, draft: '', busy: false, recording: false, processing: false, tab: 'overview',
+  data: { sections, tabs, draft: '', savedNote: '', noteHeader: '', editingNote: false, busy: false, recording: false, processing: false, tab: 'overview',
+    editingTags: false, loadingTags: false, savingTags: false, tagGroups: [], tagPreview: [], tagError: '', tagMessage: '',
     resettingCode: false, resetMessage: '', resetError: '', id: null, customer: null, profile: null, loading: true, opening: false, error: '' },
 
   onLoad(query) {
@@ -35,6 +47,62 @@ Page({
   onPullDownRefresh() { this.refreshProfile().finally(() => wx.stopPullDownRefresh()); },
   refreshProfile() { return this.load(); },
   pickTab(event) { if (this.data.recording) return; this.setData({ tab: event.currentTarget.dataset.id }); },
+
+  async editTags() {
+    const { id, profile, loadingTags, editingTags } = this.data;
+    if (this.demoSession || !profile || loadingTags || editingTags) return;
+    this.setData({ loadingTags: true, tagError: '', tagMessage: '' });
+    try {
+      const { groups } = await this.api(`ba/mini/customers/${id}/portrait/`);
+      this.setData({ editingTags: true, tagGroups: groups, tagPreview: tagsInEditor(profile.tags, groups) });
+    } catch (error) {
+      this.setData({ tagError: error.message || '暂时无法读取业务标签，请重试。' });
+    } finally {
+      this.setData({ loadingTags: false });
+    }
+  },
+
+  toggleTag(event) {
+    if (!this.data.editingTags || this.data.savingTags) return;
+    const { groupIndex, tagIndex, remove } = event.currentTarget.dataset;
+    const tagGroups = this.data.tagGroups.slice();
+    const group = tagGroups[groupIndex];
+    const tag = group?.tags[tagIndex];
+    if (!tag) return;
+    const tags = group.tags.slice();
+    tags[tagIndex] = { ...tag, selected: remove ? false : !tag.selected };
+    tagGroups[groupIndex] = { ...group, tags };
+    this.setData({ tagGroups, tagPreview: tagsInEditor(this.data.profile.tags, tagGroups), tagError: '' });
+  },
+
+  cancelTags() {
+    if (this.data.savingTags) return;
+    this.setData({ editingTags: false, tagGroups: [], tagPreview: [], tagError: '' });
+  },
+
+  async saveTags() {
+    const { id, profile, tagGroups, savingTags, editingTags } = this.data;
+    if (!editingTags || savingTags || !tagGroups.length) return;
+    const choices = tagGroups.flatMap(group => group.tags);
+    this.setData({ savingTags: true, tagError: '' });
+    try {
+      const { groups } = await this.api(`ba/mini/customers/${id}/portrait/`, {
+        method: 'PATCH', data: { tag_ids: choices.filter(tag => tag.selected).map(tag => tag.id) },
+      });
+      const editableIds = new Set(choices.map(tag => tag.id));
+      const tags = profile.tags.filter(tag => !editableIds.has(tag.id));
+      for (const group of groups) {
+        for (const tag of group.tags) {
+          if (tag.selected) tags.push({ id: tag.id, name: tag.name, group: group.name, kind: 'manual' });
+        }
+      }
+      this.setData({ profile: { ...this.data.profile, tags }, editingTags: false, tagGroups: [], tagPreview: [], tagMessage: '业务标签已保存。' });
+    } catch (error) {
+      this.setData({ tagError: error.message || '业务标签保存失败，请重试。' });
+    } finally {
+      this.setData({ savingTags: false });
+    }
+  },
 
   async chat() {
     if (this.demoSession || this.data.opening || !this.data.customer || !openWorkspace(this)) return;
@@ -80,14 +148,21 @@ Page({
       ]);
       const interests = { pearl: '珍珠', bridal: '婚戒', engagement: '订婚戒指', gift: '礼赠', diamond: '钻石', care: '保养' };
       this.setData({
-        customer: { ...customerRow(customer), birthdayLabel: labelDate(customer.birthday) },
+        ...this.loadNote(customer.notes),
+        customer: {
+          ...customerRow(customer), birthdayLabel: labelDate(customer.birthday),
+          salutationLabel: salutations[customer.salutation] || customer.salutation || '',
+          sourceLabel: sources[portrait?.source] || '',
+          bindingLabel: typeof customer.wechat?.bound === 'boolean' ? (customer.wechat.bound ? '已绑定' : '未绑定') : '—',
+        },
         profile: {
           historical: !!profile.pending_enrollment,
           canEnroll: profile.can_enroll === true,
           canResetMemberCode: profile.permissions?.member_code === true,
           method: methods[profile.enrollment?.method] || '未记录',
           joined: profile.enrollment?.at ? eventDate(profile.enrollment.at) : '未记录',
-          total: money(profile.summary.total_spend), orders: profile.summary.orders, recent: labelDate(eventDate(profile.summary.last_purchase_at)),
+          total: money(profile.summary.total_spend), spend12m: money(profile.summary.spend_12m),
+          orders: profile.summary.orders, recent: labelDate(eventDate(profile.summary.last_purchase_at)),
           tags: profile.tags,
           gifts: (profile.gifts || []).filter(row => row.delivered_at).map(row => ({
             ...row, date: eventDate(row.delivered_at),

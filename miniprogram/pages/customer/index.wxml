@@ -54,17 +54,53 @@
   <block wx:if="{{customer && profile}}">
     <block wx:if="{{tab === 'overview'}}">
       <view class="panel">
-        <view class="heading">偏好画像</view>
-        <view wx:if="{{profile.tags.length}}" class="profile-tags">
-          <text wx:for="{{profile.tags}}" wx:key="id" class="profile-tag">{{item.name}}</text>
+        <view class="heading">基本信息</view>
+        <view class="row">姓名<text>{{customer.name}}</text></view>
+        <view class="row">称谓<text>{{customer.salutationLabel || '—'}}</text></view>
+        <view class="row">手机号<text>{{customer.phone}}</text></view>
+        <view class="row">生日<text>{{customer.birthdayLabel}}</text></view>
+        <view class="row" wx:if="{{customer.email}}">邮箱<text>{{customer.email}}</text></view>
+        <view class="row">客户来源<text>{{customer.sourceLabel || '—'}}</text></view>
+        <view class="row">负责 SA<text>{{customer.advisor || '未分配'}}</text></view>
+        <view class="row">小程序账号<text>{{customer.bindingLabel}}</text></view>
+      </view>
+      <view class="panel">
+        <view class="section-head">
+          <view class="heading">偏好画像</view>
+          <button wx:if="{{!demo && !editingTags}}" size="mini" class="button compact" bindtap="editTags" loading="{{loadingTags}}" disabled="{{loadingTags}}">编辑业务标签</button>
+        </view>
+        <view wx:if="{{editingTags ? tagPreview.length : profile.tags.length}}" class="profile-tags">
+          <view wx:for="{{editingTags ? tagPreview : profile.tags}}" wx:key="id" class="profile-tag">
+            <text>{{item.name}}</text>
+            <button wx:if="{{editingTags && item.removable}}" size="mini" class="tag-remove" hover-class="none" aria-label="移除{{item.name}}"
+              data-group-index="{{item.groupIndex}}" data-tag-index="{{item.tagIndex}}" data-remove="{{true}}"
+              bindtap="toggleTag" disabled="{{savingTags}}">×</button>
+          </view>
         </view>
         <view wx:else class="muted">暂无标签</view>
+        <view wx:if="{{editingTags}}" class="field">
+          <view wx:if="{{!tagGroups.length}}" class="muted">暂无可编辑的业务标签。</view>
+          <view wx:for="{{tagGroups}}" wx:key="name" wx:for-item="group" wx:for-index="groupIndex">
+            <view class="muted">{{group.name}}</view>
+            <view class="choices">
+              <button wx:for="{{group.tags}}" wx:key="id" wx:for-item="tag" wx:for-index="tagIndex" size="mini"
+                class="tab {{tag.selected ? 'active' : ''}}" aria-pressed="{{tag.selected}}"
+                data-group-index="{{groupIndex}}" data-tag-index="{{tagIndex}}" bindtap="toggleTag" disabled="{{savingTags}}">{{tag.name}}</button>
+            </view>
+          </view>
+          <view class="customer-actions field">
+            <button size="mini" class="button compact" bindtap="cancelTags" disabled="{{savingTags}}">{{tagGroups.length ? '取消' : '关闭'}}</button>
+            <button wx:if="{{tagGroups.length}}" size="mini" class="button compact primary" bindtap="saveTags" loading="{{savingTags}}" disabled="{{savingTags}}">保存标签</button>
+          </view>
+        </view>
+        <view wx:if="{{tagError}}" class="feedback error field">{{tagError}}</view>
+        <view wx:if="{{tagMessage}}" class="feedback field">{{tagMessage}}</view>
+        <view wx:if="{{profile.preferences}}" class="row">偏好<text class="muted">{{profile.preferences}}</text></view>
       </view>
       <view class="panel">
         <view class="heading">纪念日</view>
-        <view wx:if="{{profile.preferences}}" class="row">偏好<text class="muted">{{profile.preferences}}</text></view>
         <view wx:for="{{profile.anniversaries}}" wx:key="index" class="row">{{item.title || item.name || '纪念日'}}<text class="muted">{{item.date}}</text></view>
-        <view class="row"><text>生日</text><text class="muted">{{customer.birthdayLabel}}</text></view>
+        <view wx:if="{{!profile.anniversaries.length}}" class="muted">暂无纪念日。</view>
       </view>
       <view class="panel" id="customer-booking">
         <view class="row">
@@ -74,22 +110,31 @@
         <view class="muted field" wx:if="{{!demo && !profile.appointments.length}}">暂无已确认的预约</view>
       </view>
       <view class="panel">
-        <view class="heading">客户备注</view>
-        <view wx:if="{{customer.notes}}" class="muted code-note">{{customer.notes}}</view>
-        <textarea class="textarea field" value="{{draft}}" bindinput="editNote" maxlength="500" disabled="{{busy || recording}}" placeholder="新增内部备注，最多 500 字" />
-        <view class="customer-actions field">
-          <button size="mini" class="button compact" bindtap="dictate" disabled="{{busy || processing || (!recording && draft.length >= 500)}}">{{processing ? '识别中…' : recording ? '结束录音' : '语音转文字'}}</button>
-          <button size="mini" class="button compact primary" bindtap="saveNote" disabled="{{busy || recording || !draft}}">保存备注</button>
+        <view class="section-head">
+          <view class="heading">客户备注</view>
+          <button wx:if="{{!editingNote}}" size="mini" class="button compact" bindtap="startNoteEdit" disabled="{{busy}}">编辑</button>
+          <button wx:else size="mini" class="button compact" bindtap="cancelNoteEdit" disabled="{{busy || recording}}">取消</button>
         </view>
-        <view class="muted row-meta">语音由微信同声传译处理，每次最长 60 秒。</view>
+        <view wx:if="{{noteHeader}}" class="muted code-note">{{noteHeader}}</view>
+        <block wx:if="{{editingNote}}">
+          <textarea class="textarea field" value="{{draft}}" bindinput="editNote" maxlength="{{savedNote.length > 500 ? savedNote.length : 500}}" disabled="{{busy || recording}}" placeholder="填写内部备注，最多 500 字" />
+          <view class="customer-actions field">
+            <button size="mini" class="button compact" bindtap="dictate" disabled="{{busy || processing || (!recording && draft.length >= 500)}}">{{processing ? '识别中…' : recording ? '结束录音' : '语音转文字'}}</button>
+            <button size="mini" class="button compact primary" bindtap="saveNote" disabled="{{busy || recording || !draft || draft === savedNote}}">保存备注</button>
+          </view>
+          <view class="muted row-meta">语音由微信同声传译处理，每次最长 60 秒。</view>
+        </block>
+        <view wx:elif="{{savedNote}}" class="code-note">{{savedNote}}</view>
+        <view wx:else class="muted">暂无备注。</view>
         <view wx:if="{{feedback}}" class="feedback field">{{feedback}}</view>
       </view>
     </block>
     <view wx:if="{{tab === 'purchases'}}" class="panel">
       <view class="heading">消费记录</view>
+      <view class="row">近 12 个月消费<text>{{profile.spend12m}}</text></view>
       <view wx:if="{{!profile.purchases.length}}" class="muted">暂无消费记录。</view>
       <view class="row" wx:for="{{profile.purchases}}" wx:key="id">
-        <view class="row-grow"><view>{{item.item_name}}</view><view class="muted row-meta">{{item.date}}<text wx:if="{{item.store}}"> · {{item.store}}</text></view></view>
+        <view class="row-grow"><view>{{item.item_name}}</view><view class="muted row-meta">{{item.date}}<text wx:if="{{item.store}}"> · {{item.store}}</text><text wx:if="{{item.series}}"> · {{item.series}}</text></view></view>
         <text class="row-side">{{item.money}}</text>
       </view>
     </view>

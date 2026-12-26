@@ -9,8 +9,8 @@ function finish(page, message, result = '') {
   const draft = page.data.draft + result;
   page.setData({
     recording: false, processing: false,
-    draft: draft.slice(0, 500),
-    feedback: draft.length > 500 ? '已截取前 500 字，请核对。' : message,
+    draft: result ? draft.slice(0, 500) : draft,
+    feedback: result && draft.length > 500 ? '已截取前 500 字，请核对。' : message,
   });
 }
 
@@ -25,10 +25,29 @@ module.exports = {
   onHide: leave,
   onUnload: leave,
 
-  editNote(event) { this.setData({ draft: event.detail.value }); },
+  loadNote(notes = '') {
+    const match = /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2} · [^\r\n]+)\r?\n/.exec(notes);
+    const savedNote = match ? notes.slice(match[0].length) : notes;
+    const draft = this.data.draft === this.data.savedNote ? savedNote : this.data.draft;
+    return { noteHeader: match?.[1] || '', savedNote, draft };
+  },
+
+  startNoteEdit() {
+    if (this.data.busy || this.data.editingNote) return;
+    this.setData({ editingNote: true, draft: this.data.savedNote, feedback: '' });
+  },
+
+  cancelNoteEdit() {
+    if (this.data.busy || this.data.recording) return;
+    this.setData({ editingNote: false, draft: this.data.savedNote, feedback: '' });
+  },
+
+  editNote(event) {
+    if (this.data.editingNote) this.setData({ draft: event.detail.value });
+  },
 
   dictate() {
-    if (this.data.busy || this.data.processing) return;
+    if (!this.data.editingNote || this.data.busy || this.data.processing) return;
     if (owner && owner !== this) return this.setData({ feedback: '上一段录音处理中，请稍后重试。' });
     try {
       if (owner === this) {
@@ -36,6 +55,7 @@ module.exports = {
         this.recorder.stop();
         return;
       }
+      if (this.data.draft.length >= 500) return;
       owner = this;
       this.discardVoice = false;
       const manager = requirePlugin('WechatSI').getRecordRecognitionManager();
@@ -51,12 +71,18 @@ module.exports = {
 
   async saveNote() {
     const note = this.data.draft.trim();
-    if (this.data.busy || this.data.recording) return;
+    if (!this.data.editingNote || this.data.busy || this.data.recording) return;
     if (!note) return this.setData({ feedback: '请输入备注内容。' });
+    if (note === this.data.savedNote.trim()) return;
+    if (note.length > 500) return this.setData({ feedback: '请将备注缩减至 500 字以内再保存。' });
     this.setData({ busy: true, feedback: '' });
     try {
       const { notes } = await this.api('ba/mini/customers/' + this.data.id + '/notes/', { data: { note } });
-      this.setData({ customer: { ...this.data.customer, notes }, draft: '', feedback: '备注已保存。' });
+      const noteState = this.loadNote(notes);
+      this.setData({
+        ...noteState, customer: { ...this.data.customer, notes },
+        draft: noteState.savedNote, editingNote: false, feedback: '备注已保存。',
+      });
     } catch (error) {
       this.setData({ feedback: error.message });
     } finally {

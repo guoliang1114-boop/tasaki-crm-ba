@@ -77,9 +77,9 @@ Page({
     } catch { if (!this.left) this.setData({ unmatched: true }); }
     finally { if (!this.left) this.setData({ matching: false }); }
   },
-  nextDate(e) { this.setData({ nextDate: e.detail.value, saved: false }); this.guardDraft(); },
-  nextNote(e) { this.setData({ nextNote: e.detail.value, saved: false }); this.guardDraft(); },
-  clearNext() { this.setData({ nextDate: '', nextNote: '' }); this.guardDraft(); },
+  nextDate(e) { this.setData({ nextDate: e.detail.value, saved: false }); },
+  nextNote(e) { this.setData({ nextNote: e.detail.value, saved: false }); },
+  clearNext() { this.setData({ nextDate: '', nextNote: '' }); },
   async load() {
     const id = this.data.id;
     if (!id) return this.setData({ loading: false, error: '客户档案不存在。' });
@@ -122,18 +122,8 @@ Page({
     }
   },
 
-  hasFollowDraft() {
-    return Boolean(this.data.nextDate || this.data.note.trim() || (this.edited && this.data.draft.trim()));
-  },
-  guardDraft() {
-    const guarded = this.hasFollowDraft();
-    if (guarded === this.guarded) return;
-    this.guarded = guarded;
-    if (guarded) wx.enableAlertBeforeUnload?.({ message: '离开将丢失未保存的话术或跟进内容。' });
-    else wx.disableAlertBeforeUnload?.();
-  },
-  editDraft(event) { this.edited = true; this.setData({ draft: event.detail.value }); this.guardDraft(); },
-  editNote(event) { this.setData({ note: event.detail.value, saved: false }); this.guardDraft(); },
+  editDraft(event) { this.edited = true; this.setData({ draft: event.detail.value }); },
+  editNote(event) { this.setData({ note: event.detail.value, saved: false }); },
   openProfile() {
     wx.navigateTo({ url: '/pages/customer/index?id=' + this.data.id });
   },
@@ -179,7 +169,6 @@ Page({
     }
     this.edited = append;
     this.setData({ draft, scriptIndex: index, contactError: '' });
-    this.guardDraft();
   },
   chooseChannel(event) { if (this.data.phoneTaskId || this.data.matching) return; this.setData({ channel: Number(event.currentTarget.dataset.channel), saved: false }); },
 
@@ -237,7 +226,6 @@ Page({
       await this.api(`customers/${this.data.id}/follow-ups/`, { data: this.submission });
       this.submission = null;
       this.setData({ note: '', saved: true, phoneTaskId: null, nextDate: '', nextNote: '', unmatched: false });
-      this.guardDraft();
       this.loadHistory();
     } catch (error) {
       this.setData({ error: error.message });
