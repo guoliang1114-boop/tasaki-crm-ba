@@ -38,6 +38,8 @@ Page({
   ...customerAssistance,
   data: { sections, tabs, draft: '', savedNote: '', noteHeader: '', editingNote: false, busy: false, recording: false, processing: false, tab: 'overview',
     editingTags: false, loadingTags: false, savingTags: false, tagGroups: [], tagPreview: [], tagError: '', tagMessage: '',
+    assignmentBusy: '', assignmentOptions: [], assignmentOriginal: null, assignmentPending: null, assignmentUnavailable: false,
+    assignmentError: '', assignmentMessage: '',
     resettingCode: false, resetMessage: '', resetError: '', id: null, customer: null, profile: null, loading: true, opening: false, error: '' },
 
   onLoad(query) {
@@ -48,6 +50,91 @@ Page({
   onPullDownRefresh() { this.refreshProfile().finally(() => wx.stopPullDownRefresh()); },
   refreshProfile() { return this.load(); },
   pickTab(event) { if (this.data.recording) return; this.setData({ tab: event.currentTarget.dataset.id }); },
+
+  readAssignment() {
+    return this.api(`ba/mini/customers/${this.data.id}/assignment/`);
+  },
+
+  async loadAssignmentOptions(message = '') {
+    const [{ advisor }, { store }] = await Promise.all([this.readAssignment(), this.api('my-store/')]);
+    const options = (store?.team || []).filter(person => person.role === 'advisor' && person.id !== advisor?.id);
+    this.setData({ customer: { ...this.data.customer, advisor: advisor?.name ?? null }, assignmentOriginal: advisor,
+      assignmentOptions: options, assignmentError: options.length ? message : '本店暂无可选 SA。' });
+  },
+
+  showAssignmentError(error) {
+    if (error.status === 403 || error.status === 404) {
+      this.setData({ assignmentUnavailable: true, assignmentOptions: [], assignmentPending: null,
+        assignmentError: '当前客户档案已不可操作，请刷新后核对。' });
+    } else {
+      this.setData({ assignmentError: error.message || '负责 SA 暂时无法更新，请重试。' });
+    }
+  },
+
+  async beginAssignment() {
+    const { profile, customer, assignmentBusy, assignmentUnavailable, loading } = this.data;
+    if (this.demoSession || !customer || !profile?.canAssignAdvisor || assignmentBusy || assignmentUnavailable || loading) return;
+    this.setData({ assignmentBusy: 'loading', assignmentOptions: [], assignmentPending: null, assignmentError: '', assignmentMessage: '' });
+    try {
+      await this.loadAssignmentOptions();
+    } catch (error) {
+      this.showAssignmentError(error);
+    } finally {
+      this.setData({ assignmentBusy: '' });
+    }
+  },
+
+  cancelAssignment() {
+    if (this.data.assignmentBusy) return;
+    this.setData({ assignmentOptions: [], assignmentPending: null, assignmentError: '' });
+  },
+
+  async chooseAdvisor(event) {
+    const { assignmentOptions, assignmentOriginal, assignmentBusy, customer } = this.data;
+    const advisor = assignmentOptions[Number(event.detail.value)];
+    if (!customer || !advisor || assignmentBusy) return;
+    this.setData({ assignmentBusy: 'confirming', assignmentOptions: [], assignmentError: '' });
+    try {
+      const action = assignmentOriginal ? '更换' : '指定';
+      const change = assignmentOriginal ? `从${assignmentOriginal.name}更换为${advisor.name}` : `指定为${advisor.name}`;
+      const answer = await wx.showModal({ title: `确认${action} SA`, content: `将${customer.name}的负责 SA ${change}。` });
+      if (answer.confirm) this.setData({ assignmentPending: { advisor, expectedId: assignmentOriginal?.id ?? null } });
+    } catch (error) {
+      this.showAssignmentError(error);
+    } finally {
+      this.setData({ assignmentBusy: '' });
+    }
+    if (this.data.assignmentPending) await this.saveAssignment();
+  },
+
+  async saveAssignment() {
+    const { id, profile, assignmentPending, assignmentBusy } = this.data;
+    if (this.demoSession || !profile?.canAssignAdvisor || !assignmentPending || assignmentBusy) return;
+    this.setData({ assignmentBusy: 'saving', assignmentError: '' });
+    try {
+      const { advisor } = await this.api(`ba/mini/customers/${id}/assignment/`, {
+        data: { advisor_id: assignmentPending.advisor.id, expected_advisor_id: assignmentPending.expectedId },
+      });
+      this.setData({ customer: { ...this.data.customer, advisor: advisor.name }, assignmentOriginal: advisor, assignmentPending: null,
+        assignmentMessage: `负责 SA 已更新为${advisor.name}。` });
+    } catch (error) {
+      try {
+        if (error.code === 'assignment_changed') {
+          this.setData({ assignmentPending: null });
+          const { advisor } = await this.readAssignment();
+          this.setData({ customer: { ...this.data.customer, advisor: advisor?.name ?? null },
+            assignmentOriginal: advisor, assignmentError: '负责 SA 已更新，请核对后重新操作。' });
+        } else if (error.code === 'invalid_advisor') {
+          this.setData({ assignmentPending: null });
+          await this.loadAssignmentOptions('所选 SA 当前不可用，请重新选择。');
+        } else this.showAssignmentError(error);
+      } catch (refreshError) {
+        this.showAssignmentError(refreshError);
+      }
+    } finally {
+      this.setData({ assignmentBusy: '' });
+    }
+  },
 
   async editTags() {
     const { id, profile, loadingTags, editingTags } = this.data;
@@ -153,6 +240,7 @@ Page({
       }));
       this.setData({
         ...this.loadNote(customer.notes),
+        ...(this.data.assignmentUnavailable && { assignmentUnavailable: false, assignmentError: '' }),
         customer: {
           ...customerRow(customer), birthdayLabel: labelDate(customer.birthday),
           salutationLabel: salutations[customer.salutation] || customer.salutation || '',
@@ -163,6 +251,7 @@ Page({
           historical: !!profile.pending_enrollment,
           canEnroll: profile.can_enroll === true,
           canResetMemberCode: profile.permissions?.member_code === true,
+          canAssignAdvisor: profile.permissions?.transfer === true,
           method: methods[profile.enrollment?.method] || '未记录',
           joined: profile.enrollment?.at ? eventDate(profile.enrollment.at) : '未记录',
           total: money(profile.summary.total_spend), spend12m: money(profile.summary.spend_12m),

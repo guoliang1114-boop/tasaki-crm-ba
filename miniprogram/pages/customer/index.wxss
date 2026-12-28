@@ -4,6 +4,10 @@
 .profile-hero .row-main { align-items: center; }
 .profile-content .line-tabs-inner { padding: 0 28rpx; }
 .profile-body { margin-top: 22rpx; }
+.assignment-value { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8rpx 16rpx; flex: 1; min-width: 0; }
+.assignment-name { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.assignment-action { display: inline-flex; align-items: center; min-height: 64rpx; margin: 0; padding: 0; color: var(--muted); background: transparent; font-size: 26rpx; white-space: nowrap; }
+.assignment-action[disabled] { color: var(--muted); background: transparent; opacity: .7; }
 .customer-actions { display: flex; gap: 16rpx; }
 .customer-actions > .button { flex: 1 1 0; width: auto; min-width: 0; margin: 0; white-space: nowrap; }
 /* section-tabs 已为导航和安全区留白，此处只预留操作栏和内容间距。 */

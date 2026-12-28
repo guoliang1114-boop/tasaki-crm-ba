@@ -956,6 +956,108 @@ test('会员档案直接显示入会资料，并能重置会员码', async () =>
   assert.equal(wechatProfile.data.profile.joined, '2026-12-18 08:00');
 });
 
+async function assignmentRuntime(canTransfer = true) {
+  const { page, wx } = await advisorRuntime();
+  const posts = [];
+  const dialogs = [];
+  const state = {
+    advisor: null, confirm: true, team: [
+      { id: 11, name: '店长', role: 'manager' },
+      { id: 12, name: '李顾问', role: 'advisor' },
+      { id: 13, name: '王顾问', role: 'advisor' },
+    ],
+  };
+  wx.showModal = async dialog => {
+    dialogs.push(dialog);
+    return { confirm: state.confirm };
+  };
+  wx.request = ({ url, method, data, success, fail }) => {
+    const route = new URL(url).pathname;
+    if (route.endsWith('/assignment/') && method === 'POST') {
+      posts.push(data);
+      if (state.offline) return fail();
+      if (state.error) return success(state.error);
+      state.advisor = state.team.find(person => person.id === data.advisor_id);
+    }
+    if (route === '/api/my-store/' && state.teamOffline) return fail();
+    const responses = {
+      '/api/customers/42/': { id: 42, name: '陈女士', status: 'member', advisor: state.advisor?.name },
+      '/api/customers/42/profile/': {
+        permissions: { transfer: canTransfer }, summary: { total_spend: 0, orders: 0 },
+        tags: [], purchases: [], services: [], timeline: [],
+      },
+      '/api/ba/mini/customers/42/portrait/': {},
+      '/api/ba/mini/customers/42/assignment/': { customer_id: 42, advisor: state.advisor },
+      '/api/my-store/': { store: { team: state.team } },
+    };
+    assert.ok(Object.hasOwn(responses, route), '意外的请求 ' + route);
+    success({ statusCode: 200, data: responses[route] });
+  };
+  return { profile: await page('customer', { id: '42' }), posts, dialogs, state };
+}
+
+test('店长单客指定、更换，取消不提交，断网重试保留备注草稿', async () => {
+  const { profile, posts, dialogs, state } = await assignmentRuntime();
+  profile.startNoteEdit();
+  profile.editNote({ detail: { value: '未保存备注' } });
+  await profile.beginAssignment();
+  assert.deepEqual(profile.data.assignmentOptions.map(person => person.id), [12, 13]);
+  state.confirm = false;
+  await profile.chooseAdvisor({ detail: { value: '0' } });
+  assert.match(dialogs[0].content, /将陈女士的负责 SA 指定为李顾问/);
+  assert.deepEqual(posts, []);
+  assert.equal(profile.data.assignmentOptions.length, 0);
+
+  state.confirm = true;
+  await profile.beginAssignment();
+  await profile.chooseAdvisor({ detail: { value: '0' } });
+  assert.deepEqual(posts[0], { advisor_id: 12, expected_advisor_id: null });
+  assert.equal(profile.data.customer.advisor, '李顾问');
+  await profile.beginAssignment();
+  assert.deepEqual(profile.data.assignmentOptions.map(person => person.id), [13]);
+  state.offline = true;
+  await profile.chooseAdvisor({ detail: { value: '0' } });
+  assert.match(dialogs.at(-1).content, /从李顾问更换为王顾问/);
+  assert.equal(profile.data.assignmentPending.advisor.name, '王顾问');
+  state.offline = false;
+  await Promise.all([profile.saveAssignment(), profile.saveAssignment()]);
+  assert.deepEqual(posts.slice(1), Array(2).fill({ advisor_id: 13, expected_advisor_id: 12 }));
+  assert.equal(profile.data.customer.advisor, '王顾问');
+  assert.equal(profile.data.tab, 'overview');
+  assert.equal(profile.data.draft, '未保存备注');
+  assert.equal(profile.data.editingNote, true);
+});
+
+test('归属冲突刷新当前顾问，人员变更刷新候选，普通 SA 及体验模式不能写入', async () => {
+  const { profile, posts, state } = await assignmentRuntime();
+  state.teamOffline = true;
+  await profile.beginAssignment();
+  assert.match(profile.data.assignmentError, /网络/);
+  state.teamOffline = false;
+  await profile.beginAssignment();
+  state.advisor = state.team[1];
+  state.error = { statusCode: 409, data: { code: 'assignment_changed' } };
+  await profile.chooseAdvisor({ detail: { value: '1' } });
+  assert.equal(profile.data.customer.advisor, '李顾问');
+  assert.equal(profile.data.assignmentPending, null);
+  assert.match(profile.data.assignmentError, /请核对后重新操作/);
+
+  await profile.beginAssignment();
+  state.error = { statusCode: 400, data: { code: 'invalid_advisor' } };
+  state.team.pop();
+  await profile.chooseAdvisor({ detail: { value: '0' } });
+  assert.deepEqual(profile.data.assignmentOptions, []);
+  assert.equal(profile.data.assignmentError, '本店暂无可选 SA。');
+  assert.equal(posts.length, 2);
+
+  const readonly = await assignmentRuntime(false);
+  readonly.profile.api = () => assert.fail('普通 SA 不应请求归属接口');
+  await readonly.profile.beginAssignment();
+  profile.demoSession = {};
+  profile.api = () => assert.fail('体验模式不应请求归属接口');
+  await profile.beginAssignment();
+});
+
 test('客户档案展示已有资料，业务标签可增删、取消及失败重试', async () => {
   const { page, wx } = await advisorRuntime();
   const submitted = [];

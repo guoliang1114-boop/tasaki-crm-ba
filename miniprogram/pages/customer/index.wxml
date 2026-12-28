@@ -49,7 +49,30 @@
         <view class="row">生日<text>{{customer.birthdayLabel}}</text></view>
         <view class="row" wx:if="{{customer.email}}">邮箱<text>{{customer.email}}</text></view>
         <view class="row">客户来源<text>{{customer.sourceLabel || '—'}}</text></view>
-        <view class="row">负责 SA<text>{{customer.advisor || '未分配'}}</text></view>
+        <view class="row">
+          <text>负责 SA</text>
+          <view class="assignment-value">
+            <text class="assignment-name">{{customer.advisor || '未分配'}}</text>
+            <block wx:if="{{!demo && profile.canAssignAdvisor && !assignmentUnavailable}}">
+              <button wx:if="{{assignmentBusy}}" class="assignment-action" size="mini" disabled>
+                {{assignmentBusy === 'loading' ? '加载中…' : assignmentBusy === 'saving' ? '提交中…' : '等待确认'}}
+              </button>
+              <block wx:elif="{{assignmentPending}}">
+                <button class="assignment-action" size="mini" bindtap="saveAssignment">重试</button>
+                <button class="assignment-action" size="mini" bindtap="cancelAssignment">取消</button>
+              </block>
+              <picker wx:elif="{{assignmentOptions.length}}" range="{{assignmentOptions}}" range-key="name" disabled="{{loading}}"
+                bindchange="chooseAdvisor" bindcancel="cancelAssignment">
+                <text class="assignment-action">选择 SA <text class="text-link" aria-hidden="true">›</text></text>
+              </picker>
+              <button wx:else class="assignment-action" size="mini" bindtap="beginAssignment" disabled="{{loading}}">
+                {{customer.advisor ? '更换 SA' : '指定 SA'}} <text class="text-link" aria-hidden="true">›</text>
+              </button>
+            </block>
+          </view>
+        </view>
+        <view wx:if="{{assignmentError}}" class="feedback error field">{{assignmentError}}<text wx:if="{{assignmentPending && !assignmentBusy}}"> 待提交给{{assignmentPending.advisor.name}}。</text></view>
+        <view wx:if="{{assignmentMessage}}" class="feedback field">{{assignmentMessage}}</view>
         <view class="row">小程序账号<text>{{customer.bindingLabel}}</text></view>
       </view>
       <view class="panel">
