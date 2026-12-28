@@ -13,6 +13,7 @@
     "pages/materials/index",
     "pages/material-preview/index",
     "pages/gift-tasks/index",
+    "pages/gift-tasks/detail",
     "pages/gift-log/index",
     "pages/gifts/index",
     "pages/customers/index",

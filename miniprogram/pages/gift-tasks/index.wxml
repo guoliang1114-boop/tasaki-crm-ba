@@ -78,7 +78,7 @@
                 <text class="avatar gift-roster-avatar">{{item.initial}}</text>
                 <view class="gift-roster-copy">
                   <view class="gift-roster-name">{{item.name}}<text wx:if="{{manager}}" class="store-id"> #{{item.id}}</text></view>
-                  <view class="gift-roster-meta {{task.history && item.converted ? 'converted' : ''}}"><text wx:if="{{manager}}">SA {{item.record.staff}} · </text>{{item.status}}{{manager ? '' : ' · 1 份'}}</view>
+                  <view class="gift-roster-meta {{task.history && item.converted ? 'converted' : ''}}"><text wx:if="{{manager}}">SA {{item.record.staff || item.candidate.staff_name}} · </text>{{item.status}}{{manager ? '' : ' · 1 份'}}</view>
                 </view>
               </view>
               <button wx:if="{{item.sent}}" class="gift-outline" size="mini" disabled="{{busy}}" data-id="{{item.id}}" bindtap="openGiving">查看凭证</button>

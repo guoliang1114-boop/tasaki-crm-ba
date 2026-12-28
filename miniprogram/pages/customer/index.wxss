@@ -2,6 +2,7 @@
 @import "../../styles/review-controls.wxss";
 .profile-hero .title { font-size: 29rpx; }
 .profile-hero .row-main { align-items: center; }
+.profile-tab-bar { position: sticky; top: 0; z-index: 1; background: #fff; }
 .profile-content .line-tabs-inner { padding: 0 28rpx; }
 .profile-body { margin-top: 22rpx; }
 .assignment-value { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8rpx 16rpx; flex: 1; min-width: 0; }

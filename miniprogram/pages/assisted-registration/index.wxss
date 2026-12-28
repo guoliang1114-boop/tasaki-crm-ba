@@ -2,3 +2,7 @@
 .code { display: block; width: 460rpx; height: 460rpx; margin: 30rpx auto; }
 .ref { font-size: 23rpx; overflow-wrap: anywhere; margin-top: 12rpx; }
 .detail-link { margin-top: 25rpx; font-weight: 700; }
+
+.registration-header { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
+button.registration-records { margin: 0; padding: 12rpx 0; min-height: 64rpx; line-height: 1.4; font-weight: 400; color: #39735c; }
+button.registration-records[disabled] { color: var(--muted); background: transparent; }

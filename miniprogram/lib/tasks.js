@@ -37,7 +37,7 @@ function destination(row, manager) {
   const customer = recordId(t.customer_id);
   const gift = recordId(t.gift_task_id);
   if (gift && kind === 'assign' && manager) return '/pages/gift-admin/index?id=' + gift + '&tab=assign';
-  if (gift) return '/pages/gifts/index?id=' + gift;
+  if (gift) return '/pages/gift-tasks/detail?id=' + gift;
   const ids = (t.broadcast_ids || []).map(recordId).filter(Boolean);
   if (ids.length) return '/pages/broadcast-task/index?ids=' + ids.join(',');
   if (!customer) return '';

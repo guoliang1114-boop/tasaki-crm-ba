@@ -49,7 +49,17 @@ Page({
   onShow() { if (openWorkspace(this)) return this.refreshProfile(); },
   onPullDownRefresh() { this.refreshProfile().finally(() => wx.stopPullDownRefresh()); },
   refreshProfile() { return this.load(); },
-  pickTab(event) { if (this.data.recording) return; this.setData({ tab: event.currentTarget.dataset.id }); },
+  pickTab(event) {
+    const tab = event.currentTarget.dataset.id;
+    if (this.data.recording || tab === this.data.tab) return;
+    this.setData({ tab });
+    // 从吸顶状态切换标签时，回到新标签内容开头；未滚动时保留客户摘要。
+    if (wx.createSelectorQuery && wx.nextTick) wx.nextTick(() => {
+      wx.createSelectorQuery().select('#customer-profile-tab-anchor').boundingClientRect(rect => {
+        if (this.data.tab === tab && rect && rect.top < 0) wx.pageScrollTo({ selector: '#customer-profile-tab-anchor', duration: 0 });
+      }).exec();
+    });
+  },
 
   readAssignment() {
     return this.api(`ba/mini/customers/${this.data.id}/assignment/`);
@@ -279,7 +289,13 @@ Page({
       });
       if (this.focusBooking) {
         this.focusBooking = false;
-        wx.nextTick(() => wx.pageScrollTo({ selector: '#customer-booking', duration: 0 }));
+        wx.nextTick(() => {
+          // 预约定位时为吸顶标签栏留出空间，避免遮挡到店服务标题。
+          const scroll = (height = 0) => wx.pageScrollTo({ selector: '#customer-booking', duration: 0, offsetTop: -height });
+          if (wx.createSelectorQuery) {
+            wx.createSelectorQuery().select('.profile-tab-bar').boundingClientRect(rect => scroll(rect?.height || 0)).exec();
+          } else scroll();
+        });
       }
     } catch (error) {
       this.setData({ customer: null, profile: null, error: error.message });

@@ -24,18 +24,14 @@
   </view>
   <view class="muted" wx:else>特殊情况请联系本店店长或 CRM 专员。</view>
 </view>
-<view wx:if="{{customer.status==='member' && profile}}" class="panel">
-  <view class="section-head"><view class="heading">会员等级</view></view>
-  <view class="row">入会方式<text>{{profile.method}}</text></view>
-  <view class="row">入会时间<text>{{profile.joined}}</text></view>
-  <view wx:if="{{resetMessage}}" class="feedback field">{{resetMessage}}</view>
-  <view wx:if="{{resetError}}" class="feedback error field">{{resetError}}</view>
-</view>
-<scroll-view wx:if="{{profile}}" class="line-tabs" scroll-x enhanced show-scrollbar="{{false}}">
+<view wx:if="{{profile}}" id="customer-profile-tab-anchor"></view>
+<view wx:if="{{profile}}" class="profile-tab-bar">
+<scroll-view class="line-tabs" scroll-x enhanced show-scrollbar="{{false}}">
   <view class="line-tabs-inner">
     <button size="mini" wx:for="{{tabs}}" wx:key="id" class="line-tab {{tab === item.id ? 'active' : ''}}" bindtap="pickTab" data-id="{{item.id}}" aria-pressed="{{tab === item.id}}">{{item.label}}</button>
   </view>
 </scroll-view>
+</view>
 <view class="profile-body">
   <view wx:if="{{loading && !profile}}" class="feedback neutral">正在加载客户档案…</view>
   <view wx:if="{{error}}" class="feedback error" bindtap="load">{{error}} 点此重试。</view>
@@ -74,6 +70,13 @@
         <view wx:if="{{assignmentError}}" class="feedback error field">{{assignmentError}}<text wx:if="{{assignmentPending && !assignmentBusy}}"> 待提交给{{assignmentPending.advisor.name}}。</text></view>
         <view wx:if="{{assignmentMessage}}" class="feedback field">{{assignmentMessage}}</view>
         <view class="row">小程序账号<text>{{customer.bindingLabel}}</text></view>
+      </view>
+      <view wx:if="{{customer.status==='member' && profile}}" class="panel">
+        <view class="section-head"><view class="heading">会员等级</view></view>
+        <view class="row">入会方式<text>{{profile.method}}</text></view>
+        <view class="row">入会时间<text>{{profile.joined}}</text></view>
+        <view wx:if="{{resetMessage}}" class="feedback field">{{resetMessage}}</view>
+        <view wx:if="{{resetError}}" class="feedback error field">{{resetError}}</view>
       </view>
       <view class="panel">
         <view class="section-head">

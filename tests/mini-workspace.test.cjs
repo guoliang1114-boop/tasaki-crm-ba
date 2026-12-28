@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
+const { randomBytes } = require('node:crypto');
 const { compileFunction } = require('node:vm');
 
 // Native mini-program files use CommonJS even though the parent Vite project uses ESM.
@@ -16,6 +17,7 @@ function runtime(recorder) {
   const navigate = ({ url, success }) => { routes.push(url); success?.(); };
   const wx = {
     setNavigationBarTitle() {},
+    getRandomValues({ length, success }) { success({ randomValues: Uint8Array.from(randomBytes(length)).buffer }); },
     showModal: async () => ({ confirm: true }),
     reLaunch: navigate, redirectTo: navigate, switchTab: navigate, navigateTo: navigate,
     navigateBack: () => routes.push('back'), showToast() {},
@@ -49,8 +51,8 @@ function runtime(recorder) {
     return modules.get(file);
   }
   const root = path.resolve(__dirname, '../miniprogram');
-  async function page(name, query = {}) {
-    const def = load(path.join(root, 'pages', name, 'index'));
+  async function page(name, query = {}, entry = 'index') {
+    const def = load(path.join(root, 'pages', name, entry));
     const p = { ...def, data: structuredClone(def.data), setData(data) { Object.assign(this.data, data); } };
     await p.onLoad?.(query);
     await p.onShow?.();
@@ -722,7 +724,7 @@ test('店长发放名单只按姓名或手机号搜索，客户编号不能单�
   assert.match(markup, /class="gift-search-input"[^>]*placeholder="姓名或手机号"/);
 });
 
-test('店长只代发本店已有记录，筛选不引入新客户，凭证区分所属顾问和操作人', async () => {
+test('店长交付已有记录，筛选和凭证区分所属顾问和操作人', async () => {
   const { page, crm, routes } = runtime();
   crm.startDemo();
   const home = await page('gift-tasks');
@@ -769,6 +771,147 @@ test('店长只代发本店已有记录，筛选不引入新客户，凭证区�
   home.startCorrection(tapData({ kind: 'undo' }));
   assert.equal(routes.pop(), '/pages/gift-admin/index?id=1&tab=sent&case=11&kind=undo');
   assert.equal(home.startGivingAction, undefined);
+});
+
+for (const manager of [false, true]) {
+  test(`${manager ? '店长' : 'SA'} 按原单、新直发和历史任务选择发放接口`, async () => {
+    const { page, crm } = runtime();
+    crm.startDemo();
+    const home = await page('gift-tasks');
+    const tasks = ['open', 'segment', 'named', '', ''].map((selection, i) => ({
+      id: i + 1, selection, state: i === 4 ? 'ended' : 'active', quantity: 4, remaining: 3, delivered: 0,
+      ...(manager && { unshared: 0 }),
+    }));
+    const giving = (id, fields = {}) => ({
+      id: 10 + id, customer_id: id, customer_name: '客户' + id, staff_id: 7, staff: '顾问吴', state: 'chosen', ...fields,
+    });
+    const detail = tasks.map((task, i) => ({
+      ...task, ...(task.selection && { stock: { available: i === 0 ? 1 : 0 } }),
+      givings: i === 0 || i === 3 ? [] : [giving(2, { reserved: true })],
+    }));
+    const writes = [];
+    let directAttempts = 0;
+    home.api = async (url, options) => {
+      if (url === 'ba/mini/gifts/') return { tasks };
+      const id = Number(url.split('/')[3]);
+      const item = detail[id - 1];
+      if (url.endsWith('/allocations/')) return { staff: [{ id: 7, name: '顾问吴', working: true, remaining: 1 }] };
+      if (url.includes('/customers/')) {
+        return { customers: id === 1 ? [{ id: 1, name: '客户1', staff_id: 7, staff_name: '顾问吴', can_issue: item.givings.length === 0 }]
+          : [{ id: 3, name: '客户3' }], has_more: false };
+      }
+      if (!options) return item;
+      writes.push({ url, data: options.data });
+      if (url.endsWith('/issue/')) {
+        if (++directAttempts === 1) throw new Error('提交超时');
+        const record = giving(1, { state: 'observing', actor_name: manager ? '店长周' : '顾问吴' });
+        item.givings.push(record);
+        item.stock.available = 0;
+        return { giving_id: record.id, status: 'delivered' };
+      }
+      if (url.endsWith('/givings/')) {
+        item.givings.push(giving(options.data.customer_ids[0]));
+        return {};
+      }
+      const record = item.givings.find(row => url.endsWith('/' + row.id + '/delivered/'));
+      assert.ok(record);
+      record.state = 'observing';
+      return {};
+    };
+    await home.load();
+    assert.equal(home.data.task.available, 1);
+    assert.equal(home.data.rows[0].reason, '');
+    await home.issue(tapData({ id: 1 }));
+    assert.equal(home.data.rows[0].failure, '提交超时');
+    await home.issue(tapData({ id: 1 }));
+    assert.equal(home.data.rows.length, 0);
+    await home.selectFilter(tapData({ id: 'sent' }));
+    await home.openGiving(tapData({ id: 1 }));
+    if (manager) assert.equal(home.data.contact.actor, '店长周');
+    assert.equal(writes[0].url, 'ba/mini/gifts/1/issue/');
+    assert.deepEqual(writes[0], writes[1]);
+    assert.equal(writes[0].data.customer_id, 1);
+    assert.equal(writes[0].data.expected_staff_id, 7);
+    assert.match(writes[0].data.request_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+
+    for (const index of [1, 2]) {
+      await home.selectTask({ detail: { value: index } });
+      await home.issue(tapData({ id: 2 }));
+      assert.equal(writes.at(-1).url, `ba/mini/gifts/${index + 1}/givings/12/delivered/`);
+    }
+    await home.selectTask({ detail: { value: 3 } });
+    await home.issue(tapData({ id: 3 }));
+    if (manager) {
+      assert.equal(home.data.rows.length, 0);
+      assert.equal(writes.length, 4);
+      detail[3].givings.push(giving(3));
+      await home.refreshGivings();
+      await home.issue(tapData({ id: 3 }));
+    } else {
+      assert.equal(writes.at(-2).url, 'ba/mini/gifts/4/givings/');
+    }
+    assert.equal(writes.at(-1).url, 'ba/mini/gifts/4/givings/13/delivered/');
+    const count = writes.length;
+    await home.selectTask({ detail: { value: 4 } });
+    await home.issue(tapData({ id: 2 }));
+    assert.equal(writes.length, count);
+  });
+}
+
+test('从通知和待办打开礼品时定位正确任务，历史任务保留旧入口', async () => {
+  const { page, crm, routes } = runtime();
+  crm.startDemo();
+  const detail = await page('gift-tasks', {}, 'detail');
+  const tasks = [
+    { id: 1, state: 'active', selection: 'named' },
+    { id: 2, state: 'active', selection: 'open' },
+    { id: 3, state: 'active', selection: '' },
+  ];
+  detail.api = async url => {
+    if (url === 'ba/mini/gifts/') return { tasks };
+    if (url.includes('/customers/')) return { customers: [], has_more: false };
+    assert.equal(url, 'ba/mini/gifts/2/');
+    return { ...tasks[1], givings: [] };
+  };
+  detail.onLoad({ id: '2' });
+  await detail.load();
+  assert.equal(detail.data.task.id, 2);
+  detail.onLoad({ id: '3' });
+  await detail.load();
+  assert.equal(routes.at(-1), '/pages/gifts/index?id=3');
+});
+
+test('店长直发时客户换了所属 SA，刷新后由店长重新发放', async () => {
+  const { page, crm } = runtime();
+  crm.startDemo();
+  const home = await page('gift-tasks');
+  const task = { id: 1, selection: 'segment', state: 'active', unshared: 0, quantity: 2, delivered: 0 };
+  const customer = { id: 24, name: '林女士', staff_id: 7, staff_name: '吴顾问', can_issue: true };
+  const writes = [];
+  const givings = [];
+  home.api = async (url, options) => {
+    if (url === 'ba/mini/gifts/') return { tasks: [task] };
+    if (url.endsWith('/allocations/')) return { staff: [] };
+    if (url.includes('/customers/')) return { customers: [{ ...customer }], has_more: false };
+    if (!options) return { ...task, givings, stock: { available: 2 } };
+    assert.match(url, /\/issue\/$/);
+    writes.push(options.data);
+    if (writes.length === 1) {
+      customer.staff_id = 8;
+      customer.staff_name = '周顾问';
+      throw Object.assign(new Error('归属已变'), { code: 'staff_changed', status: 409 });
+    }
+    givings.push({ id: 18, customer_id: 24, state: 'observing', staff_id: 8 });
+    return { status: 'delivered' };
+  };
+  await home.load();
+  await home.issue(tapData({ id: 24 }));
+  assert.deepEqual(writes.map(row => row.expected_staff_id), [7]);
+  assert.match(home.data.rows[0].failure, /归属已变更/);
+  assert.equal(home.data.rows[0].candidate.staff_name, '周顾问');
+  await home.issue(tapData({ id: 24 }));
+  assert.deepEqual(writes.map(row => row.expected_staff_id), [7, 8]);
+  assert.notEqual(writes[0].request_id, writes[1].request_id);
 });
 
 test('礼品操作日志按送出时间倒序，滚到底追加下一批，并支持失败后重试', async () => {
@@ -844,7 +987,9 @@ test('礼品任务首页展示任务类型和四条名单，加载更多优先�
     id: 1, name: '节日礼赠', gift: '真丝方巾', selection: 'open', state: 'active',
     ends_on: '2026-12-24', quantity: 5, delivered: 2, remaining: 1,
   };
-  const customers = Array.from({ length: 8 }, (_, index) => ({ id: index + 1, name: '客户' + (index + 1) }));
+  const customers = Array.from({ length: 8 }, (_, index) => ({
+    id: index + 1, name: '客户' + (index + 1), staff_id: 9, can_issue: true,
+  }));
   const calls = [];
   let availableStock = 1;
   taskPage.api = async path => {
@@ -1266,7 +1411,7 @@ test('通知打开相应页面后按单条标读，预约汇总打开详情', as
     [{customer_id: 42, kind:'booking'}, 'customer/index?id=42', true],
     [{kind:'booking', topic:'appointment_overdue'}, 'notice-detail/index'],
     [{customer_id: 42, topic:'cross_store_purchase'}, 'customer/index?id=42&focus=purchases'],
-    [{gift_task_id: 3}, 'gifts/index?id=3'],
+    [{gift_task_id: 3}, 'gift-tasks/detail?id=3'],
     [{kind:'gift'}, 'gift-tasks/index'],
     [{topic:'event_phone'}, 'events/index'],
     [{customer_id: 42, topic:'event_phone', target: { event_id: 7, invitation_id: 12, round: 'manual' }},

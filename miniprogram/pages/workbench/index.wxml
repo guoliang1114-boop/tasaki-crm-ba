@@ -20,17 +20,21 @@
     <view class="stat"><view class="metric">{{invitationSummary ? invitationSummary.responded + '/' + invitationSummary.total : '—'}}</view><text class="muted stat-label">邀约已回执</text></view>
   </view>
   <view class="panel shortcuts">
+    <navigator wx:if="{{!demo && user.role === 'advisor' && user.store}}" class="shortcut registration-shortcut" url="/pages/assisted-registration/index">
+      <image class="shortcut-icon" src="/assets/navigation/new-customer.png" mode="aspectFit" />
+      <text>代客注册</text>
+    </navigator>
     <navigator class="shortcut" open-type="switchTab" url="/pages/events/index">
       <image class="shortcut-icon" src="/assets/navigation/scan.png" mode="aspectFit" />
       <text>{{demo ? '体验签到' : '扫码签到'}}</text>
     </navigator>
-    <navigator class="shortcut" url="/pages/materials/index">
-      <image class="shortcut-icon" src="/assets/navigation/materials.png" mode="aspectFit" />
-      <text>素材库</text>
-    </navigator>
     <navigator class="shortcut" url="/pages/service-tasks/index">
       <image class="shortcut-icon" src="/assets/navigation/appointments.svg" mode="aspectFit" />
       <text>预约管理</text>
+    </navigator>
+    <navigator class="shortcut" url="/pages/materials/index">
+      <image class="shortcut-icon" src="/assets/navigation/materials.png" mode="aspectFit" />
+      <text>素材库</text>
     </navigator>
   </view>
   <view class="panel today-panel" wx:if="{{!demo}}">

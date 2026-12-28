@@ -14,7 +14,7 @@ function taskLink(item) {
   const t = item.target || {};
   const customer = recordId(item.customer_id || t.customer_id);
   const phone = recordId(t.phone_task_id);
-  if (recordId(t.gift_task_id)) return ['查看礼品任务', '/pages/gifts/index?id=' + t.gift_task_id];
+  if (recordId(t.gift_task_id)) return ['查看礼品任务', '/pages/gift-tasks/detail?id=' + t.gift_task_id];
   if (phone && customer) return ['记录电话跟进', '/pages/contact/index?id=' + customer + '&channel=phone&scene=event&phoneTaskId=' + phone];
   if (item.topic === 'team_due') return ['团队进度', '/pages/tasks/index?role=advisor' +
     (/^\d{4}-\d{2}-\d{2}$/.test(t.date) ? '&date=' + t.date : '')];
@@ -48,7 +48,7 @@ function destination(item) {
   if (link) return link[1];
   const id = item.customer_id;
   if (item.gift_task_id || item.kind === 'gift') {
-    return item.gift_task_id ? '/pages/gifts/index?id=' + item.gift_task_id : giftTab;
+    return item.gift_task_id ? '/pages/gift-tasks/detail?id=' + item.gift_task_id : giftTab;
   }
   if (!id) return item.topic === 'journey_contact' || item.topic === 'event_phone' ? eventsTab : noticeDetail;
   if (item.topic === 'journey_contact' || item.topic === 'event_phone') {

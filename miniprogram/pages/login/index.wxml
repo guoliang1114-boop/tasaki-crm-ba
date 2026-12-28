@@ -21,7 +21,7 @@
         <image class="welcome-icon" src="/assets/navigation/new-customer.png" mode="aspectFit" />
         <view class="row-grow">
           <view>客户档案</view>
-          <view class="muted row-meta">新客建档、代客预约和语音备注</view>
+          <view class="muted row-meta">代客注册、代客预约和语音备注</view>
         </view>
       </view>
       <view class="row welcome-feature">

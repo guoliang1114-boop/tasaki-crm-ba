@@ -23,6 +23,7 @@ Page({
     error: '', page: 1, pages: 1, rows: [], image: '', record: null },
   onLoad(query = {}) {
     this.records = query.records === '1';
+    this.fromRegistration = query.from_registration === '1';
     if (this.records) {
       this.setData({ stage: 'records', records: true });
       wx.setNavigationBarTitle({ title: '注册记录' });
@@ -47,11 +48,14 @@ Page({
     catch (e) { if (!this.closed) this.setData({ error: errors[e.code] || e.message }); }
     finally { if (!this.closed) this.setData({ busy: false }); }
   },
-  reload() {
+  reload(requestedPage) {
+    const page = Number.isInteger(requestedPage) ? requestedPage : this.data.page;
     return this.run(async () => {
-      if (this.records && !this.data.record) {
-        const result = await this.api(base + '?page=' + this.data.page);
+      if (this.data.stage === 'records') {
+        this.retryPage = page;
+        const result = await this.api(base + '?page=' + page);
         this.setData({ rows: result.rows.map(display), page: result.page, pages: result.pages });
+        this.retryPage = null;
       } else if (this.data.record) {
         const row = await this.api(base + this.data.record.id + '/');
         if (row.status !== 'pending') this.clearImage();
@@ -59,7 +63,30 @@ Page({
       } else if (!this.data.notice) this.setData({ notice: await this.api(base + 'notice/') });
     });
   },
-  turn(e) { this.setData({ page: this.data.page + Number(e.currentTarget.dataset.step) }); return this.reload(); },
+  retry() { return this.reload(this.retryPage ?? this.data.page); },
+  turn(e) {
+    const page = this.data.page + Number(e.currentTarget.dataset.step);
+    if (this.data.busy || page < 1 || page > this.data.pages) return;
+    return this.reload(page);
+  },
+  openRecords() {
+    if (this.data.busy || this.demoSession || this.recordsOpening) return;
+    this.recordsOpening = true;
+    wx.navigateTo({
+      url: '/pages/assisted-registration/index?records=1&from_registration=1',
+      events: { restartRegistration: () => this.resetRegistration() },
+      fail: () => this.setData({ error: '暂时无法打开注册记录，请重试。' }),
+      complete: () => { this.recordsOpening = false; },
+    });
+  },
+  resetRegistration() {
+    this.lookupKey = null;
+    this.clearImage();
+    this.setData({
+      stage: 'lookup', confirmed: false, phone: '', name: '', birthday: '', notice: null,
+      record: null, customerId: null, editable: false, message: '', error: '',
+    });
+  },
   agree(e) { this.setData({ confirmed: !!e.detail.value.length, phone: '' }); },
   edit(e) { this.setData({ [e.currentTarget.dataset.field]: e.detail.value }); },
   lookup() {
@@ -109,10 +136,24 @@ Page({
       if (confirm) this.run(async () => {
         const row = await this.api(base + id + '/revoke/', { data: {} });
         this.clearImage();
-        this.setData({ record: display(row), rows: this.data.rows.map(r => r.id === id ? display(row) : r) });
+        this.setData({
+          record: this.data.stage === 'records' ? null : display(row),
+          rows: this.data.rows.map(r => r.id === id ? display(row) : r),
+        });
       });
     } });
   },
   backList() { this.clearImage(); this.setData({ stage: 'records', record: null }); return this.reload(); },
-  restart() { wx.redirectTo({ url: '/pages/assisted-registration/index' }); },
+  restart() {
+    if (this.data.busy) return;
+    if (this.records && this.fromRegistration) {
+      const channel = this.getOpenerEventChannel?.();
+      if (channel) {
+        channel.emit('restartRegistration');
+        wx.navigateBack({ delta: 1, fail: () => this.setData({ error: '暂时无法返回，请重试。' }) });
+        return;
+      }
+    }
+    wx.redirectTo({ url: '/pages/assisted-registration/index' });
+  },
 });

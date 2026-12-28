@@ -5,7 +5,7 @@ const { readFileSync } = require('node:fs');
 const base = 'ba/mini/registration-applications/';
 const row = { id: '123', created_at: new Date().toISOString(), expires_at: new Date(Date.now()+7200000).toISOString(), status: 'pending' };
 
-function pageFor(api, records = false, envVersion = 'trial') {
+function pageFor(api, records = false, envVersion = 'trial', overrides = {}, query = {}) {
   let page;
   const wx = {
     setNavigationBarTitle() {},
@@ -13,11 +13,12 @@ function pageFor(api, records = false, envVersion = 'trial') {
     env: { USER_DATA_PATH: 'tmp' },
     getFileSystemManager: () => ({ writeFileSync() {}, unlink() {} }),
     showModal: options => options.success({ confirm: true }),
+    ...overrides,
   };
   const source = readFileSync(__dirname+'/../miniprogram/pages/assisted-registration/index.js', 'utf8');
   compileFunction(source, ['require','wx','Page'])(() => ({ openWorkspace(p) { p.api = api; return true; } }), wx, p => { page = p; });
   page.setData = values => Object.assign(page.data, values);
-  page.onLoad({ records: records ? '1' : '0' });
+  page.onLoad({ records: records ? '1' : '0', ...query });
   return page;
 }
 
@@ -86,4 +87,62 @@ test('本人记录查询和确认撤销', async () => {
   p.revoke({currentTarget:{dataset:{id:'123'}}});
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(p.data.rows[0].label,'已撤销');
+});
+
+test('注册记录从代客注册内部打开，普通返回保留草稿，重新发起清除草稿', async () => {
+  let options, back = 0;
+  const p = pageFor(async () => ({notice_version:'v1'}), false, 'trial', {
+    navigateTo(value) { options = value; value.complete(); },
+  });
+  await p.onShow();
+  p.setData({confirmed:true, phone:'13800000000'});
+  p.openRecords();
+  assert.equal(options.url, '/pages/assisted-registration/index?records=1&from_registration=1');
+  await p.onShow();
+  assert.equal(p.data.confirmed,true);
+  assert.equal(p.data.phone,'13800000000');
+  const records = pageFor(async () => ({rows:[],page:1,pages:1}), true, 'trial', {
+    navigateBack(value) { assert.equal(value.delta,1); back++; },
+  }, {from_registration:'1'});
+  records.getOpenerEventChannel = () => ({emit: event => options.events[event]()});
+  records.restart();
+  assert.equal(back,1);
+  assert.equal(p.data.confirmed,false);
+  assert.equal(p.data.phone,'');
+  assert.equal(p.data.notice,null);
+  await p.onShow();
+  assert.equal(p.data.notice.notice_version,'v1');
+});
+
+test('记录列表撤销后仍可分页、刷新；分页失败保留当前页', async () => {
+  let fail = true;
+  const calls = [];
+  const p = pageFor(async path => {
+    calls.push(path);
+    if (path === base+'123/revoke/') return {...row,status:'revoked'};
+    if (path === base+'?page=1') return {rows:[row],page:1,pages:2};
+    if (path === base+'?page=2') {
+      if (fail) throw new Error('暂不可用');
+      return {rows:[{...row,id:'456'}],page:2,pages:2};
+    }
+    throw new Error('unexpected '+path);
+  }, true);
+  await p.onShow();
+  p.revoke({currentTarget:{dataset:{id:'123'}}});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(p.data.record,null);
+  assert.equal(p.data.rows[0].label,'已撤销');
+  const next = {currentTarget:{dataset:{step:1}}};
+  await p.turn(next);
+  assert.equal(p.data.page,1);
+  assert.equal(p.data.rows[0].id,'123');
+  assert.equal(p.data.error,'暂不可用');
+  fail = false;
+  await p.retry();
+  assert.equal(p.data.page,2);
+  assert.equal(p.data.rows[0].id,'456');
+  await p.reload();
+  assert.equal(calls.at(-1),base+'?page=2');
+  await p.turn(next);
+  assert.equal(calls.filter(path=>path===base+'?page=3').length,0);
 });

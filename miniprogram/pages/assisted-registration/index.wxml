@@ -1,11 +1,15 @@
 <view class="page">
-  <view class="feedback error" wx:if="{{error}}">{{error}}</view>
+  <view wx:if="{{stage === 'lookup'}}" class="panel registration-header">
+    <view class="heading">代客注册</view>
+    <button size="mini" class="text-link registration-records" bindtap="openRecords" disabled="{{busy}}">注册记录 ›</button>
+  </view>
+  <view class="feedback error" wx:if="{{error}}">{{error}}<button wx:if="{{stage === 'records' || (stage === 'lookup' && !notice)}}" class="button compact field" size="mini" bindtap="retry" disabled="{{busy}}">重试</button></view>
   <view class="muted" wx:if="{{busy}}">正在处理…</view>
   <view class="panel" wx:if="{{stage === 'lookup' && notice}}">
     <view class="heading">请先向顾客展示并说明</view>
     <view class="field">{{notice.notice}}</view>
     <scroll-view class="notice field" scroll-y><text>{{notice.title}} · {{notice.version}}</text><view>{{notice.body}}</view></scroll-view>
-    <checkbox-group class="field" bindchange="agree"><label><checkbox value="yes" disabled="{{busy}}" color="#35755e"/>我已向顾客完成告知，并取得顾客本人明确同意，允许为本次注册查询会员状态、录入及临时保存必要资料。</label></checkbox-group>
+    <checkbox-group class="field" bindchange="agree"><label><checkbox value="yes" checked="{{confirmed}}" disabled="{{busy}}" color="#35755e"/>我已向顾客完成告知，并取得顾客本人明确同意，允许为本次注册查询会员状态、录入及临时保存必要资料。</label></checkbox-group>
     <input class="input field" wx:if="{{confirmed}}" value="{{phone}}" bindinput="edit" data-field="phone" disabled="{{busy}}" placeholder="手机号，境外号码含国际区号"/>
     <button class="button primary field" disabled="{{busy || !confirmed || !phone}}" bindtap="lookup">查询会员状态</button>
     <view class="muted field">顾客拒绝时请结束流程，不录入手机号。</view>
@@ -39,7 +43,7 @@
     <button wx:elif="{{record.status !== 'pending'}}" class="button field" bindtap="restart">重新发起</button>
   </view>
   <block wx:if="{{stage === 'records'}}">
-    <view wx:if="{{!busy && !rows.length}}" class="panel">暂无注册记录</view>
+    <view wx:if="{{!busy && !error && !rows.length}}" class="panel">暂无注册记录</view>
     <view class="panel" wx:for="{{rows}}" wx:key="id">
       <view class="section-head"><text>{{item.date}}</text><text>{{item.label}}</text></view>
       <view class="muted ref">{{item.id}}</view>
