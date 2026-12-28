@@ -83,7 +83,8 @@ Page({
   },
   async generate(id) {
     this.clearImage();
-    const env = wx.getAccountInfoSync().miniProgram.envVersion === 'release' ? 'release' : 'trial';
+    // 顾客端代客注册页尚未正式发布，取码版本独立于 SA 版本。
+    const env = 'trial';
     const row = await this.api(base + id + '/code/?env_version=' + env);
     if (this.closed) return;
     const { image, ...meta } = row;

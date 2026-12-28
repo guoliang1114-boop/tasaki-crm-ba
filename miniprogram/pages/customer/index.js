@@ -4,7 +4,8 @@ const { customerRow, eventDate, inviteLabels, labelDate, money, recordId } = req
 const customerAssistance = require('../../lib/customer-assistance');
 const { openChat } = require('../../lib/wecom');
 
-const tabs = [{ id: 'overview', label: '概览' }, { id: 'purchases', label: '消费' }, { id: 'services', label: '服务' }, { id: 'timeline', label: '时间线' }];
+const tabs = [{ id: 'overview', label: '概览' }, { id: 'purchases', label: '消费' }, { id: 'services', label: '服务' },
+  { id: 'events', label: '活动' }, { id: 'gifts', label: '礼物' }];
 const methods = { purchase: '首笔消费', wechat: '微信注册入会', manual: '人工入会', history: '历史名单确认' };
 const kinds = { enrollment: '入会', appointment: '预约', purchase: '消费', service: '服务', event: '活动', consent: '授权', merge: '档案合并', created: '建档', follow_up: '跟进' };
 const channels = { wecom: '企微消息', phone: '电话', in_store: '到店', other: '其他' };
@@ -41,7 +42,7 @@ Page({
 
   onLoad(query) {
     this.focusBooking = query.focus === 'booking';
-    this.setData({ id: recordId(query.id), followScene: this.focusBooking ? 'booking' : query.scene || 'event', tab: query.focus === 'purchases' ? 'purchases' : 'overview' });
+    this.setData({ id: recordId(query.id), tab: query.focus === 'purchases' ? 'purchases' : 'overview' });
   },
   onShow() { if (openWorkspace(this)) return this.refreshProfile(); },
   onPullDownRefresh() { this.refreshProfile().finally(() => wx.stopPullDownRefresh()); },
@@ -147,6 +148,9 @@ Page({
         this.demoSession ? null : this.api('ba/mini/customers/' + id + '/portrait/').catch(() => null),
       ]);
       const interests = { pearl: '珍珠', bridal: '婚戒', engagement: '订婚戒指', gift: '礼赠', diamond: '钻石', care: '保养' };
+      const events = profile.events ?? profile.timeline.filter(row => row.kind === 'event').map((row, index) => ({
+        id: index, title: row.title, status: row.meta?.status, updated_at: row.at,
+      }));
       this.setData({
         ...this.loadNote(customer.notes),
         customer: {
@@ -164,9 +168,13 @@ Page({
           total: money(profile.summary.total_spend), spend12m: money(profile.summary.spend_12m),
           orders: profile.summary.orders, recent: labelDate(eventDate(profile.summary.last_purchase_at)),
           tags: profile.tags,
-          gifts: (profile.gifts || []).filter(row => row.delivered_at).map(row => ({
-            ...row, date: eventDate(row.delivered_at),
-          })),
+          events: events.filter(row => row.status === 'attended').map(row => ({ ...row, date: row.starts_at ? '活动时间 ' + eventDate(row.starts_at)
+            : row.updated_at ? '记录更新 ' + eventDate(row.updated_at) : '',
+            label: inviteLabels[row.status] || '',
+            store: row.store_name_translations?.['zh-CN'] || row.store })),
+          gifts: (profile.gifts || []).filter(row => row.delivered_at)
+            .sort((a, b) => Date.parse(b.delivered_at) - Date.parse(a.delivered_at))
+            .map(row => ({ ...row, date: eventDate(row.delivered_at) })),
           appointments: (profile.appointments || []).filter(row => row.status === 'confirmed')
             .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))
             .map(row => ({ id: row.id, title: timelineTitle({ kind: 'appointment', title: row.service, meta: row }) })),

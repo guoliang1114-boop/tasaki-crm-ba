@@ -1,5 +1,6 @@
-const { eventDate, recordId } = require('./presentation');
+const { eventDate, recordId, money } = require('./presentation');
 
+const tiers = { top_vic: '顶级 VIC', vic: 'VIC', core: '核心客户', new: '新客', potential: '潜力客户', other: '其他' };
 const kinds = {
   invite: '活动邀约', phone: '电话邀约', material: '素材群发', give: '礼品派发',
   confirm: '到店前确认', outcome: '到店结果', contact: '定期联系',
@@ -40,8 +41,8 @@ function destination(row, manager) {
   const ids = (t.broadcast_ids || []).map(recordId).filter(Boolean);
   if (ids.length) return '/pages/broadcast-task/index?ids=' + ids.join(',');
   if (!customer) return '';
-  if (!manager && status !== 'completed') {
-    if (kind === 'phone' && recordId(t.phone_task_id)) {
+  if (status !== 'completed') {
+    if (!manager && kind === 'phone' && recordId(t.phone_task_id)) {
       return '/pages/contact/index?id=' + customer + '&channel=phone&scene=event&phoneTaskId=' + t.phone_task_id
         + (recordId(t.event_id) ? '&activity=' + t.event_id : '');
     }
@@ -59,7 +60,9 @@ function taskRow(row, manager, people) {
   const lines = {
     give: '已送 ' + p.delivered + ' / ' + p.quantity + ' · 待选 ' + p.to_pick + ' · 待送 ' + p.to_deliver + ' · 损耗 ' + p.lost,
     allocate: '已分 ' + p.allocated + ' / ' + p.quantity + ' · 待分 ' + p.remaining,
-    review: p.from_tier + ' → ' + p.to_tier,
+    review: (tiers[p.from_tier] || p.from_tier) + ' → ' + (tiers[p.to_tier] || p.to_tier)
+      + ' · 年度消费 ' + money(p.spend),
+    contact: '上次联系 ' + (p.last_contact ? eventDate(p.last_contact) : '暂无记录'),
     assign: '待指派 ' + p.remaining + ' 人',
     confirm: ({ confirmed: '已确认', unreachable: '未接通', change_requested: '申请改期' })[p.result] || '待确认',
     outcome: ({ completed: '已到店', no_show: '未到店' })[p.result] || '待登记到店结果',
@@ -70,7 +73,7 @@ function taskRow(row, manager, people) {
     ...row, detail, date: eventDate(row.due_at), state: statuses[row.status],
     owner: manager ? people[row.staff_id] || '店长' : '',
     url: destination({ ...row, target: t }, manager),
-    canChat: Boolean(!manager && active && row.kind === 'contact' && recordId(t.customer_id)),
+    canChat: Boolean(active && row.kind === 'contact' && recordId(t.customer_id)),
     canConfirm: Boolean(confirm && active && p.actionable && recordId(t.appointment_id) && recordId(t.slot_id)),
     canReview: Boolean(manager && active && row.kind === 'review' && p.decision === 'pending' && recordId(t.review_id)),
     outcomeId: outcome && active ? recordId(t.appointment_id) : null,

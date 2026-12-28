@@ -1,8 +1,16 @@
 @import "../../styles/review-controls.wxss";
 @import "../../styles/pager.wxss";
 @import "../../styles/customer-search.wxss";
-.customer-heading .scan-member { align-items: center; margin: 16rpx 0 0; }
-.list-refresh { margin: 0; line-height: 2; font-weight: 400; }
+.customer-heading.has-registration { padding-bottom: 4rpx; }
+.customer-search-row { display: flex; align-items: stretch; gap: 16rpx; }
+.customer-search-row .search-field { flex: 1; min-width: 0; }
+.customer-search-row .search-input { min-height: 80rpx; }
+.customer-search-row .scan-button { min-height: 84rpx; gap: 10rpx; padding: 0 18rpx; font-size: 26rpx; font-weight: 400; white-space: nowrap; }
+.scan-icon { width: 34rpx; height: 34rpx; flex: 0 0 34rpx; }
+.registration-footer { display: flex; justify-content: space-between; align-items: center; gap: 24rpx; margin-top: 24rpx; border-top: 2rpx solid var(--line); }
+.registration-footer navigator { display: flex; align-items: center; gap: 8rpx; min-height: 80rpx; font-size: 26rpx; white-space: nowrap; }
+.registration-start { font-weight: 500; }
+.registration-mark { font-size: 32rpx; font-weight: 400; }
 .create-customer .button { border-radius: 10rpx; background: transparent; }
 .customer-heading .filter-tabs { margin: 20rpx 0 0; }
 .customer-list .list-meta { display: flex; justify-content: space-between; font-size: 24rpx; color: var(--muted); }

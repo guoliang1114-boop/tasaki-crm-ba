@@ -1,5 +1,6 @@
 const { base, card, lifecycle, givingStatus, givingTitle, givingSheet, canPick, reservable } = require('../../lib/gift-tasks');
-const { labels: ledgerLabels, ledgerRows } = require('../../lib/gift-ledger');
+const { openWorkspace } = require('../../lib/crm');
+const { deliverable } = require('../../lib/gift-manager');
 
 Page({
   ...lifecycle,
@@ -15,22 +16,27 @@ Page({
     page: 1,
     tab: 'giving',
     showTabs: false,
-    ledgerLabels,
-    ledgerFilter: 'all',
-    ledgerLimit: 20,
     giftSheet: null,
     sheetSubmitting: false,
   },
   onLoad(query) {
+    this.sharePage = query.focus === 'share';
     this.id = Number(query.id) || 0;
     if (query.focus === 'pick') this.setData({ tab: 'pick' });
   },
   onShow() {
-    if (this.returningFromManagement) {
-      this.returningFromManagement = false;
-      return this.run(() => this.load(true));
+    if (this.data.sharePage && this.data.team.some(row => row.draft !== String(row.quantity))) {
+      if (openWorkspace(this)) return this.run(() => this.load(true));
+      return;
     }
     return lifecycle.onShow.call(this);
+  },
+  onPullDownRefresh() {
+    if (this.data.sharePage && this.data.team.some(row => row.draft !== String(row.quantity))) {
+      wx.stopPullDownRefresh();
+      return wx.showToast({ title: '请先保存分配', icon: 'none' });
+    }
+    return lifecycle.onPullDownRefresh.call(this);
   },
   async load(keepDraft = false) {
     if (!this.id) {
@@ -45,32 +51,31 @@ Page({
     const task = await this.api(this.path);
     const manager = task.unshared != null;
     const showShare = manager && task.state !== 'ended';
-    const showLedger = manager && Boolean(task.selection);
+    if (manager) wx.setNavigationBarTitle?.({ title: this.sharePage ? '额度分配' : '门店管理' });
     const showPick = !manager && task.selection !== 'named';
     const tabs = ['giving'];
     if (showPick) tabs.unshift('pick');
-    if (manager) tabs.push('share', 'stock', 'review');
     const pick = canPick(task) && task.remaining > 0;
     const limit = reservable(task);
     this.setData({
       detail: card(task),
       manager,
-      team: [],
+      team: draft,
       rows: [],
       showTabs: tabs.length > 1,
-      showPick, showShare, showLedger, tabs,
+      showPick, showShare, tabs, sharePage: manager && this.sharePage, available: manager ? deliverable(task) : 0,
       tab: tabs.includes(this.data.tab) ? this.data.tab : 'giving',
       selected: selected.slice(0, limit),
       pick, limit,
       unshared: task.unshared ?? 0,
-      givings: task.givings.map((row) => ({
+      givings: manager ? [] : task.givings.map((row) => ({
         ...row,
         initial: Array.from(row.customer_name || '')[0] || '客',
         label: givingStatus(row),
         recordTitle: givingTitle(row),
       })),
     });
-    if (showShare) {
+    if (showShare && this.sharePage) {
       const { staff } = await this.api(this.path + 'allocations/');
       const team = staff.map((person) => {
         const previous = draft.find((entry) => entry.id === person.id);
@@ -83,49 +88,12 @@ Page({
       await this.customers(selectedPage);
       if (selectedPage > 1 && !this.data.rows.length) await this.customers(1);
     }
-    if (showLedger && (this.data.tab === 'stock' || this.data.tab === 'review')) await this.loadLedger();
   },
   refreshGivings() { return this.load(true); },
   selectTab(event) {
     const { tab } = event.currentTarget.dataset;
     if (this.data.busy || !this.data.tabs?.includes(tab) || tab === this.data.tab) return;
     this.setData({ tab });
-    if (this.data.showLedger && (tab === 'stock' || tab === 'review')) return this.run(() => this.loadLedger());
-  },
-  async loadLedger() {
-    this.setData({ stock: null, ledgerLimit: 20, visibleLedger: [], ledgerMore: false });
-    const { stores, actions } = await this.api(this.path + 'stock/');
-    this.ledger = ledgerRows(actions, this.data.detail.state === 'active');
-    this.setData({ stock: stores[0] || null });
-    this.renderLedger();
-  },
-  renderLedger() {
-    const { tab, ledgerFilter, ledgerLimit } = this.data;
-    const rows = (this.ledger || []).filter(row => tab === 'review'
-      ? (row.kind === 'cancel' && row.rawState === 'pending') ||
-        (row.kind === 'wrong' && ['pending', 'approved'].includes(row.rawState))
-      : ledgerFilter === 'all' || Boolean(row.quantity));
-    this.setData({ visibleLedger: rows.slice(0, ledgerLimit), ledgerMore: rows.length > ledgerLimit });
-  },
-  filterLedger(event) {
-    this.setData({ ledgerFilter: event.currentTarget.dataset.filter, ledgerLimit: 20 });
-    this.renderLedger();
-  },
-  moreLedger() {
-    this.setData({ ledgerLimit: this.data.ledgerLimit + 20 });
-    this.renderLedger();
-  },
-  openManagement(event) {
-    if (this.data.busy) return;
-    const { tab, kind, id } = event.currentTarget.dataset;
-    this.returningFromManagement = true;
-    wx.navigateTo({
-      url: '/pages/gift-admin/index?id=' + this.id + '&tab=' + tab + '&kind=' + kind + (id ? '&case=' + id : ''),
-      fail: () => {
-        this.returningFromManagement = false;
-        wx.showToast({ title: '无法打开门店赠礼管理，请重试。', icon: 'none' });
-      },
-    });
   },
   async customers(page) {
     const result = await this.api(
@@ -182,6 +150,9 @@ Page({
   amount(e) {
     const id = Number(e.currentTarget.dataset.id);
     const team = this.data.team.map((p) => (p.id === id && p.working ? { ...p, draft: e.detail.value } : p));
+    if (team.some(row => row.draft !== String(row.quantity))) {
+      wx.enableAlertBeforeUnload?.({ message: '额度分配尚未保存，确定离开？' });
+    } else wx.disableAlertBeforeUnload?.();
     this.setData({ team, unshared: this.data.detail.quantity - team.reduce((sum, p) => sum + Number(p.draft), 0) });
   },
   allocate() {
@@ -201,7 +172,13 @@ Page({
         content: '调整 ' + allocations.length + ' 位 SA，合计分配 ' + total + ' 份，确认并通知？',
       });
       if (!ok.confirm) return;
-      await this.api(this.path + 'allocations/', { method: 'PUT', data: { allocations } });
+      try {
+        await this.api(this.path + 'allocations/', { method: 'PUT', data: { allocations } });
+      } catch (error) {
+        if (error.code === 'below_used') throw new Error('分配数量低于当前所需额度，请核对后重试。');
+        throw error;
+      }
+      wx.disableAlertBeforeUnload?.();
       await this.load();
       this.setData({ message: '已保存分配。' });
     });

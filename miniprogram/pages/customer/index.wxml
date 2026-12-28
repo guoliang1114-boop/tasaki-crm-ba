@@ -14,18 +14,6 @@
     <view class="stat"><view class="metric">{{profile.orders}}</view><text class="muted stat-label">消费笔数</text></view>
     <view class="stat"><view class="metric profile-date">{{profile.recent}}</view><text class="muted stat-label">最近消费</text></view>
   </view>
-  <navigator class="row send-row" url="/pages/materials/index?customer={{id}}">
-    <text>发送素材</text><text class="text-link">选择素材 ›</text>
-  </navigator>
-</view>
-<view wx:if="{{customer && profile}}" class="panel profile-gifts">
-  <view class="heading">赠礼记录</view>
-  <view wx:if="{{!profile.gifts.length}}" class="muted field">暂无赠礼记录。</view>
-  <view wx:for="{{profile.gifts}}" wx:key="id" class="profile-gift-record">
-    <view class="section-head"><text>{{item.gift}} · 1 份</text><text class="badge">已送出</text></view>
-    <view class="muted">{{item.task}}</view>
-    <view class="muted">{{item.date}}<text wx:if="{{item.staff}}"> · 登记顾问 {{item.staff}}</text></view>
-  </view>
 </view>
 <view wx:if="{{!demo && customer.status==='prospect' && profile}}" class="panel">
   <view class="heading">入会条件</view>
@@ -128,6 +116,17 @@
         <view wx:else class="muted">暂无备注。</view>
         <view wx:if="{{feedback}}" class="feedback field">{{feedback}}</view>
       </view>
+      <view class="panel">
+        <view class="heading">互动时间线</view>
+        <view wx:if="{{!profile.timeline.length}}" class="muted">暂无互动记录。</view>
+        <view wx:else class="timeline">
+          <view wx:for="{{profile.timeline}}" wx:key="key" class="timeline-item">
+            <view class="timeline-dot" aria-hidden="true"></view>
+            <view class="muted">{{item.date}} · {{item.label}}</view>
+            <view class="code-note timeline-content">{{item.title}}</view>
+          </view>
+        </view>
+      </view>
     </block>
     <view wx:if="{{tab === 'purchases'}}" class="panel">
       <view class="heading">消费记录</view>
@@ -146,22 +145,31 @@
         <text class="row-side muted">{{item.label}}</text>
       </view>
     </view>
-    <view wx:if="{{tab === 'timeline'}}" class="panel">
-      <view class="heading">互动时间线</view>
-      <view wx:if="{{!profile.timeline.length}}" class="muted">暂无互动记录。</view>
-      <view wx:else class="timeline">
-        <view wx:for="{{profile.timeline}}" wx:key="key" class="timeline-item">
-          <view class="timeline-dot" aria-hidden="true"></view>
-          <view class="muted">{{item.date}} · {{item.label}}</view>
-          <view class="code-note timeline-content">{{item.title}}</view>
+    <view wx:if="{{tab === 'events'}}" class="panel">
+      <view class="heading">活动记录</view>
+      <view wx:if="{{!profile.events.length}}" class="muted">暂无参与活动记录</view>
+      <view class="row" wx:for="{{profile.events}}" wx:key="id">
+        <view class="row-grow">
+          <view>{{item.title}}</view>
+          <view wx:if="{{item.date || item.store}}" class="muted row-meta">{{item.date}}<text wx:if="{{item.store}}"> · {{item.store}}</text></view>
         </view>
+        <text wx:if="{{item.label}}" class="row-side muted">{{item.label}}</text>
+      </view>
+    </view>
+    <view wx:if="{{tab === 'gifts'}}" class="panel profile-gifts">
+      <view class="heading">礼物记录</view>
+      <view wx:if="{{!profile.gifts.length}}" class="muted field">暂无礼物记录。</view>
+      <view wx:for="{{profile.gifts}}" wx:key="id" class="profile-gift-record">
+        <view class="section-head"><text>{{item.gift}} · 1 份</text><text class="badge">已送出</text></view>
+        <view class="muted">{{item.task}}</view>
+        <view class="muted">{{item.date}}<text wx:if="{{item.staff}}"> · 登记顾问 {{item.staff}}</text></view>
       </view>
     </view>
   </block>
 </view>
 </view>
 <view wx:if="{{customer && profile}}" class="dock customer-actions profile-dock">
-  <navigator class="button {{demo ? 'primary' : ''}}" url="/pages/contact/index?id={{id}}&scene={{followScene}}">话术与跟进</navigator>
+  <navigator class="button {{demo ? 'primary' : ''}}" url="/pages/contact/index?id={{id}}&mode=record">记录跟进</navigator>
   <button wx:if="{{!demo}}" class="button primary" bindtap="chat" loading="{{opening}}" disabled="{{opening}}">{{opening ? '正在打开' : '企微聊天'}}</button>
 </view>
 <template is="section-tabs" data="{{sections, active: 'customers'}}"/>

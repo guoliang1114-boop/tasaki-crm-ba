@@ -4,3 +4,6 @@
 .login-audience { margin: 12rpx 0 32rpx; }
 .login-panel .feedback { margin: 22rpx 0 0; }
 .login-panel .login-submit { margin: 32rpx 0 0; width: 100%; }
+.login-consent { display: flex; flex-wrap: wrap; align-items: center; gap: 6rpx; margin-top: 28rpx; font-size: 24rpx; }
+.login-consent label { display: flex; align-items: center; }
+.login-consent navigator { color: #365446; text-decoration: underline; }

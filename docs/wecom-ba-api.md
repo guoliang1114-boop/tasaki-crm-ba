@@ -29,7 +29,9 @@
 - **`GET /api/customers/`** 分页加载 BA 可见的客户。发送 `page`，有搜索词时传 `q`，有筛选时传 `status`（`member`、`prospect` 或 `fan`）。响应为 `{count, next, previous, results}`。后端按姓名、手机号或邮箱匹配 `q`，每页 10 条。 [客户列表](../miniprogram/pages/customers/index.js) · [后端实现](../../tasaki-crm/backend/crm/views.py)
 - **`POST /api/customers/`** 新客建档提交 `phone`、`name`，可附 `salutation`、`source`、`intents`、`budget`、`notes`。按手机号查重，成功以 `201` 返回 `{id}`，新档案按当前登录导购和门店归属为潜客。重复手机号返回 `409 customer_phone_exists`。 [建档页面](../miniprogram/pages/new-customer/index.js) · [后端实现](../../tasaki-crm/backend/crm/prospects.py)
 - **`GET /api/customers/{id}/`** 进入客户详情或「联系客户」时读取客户基本资料。 [客户详情](../miniprogram/pages/customer/index.js) · [联系客户](../miniprogram/pages/contact/index.js)
-- **`GET /api/customers/{id}/profile/`** 读取消费汇总、标签、购买记录、服务记录和互动时间线。 [客户详情](../miniprogram/pages/customer/index.js) · [后端实现](../../tasaki-crm/backend/crm/profile.py)
+- **`GET /api/customers/{id}/profile/`** 读取消费汇总、标签、购买记录、服务记录、活动记录、礼物记录和互动时间线。
+  - 「概览」显示 `timeline` 的最近 40 条综合动态。「活动」从 `events` 中筛选 `status === "attended"`，按接口顺序展示活动名称、开始时间、门店和状态，隐藏 `checked_in_at`。
+  - 旧后端未返回 `events` 时，从时间线筛选已参加的活动，时间标为「记录更新」。若 `events` 是空数组，直接展示「暂无参与活动记录」。 [客户详情](../miniprogram/pages/customer/index.js) · [后端实现](../../tasaki-crm/backend/crm/profile.py)
 - **`POST /api/customers/{id}/follow-ups/`** 发送 `{channel, note, request_id}`，把 BA 填写的沟通结果写入客户互动时间线。`channel` 可为 `wecom`、`phone`、`in_store` 或 `other`，`note` 最长 500 字符，`request_id` 使用 UUID 去重。新建返回 `201` 和 `{id}`，同一请求重试返回 `200`。 [联系客户](../miniprogram/pages/contact/index.js) · [后端实现](../../tasaki-crm/backend/crm/followups.py)
 
 ## 活动与签到（2 个）

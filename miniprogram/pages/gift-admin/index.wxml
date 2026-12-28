@@ -6,11 +6,10 @@
     <view class="panel">
       <view class="heading">{{task.name}}</view>
       <view class="muted">{{task.gift}} · 门店额度 {{task.quantity}} 份</view>
-      <view class="choices" wx:if="{{!editing}}">
-        <button wx:for="{{tabs}}" wx:key="*this" size="mini" data-tab="{{item}}" class="tab {{tab === item ? 'active' : ''}}" bindtap="switchTab">{{labels[item]}}</button>
-      </view>
     </view>
-    <form wx:if="{{editing}}" bindsubmit="submit" class="panel">
+    <view wx:if="{{editing}}" class="dialog-cover" role="dialog">
+      <scroll-view scroll-y class="panel prompt store-form">
+      <form bindsubmit="submit">
       <view class="heading">{{labels[editing]}}</view>
       <view wx:if="{{selected}}" class="muted">#{{selected.id}} · {{selected.name || selected.label}} · 客户 #{{selected.customer}}</view>
       <block wx:if="{{editing === 'receipt' || editing === 'adjust'}}">
@@ -26,45 +25,39 @@
           <text>{{item.name}} #{{item.id}} · {{item.tail}}</text><text class="badge">{{item.id === target.id ? '已选' : '选择'}}</text>
         </view>
       </block>
-      <view class="section-head field" wx:if="{{task.selection && (editing === 'undo' || editing === 'return')}}">已验收实物并确认在店<switch name="checked" disabled="{{busy}}"/></view>
-      <view class="muted field" wx:if="{{editing === 'replace'}}">补送将另占一份额度和库存，需另行登记送出。</view>
-      <textarea wx:if="{{task.selection}}" class="textarea field" name="reason" maxlength="300" placeholder="{{editing === 'receipt' ? '分批或差异到货须填写说明' : '请填写原因或审批意见'}}" disabled="{{busy}}"/>
+      <view class="section-head field" wx:if="{{task.selection && (editing === 'undo' || editing === 'return')}}">已核实礼品仍在店内<switch name="checked" disabled="{{busy}}"/></view>
+      <view class="muted field" wx:if="{{editing === 'wrong'}}">提交后等待总部审批。收回入库与补送需分别登记。</view>
+      <view class="muted field" wx:if="{{editing === 'replace'}}">补送将另占一份额度和库存，需另行登记发放。</view>
+      <textarea wx:if="{{task.selection}}" class="textarea field" name="reason" maxlength="300" placeholder="{{editing === 'receipt' ? '分批或差异到货须填写说明' : '请填写处理原因'}}" disabled="{{busy}}"/>
       <view class="feedback error" wx:if="{{error}}">{{error}}</view>
       <view class="actions">
-        <button class="button" bindtap="edit" disabled="{{busy}}">取消</button>
-        <button class="button primary" form-type="submit" disabled="{{busy}}" loading="{{busy}}">确认提交</button>
+        <button class="button" bindtap="cancelEdit" disabled="{{busy}}">{{tab === 'sent' ? '返回纠错选项' : '取消'}}</button>
+        <button class="button primary" form-type="submit" disabled="{{busy}}" loading="{{busy}}">{{editing === 'wrong' ? '提交总部审批' : '确认提交'}}</button>
       </view>
-    </form>
-    <block wx:else>
+      </form>
+      </scroll-view>
+    </view>
+    <block>
       <view class="panel" wx:if="{{tab === 'stock' && stock}}">
-        <view class="heading">本店库存 · {{stock.store}}</view>
-        <view class="stats field">
-          <view class="stat"><view class="metric">{{stock.received}}</view>累计到货</view>
-          <view class="stat"><view class="metric">{{stock.on_hand}}</view>在手</view>
-          <view class="stat"><view class="metric">{{stock.available}}</view>可预留</view>
-        </view>
-        <view class="muted field">预留 {{stock.reserved}} · 等待到货 {{stock.waiting}} · 未收回错赠 {{stock.loss}}</view>
-        <view class="actions">
-          <button class="button" data-kind="adjust" bindtap="edit">盘点调整</button>
-          <button class="button primary" wx:if="{{task.state !== 'ended'}}" data-kind="receipt" bindtap="edit">确认到货</button>
-        </view>
+        <view class="store-entry">在手库存<text>{{stock.on_hand}} 份</text></view>
+        <view class="store-entry">可发放<text>{{task.available}} 份</text></view>
+        <view class="store-entry">等待到货<text>{{stock.waiting}} 份</text></view>
+        <view class="store-entry">未收回错赠<text>{{stock.loss}} 份</text></view>
+        <button class="button primary field" wx:if="{{task.state !== 'ended'}}" data-kind="receipt" bindtap="edit">确认到货</button>
+        <view class="store-entry" data-kind="adjust" bindtap="edit">盘点调整<text class="text-link">›</text></view>
+        <navigator class="store-entry" url="/pages/gift-admin/index?id={{task.id}}&tab=movements">
+          <view>库存流水<view class="muted">查看入库与盘点记录</view></view><text class="text-link">›</text>
+        </navigator>
       </view>
       <block wx:elif="{{tab && tab !== 'stock'}}">
-        <view class="panel" wx:if="{{tab === 'assign'}}">
-          <view class="heading">未分配客户 · {{task.unassigned_candidates}}</view>
-          <view class="muted">指定后将同时变更 CRM 中的客户归属。</view>
-          <view class="row" wx:for="{{rows}}" wx:key="id">
-            <view class="row-grow">{{item.name}} #{{item.id}}</view>
-            <picker range="{{staff}}" range-key="name" data-id="{{item.id}}" disabled="{{busy || !staff.length}}" bindchange="assign">
-              <view class="text-link">{{staff.length ? '指定 SA ›' : '暂无可用 SA'}}</view>
-            </picker>
+        <navigator wx:if="{{tab === 'sent' && hasCases}}" class="panel store-entry" url="/pages/gift-admin/index?id={{task.id}}&tab=log">错赠处理<text class="text-link">›</text></navigator>
+        <view class="panel" wx:if="{{tab === 'sent' && rows.length}}">
+          <view wx:for="{{rows}}" wx:key="id" class="store-entry" data-id="{{item.id}}" bindtap="openOptions">
+            <view>{{item.name}} #{{item.customer}}<view class="muted">{{item.actor}} · {{item.date}}</view></view><text class="text-link">›</text>
           </view>
         </view>
-        <view wx:if="{{tab === 'log'}}" class="choices">
-          <button class="tab {{pendingOnly ? 'active' : ''}}" size="mini" bindtap="pending" disabled="{{busy}}">{{pendingOnly ? '显示全部流水' : '只看可处理项'}}</button>
-        </view>
         <view class="feedback neutral" wx:if="{{!rows.length && !busy}}">暂无符合条件的记录。</view>
-        <block wx:if="{{tab !== 'assign'}}">
+        <block wx:if="{{tab !== 'sent'}}">
           <view class="panel" wx:for="{{rows}}" wx:key="id">
             <view class="section-head">
               <text class="heading">{{item.name || item.label}} #{{item.id}}</text>
@@ -89,5 +82,17 @@
       </block>
     </block>
   </block>
+</view>
+<view class="dialog-cover" wx:if="{{options}}">
+  <view class="panel prompt">
+    <view class="section-head"><view class="heading">发放纠错</view><button size="mini" class="text-link" bindtap="closeOptions">关闭</button></view>
+    <view class="store-entry">客户<text>{{options.name}} #{{options.customer}}</text></view>
+    <view class="store-entry">实际发放人<text>{{options.actor}}</text></view>
+    <block wx:for="{{corrections}}" wx:key="kind">
+      <view class="store-entry" wx:if="{{task.selection || item.kind === 'undo'}}" data-kind="{{item.kind}}" data-id="{{options.id}}" bindtap="edit">
+        <view>{{item.title}}<view class="muted">{{item.note}}</view></view><text class="text-link">›</text>
+      </view>
+    </block>
+  </view>
 </view>
 <view wx:if="{{ssoLocked}}" class="sso-shield">正在验证企业微信身份…</view>

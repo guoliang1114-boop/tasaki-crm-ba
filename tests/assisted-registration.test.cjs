@@ -5,11 +5,11 @@ const { readFileSync } = require('node:fs');
 const base = 'ba/mini/registration-applications/';
 const row = { id: '123', created_at: new Date().toISOString(), expires_at: new Date(Date.now()+7200000).toISOString(), status: 'pending' };
 
-function pageFor(api, records = false) {
+function pageFor(api, records = false, envVersion = 'trial') {
   let page;
   const wx = {
     setNavigationBarTitle() {},
-    getAccountInfoSync: () => ({ miniProgram: { envVersion: 'trial' } }),
+    getAccountInfoSync: () => ({ miniProgram: { envVersion } }),
     env: { USER_DATA_PATH: 'tmp' },
     getFileSystemManager: () => ({ writeFileSync() {}, unlink() {} }),
     showModal: options => options.success({ confirm: true }),
@@ -47,6 +47,20 @@ test('代客注册需先告知，只发送本次预填资料，体验版码在�
   await p.reload();
   assert.equal(p.data.image,'');
   assert.equal(p.data.record.label,'已完成');
+});
+
+test('SA 正式版从记录重新取码仍指向顾客端体验版', async t => {
+  const calls = [];
+  const p = pageFor(async path => {
+    calls.push(path);
+    return path === base+'?page=1' ? { rows:[row], page:1, pages:1 } : {...row,image:'test'};
+  }, true, 'release');
+  t.after(() => p.onUnload());
+  await p.onShow();
+  await p.showCode({currentTarget:{dataset:{id:row.id}}});
+  assert.equal(calls[1], base+'123/code/?env_version=trial');
+  assert.equal(p.data.trial, true);
+  assert.ok(p.data.image);
 });
 
 test('已有会员无法发起代客申请', async () => {

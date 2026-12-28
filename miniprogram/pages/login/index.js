@@ -1,39 +1,44 @@
 const sso = require('../../lib/sso');
-const { api, getToken, isDemo, startDemo, workbench } = require('../../lib/crm');
+const { getToken, startDemo, isDemo, workbench } = require('../../lib/crm');
 
 Page({
-  data: { checking: true, error: '' },
+  data: { wecom: false, agreed: false, checking: false, error: '' },
 
   startDemo,
 
+  changeConsent(event) {
+    this.setData({ agreed: event.detail.value.includes('accepted') });
+  },
+
   async retry() {
     if (this.data.checking) return;
+    if (!sso.isWeCom()) {
+      const target = '/pages/employee-login/index';
+      return wx.navigateTo({ url: target + (this.fromMaterials ? '?from=material-toolbar' : '') });
+    }
+    if (!this.data.agreed) return;
     this.setData({ checking: true, error: '' });
-    await sso.verify(true);
-    return this.onLoad();
+    await sso.verify();
+    if (!this.enterWorkspace()) {
+      this.setData({ checking: false, error: sso.status().message });
+    }
   },
 
   async onLoad(query = {}) {
-    if (isDemo()) return wx.switchTab({ url: workbench });
+    this.fromMaterials = query.from === 'material-toolbar';
+    this.setData({ wecom: sso.isWeCom() });
     await sso.ready();
-    const info = sso.status();
-    if (info.state === 'active') return wx.switchTab({ url: workbench });
-    if (info.state !== 'legacy') {
-      this.setData({ checking: false, wecom: true, error: info.message });
-      return;
-    }
-    this.setData({ wecom: false });
-    if (query.from === 'demo' || !getToken()) {
-      this.setData({ checking: false });
-      return;
-    }
-    try {
-      await api('ba/mini/auth/session/', { silentExpiry: true });
+    this.enterWorkspace();
+  },
+
+  enterWorkspace() {
+    if (isDemo()) {
       wx.switchTab({ url: workbench });
-    } catch (error) {
-      if (getToken()) this.setData({ error: error.message });
-    } finally {
-      this.setData({ checking: false });
+      return true;
     }
+    if (!getToken()) return false;
+    if (this.fromMaterials) wx.reLaunch({ url: '/pages/materials/index?entry=toolbar' });
+    else wx.switchTab({ url: workbench });
+    return true;
   },
 });

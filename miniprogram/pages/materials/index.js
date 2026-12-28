@@ -18,8 +18,8 @@ Page({
   onLoad(query = {}) {
     if (sso.waitForPage(this, () => this.onLoad(query))) return;
     const toolbar = query.entry === 'toolbar';
-    if (toolbar && sso.status().state === 'legacy' && !isDemo() && !getToken()) {
-      wx.redirectTo({ url: '/pages/employee-login/index?from=material-toolbar' });
+    if (toolbar && !isDemo() && !getToken()) {
+      wx.redirectTo({ url: sso.loginPage + '?from=material-toolbar' });
       return;
     }
     if (!openWorkspace(this)) return;

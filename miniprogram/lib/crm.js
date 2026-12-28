@@ -2,8 +2,10 @@ const { apiOrigin } = require('./config');
 const { createDemo } = require('./demo');
 
 const sso = require('./sso');
-const { legacyKey: key, loginPage, workbench } = sso;
+const { loginPage, workbench } = sso;
 let demo = null;
+// Sessions saved by the old login flow predate explicit consent.
+const passwordSessionKey = 'tasaki.ba.password.session.v1';
 const messages = {
   material_inactive: '素材已停用，请返回素材库重新选择。',
   material_chat_unlinked: '当前企微好友尚未关联可见的客户档案。请在 CRM「企微好友」中关联后重试。',
@@ -76,12 +78,11 @@ const messages = {
 };
 
 function getToken() {
-  const info = sso.status();
-  return info.state === 'legacy' ? wx.getStorageSync(key) || '' : info.token || '';
+  return (sso.isWeCom() ? sso.status().token : wx.getStorageSync(passwordSessionKey)) || '';
 }
 
 function startDemo() {
-  if (demo || sso.status().state !== 'legacy') return;
+  if (demo || ['checking', 'active'].includes(sso.status().state)) return;
   demo = createDemo();
   wx.reLaunch({
     url: workbench,
@@ -121,9 +122,7 @@ async function api(path, options = {}) {
   };
   await sso.ready();
   check();
-  const token = options.public ? '' : getToken();
-  const legacy = sso.status().state === 'legacy';
-  if (options.public && !legacy) throw new Error('请使用当前企业微信身份进入。');
+  const token = getToken();
   try {
     const result = await request(path, options, token);
     await sso.ready();
@@ -132,7 +131,15 @@ async function api(path, options = {}) {
   } catch (error) {
     await sso.ready();
     check();
-    if (error.status !== 401 || !token || legacy) throw error;
+    if (error.status !== 401 || !token) throw error;
+    if (!sso.isWeCom()) {
+      if (getToken() === token) {
+        wx.removeStorageSync(passwordSessionKey);
+        sso.stop();
+        wx.reLaunch({ url: loginPage });
+      }
+      throw error;
+    }
     if (token === getToken()) await sso.verify();
     else await sso.ready();
     check();
@@ -146,9 +153,9 @@ async function api(path, options = {}) {
   }
 }
 
-function request(path, options, token) {
+function request(path, options, token, { anonymous = false } = {}) {
   if (demo) return Promise.reject(new Error('请退出体验后再访问 CRM。'));
-  if (!options.public && !token) return Promise.reject(new Error('请先登录。'));
+  if (!token && !anonymous) return Promise.reject(new Error('请先登录。'));
   const method = options.method || (options.data === undefined ? 'GET' : 'POST');
   return new Promise((resolve, reject) => {
     wx.request({
@@ -166,10 +173,6 @@ function request(path, options, token) {
         const body = response.data;
         if (status === 204) return resolve(null);
         if (status >= 200 && status < 300 && body && typeof body === 'object') return resolve(body);
-        if (status === 401 && token && token === getToken() && sso.status().state === 'legacy') {
-          wx.removeStorageSync(key);
-          if (!options.silentExpiry) wx.reLaunch({ url: loginPage });
-        }
         if (path.endsWith('/enroll/') && [400, 409].includes(status) && typeof body?.detail === 'string') {
           return reject(new Error(body.detail));
         }
@@ -197,9 +200,12 @@ function request(path, options, token) {
 }
 
 async function signIn(username, password) {
-  const { token } = await api('ba/mini/auth/login/', { public: true, data: { username, password } });
-  if (!token) throw new Error('CRM 未返回登录会话，请联系管理员。');
-  wx.setStorageSync(key, token);
+  if (sso.isWeCom()) throw new Error('请使用当前企业微信身份进入。');
+  const round = sso.status().generation;
+  const { token } = await request('ba/mini/auth/login/', { data: { username, password } }, '', { anonymous: true });
+  if (round !== sso.status().generation || sso.isWeCom()) throw new Error('登录环境已变更，请重新进入。');
+  if (typeof token !== 'string' || !token) throw new Error('CRM 未返回登录会话，请联系管理员。');
+  wx.setStorageSync(passwordSessionKey, token);
 }
 
 async function signOut() {
@@ -216,24 +222,15 @@ async function signOut() {
     }));
   }
   const token = getToken();
-  if (sso.status().state !== 'legacy') {
-    sso.stop();
-    let failed = false;
-    try {
-      if (token) await request('ba/mini/auth/logout/', { data: {}, silentExpiry: true }, token);
-    } catch (error) { failed = error.status !== 401; }
-    wx.reLaunch({ url: loginPage, success() {
-      if (failed) wx.showToast({ title: '本机已退出，服务端注销未确认', icon: 'none' });
-    } });
-    return;
-  }
+  if (!sso.isWeCom()) wx.removeStorageSync(passwordSessionKey);
+  sso.stop();
+  let failed = false;
   try {
-    if (token) await api('ba/mini/auth/logout/', { data: {}, silentExpiry: true });
-  } catch (error) {
-    if (getToken() === token) throw error;
-  }
-  wx.removeStorageSync(key);
-  wx.reLaunch({ url: loginPage });
+    if (token) await request('ba/mini/auth/logout/', { data: {} }, token);
+  } catch (error) { failed = error.status !== 401; }
+  wx.reLaunch({ url: loginPage, success() {
+    if (failed) wx.showToast({ title: '本机已退出，服务端注销未确认', icon: 'none' });
+  } });
 }
 
 module.exports = { api, getToken, openWorkspace, startDemo, isDemo, signIn, signOut, workbench };

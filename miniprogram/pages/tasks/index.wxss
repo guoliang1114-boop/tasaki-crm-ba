@@ -2,3 +2,6 @@
 @import "../../styles/review-controls.wxss";
 .panel .muted { margin-top: 8rpx; }
 .panel { overflow-wrap: anywhere; }
+.choices.roles { margin-top: 0; }
+.choices.roles .tab { flex: 1; min-height: 72rpx; font-size: 28rpx; padding: 8rpx; }
+.choices.states .tab { padding: 12rpx 14rpx; font-size: 24rpx; }

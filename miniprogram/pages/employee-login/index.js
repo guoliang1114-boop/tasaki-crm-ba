@@ -1,19 +1,22 @@
 const sso = require('../../lib/sso');
-const { signIn, startDemo, workbench } = require('../../lib/crm');
+const { signIn, workbench } = require('../../lib/crm');
 
 Page({
-  data: { busy: false, error: '' },
+  data: { agreed: false, busy: false, error: '' },
 
   onLoad(query = {}) {
-    if (sso.waitForPage(this, () => this.onLoad(query))) return;
-    if (sso.status().state !== 'legacy') return wx.reLaunch({ url: sso.loginPage });
     this.fromMaterials = query.from === 'material-toolbar';
+    if (sso.isWeCom()) return wx.reLaunch({
+      url: sso.loginPage + (this.fromMaterials ? '?from=material-toolbar' : ''),
+    });
   },
 
-  startDemo() { if (!this.data.busy) startDemo(); },
+  changeConsent(event) {
+    this.setData({ agreed: event.detail.value.includes('accepted') });
+  },
 
   async login(event) {
-    if (this.data.busy) return;
+    if (this.data.busy || !this.data.agreed || sso.isWeCom()) return;
     const { username = '', password = '' } = event.detail.value;
     if (!username.trim() || !password) {
       this.setData({ error: '请输入 SA 账号和密码。' });

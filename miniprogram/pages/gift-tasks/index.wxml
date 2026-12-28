@@ -1,53 +1,60 @@
-<import src="../../templates/giving-sheet.wxml"/>
-<view wx:if="{{demo}}" class="demo-banner">体验任务 · 仅本次会话有效</view>
+<view wx:if="{{demo}}" class="demo-banner">体验模式 · 仅本次会话有效</view>
 <view class="page gift-page">
   <button class="feedback error gift-retry" wx:if="{{error}}" bindtap="onShow">加载失败，点此刷新<view class="gift-retry-detail">{{error}}</view></button>
   <view class="feedback" wx:if="{{message}}">{{message}}</view>
-  <view class="panel muted" wx:if="{{busy && !task}}">正在加载礼品任务…</view>
-  <view class="panel muted" wx:if="{{!task && !busy && !error}}">暂无礼品任务。</view>
+  <view class="panel muted" wx:if="{{busy && !task}}">正在加载礼品…</view>
+  <view class="panel muted" wx:if="{{!task && !busy && !error}}">暂无礼品。</view>
 
   <block wx:if="{{task}}">
     <view class="panel gift-summary">
       <view class="gift-top">
-        <picker class="gift-picker" range="{{tasks}}" range-key="name" value="{{taskIndex}}" disabled="{{busy}}" bindchange="selectTask">
-          <view class="gift-switch">切换任务（{{tasks.length}} 场）<text class="gift-chevron" aria-hidden="true"></text></view>
+        <picker class="gift-picker" range="{{tasks}}" range-key="pickerLabel" value="{{taskIndex}}" disabled="{{busy}}" bindchange="selectTask">
+          <view class="gift-switch">切换礼品（{{tasks.length}} 款）<text class="gift-chevron" aria-hidden="true"></text></view>
         </picker>
-        <text class="gift-status">{{task.label}}</text>
+        <text class="gift-status {{task.history ? 'ended' : ''}}">{{task.label}}</text>
       </view>
       <view class="gift-title">{{task.name}}</view>
       <view class="gift-subtitle">{{task.gift}} · 截止 {{task.endsLabel}}</view>
       <text class="gift-type">{{task.typeLabel}}</text>
       <view class="gift-progress" wx:if="{{detailReady}}">
         <progress percent="{{task.progress}}" activeColor="#677f73" backgroundColor="#c8d9d1" stroke-width="5" border-radius="8" aria-label="礼品发放进度"/>
-        <text>已送 {{task.delivered}} / {{task.quantity}} ({{task.progress}}%)</text>
+        <text>已发放 {{task.delivered}} / {{task.quantity}} （{{task.progress}}%）</text>
       </view>
       <view class="gift-metrics" wx:if="{{detailReady}}">
-        <view><view class="gift-metric">{{task.quantity}} 份</view>礼品总量</view>
+        <block wx:if="{{manager && !task.history}}">
+          <view><view class="gift-metric">{{task.quantity}} 份</view>门店额度</view>
+          <view><view class="gift-metric">{{task.delivered}} 份</view>已发放</view>
+          <view><view class="gift-metric">{{task.available}} 份</view>剩余可发</view>
+          <view><view class="gift-metric">{{task.days_left}} 天</view>剩余时间</view>
+        </block>
+        <block wx:else>
+        <view><view class="gift-metric">{{task.quantity}} 份</view>{{manager ? '门店额度' : '礼品总量'}}</view>
         <view><view class="gift-metric">{{task.progress}}%</view>发放进度</view>
-        <view><view class="gift-metric">{{task.days_left}} 天</view>剩余时间</view>
-        <view><view class="gift-metric">{{task.converted}} 份</view>已转化</view>
+        <view wx:if="{{task.history}}"><view class="gift-metric">{{task.delivered}} 份</view>已发放</view>
+        <view wx:else><view class="gift-metric">{{task.days_left}} 天</view>剩余时间</view>
+        <view wx:if="{{!manager && task.state === 'active'}}"><view class="gift-metric">{{task.available}} 份</view>剩余可发</view>
+        <view wx:else><view class="gift-metric">{{task.converted}} 份</view>已转化</view>
+        </block>
       </view>
-      <view class="gift-home-entries">
-        <navigator wx:if="{{detailReady && task.canSelect}}" class="button primary gift-home-entry"
-          hover-class="gift-home-entry-pressed" url="/pages/gifts/index?id={{task.id}}&focus=pick">选择客户</navigator>
-        <navigator class="button gift-home-entry"
-          hover-class="gift-home-entry-pressed" url="/pages/gifts/index?id={{task.id}}">查看任务详情</navigator>
-      </view>
-    </view>
-
-    <view wx:if="{{detailReady && task.unshared != null && task.selection && !demo}}" class="panel gift-admin-panel">
-      <navigator class="gift-admin-entry" url="/pages/gift-admin/index?id={{task.id}}">
-        <text>门店库存与审批</text><text class="text-link gift-home-arrow">›</text>
+      <view wx:if="{{detailReady && task.history && task.observing}}" class="gift-observation">还有 {{task.observing}} 份在观察中，期满后确认转化结果</view>
+      <navigator wx:if="{{manager && detailReady}}" class="gift-admin-entry" url="/pages/gifts/index?id={{task.id}}">
+        <text>门店管理</text><text class="text-link store-link">{{task.history ? '查看记录' : '额度、库存与纠错'}}　›</text>
       </navigator>
     </view>
 
     <view class="panel gift-roster">
       <view class="gift-roster-header">
-        <view class="gift-heading">礼品发放名单</view>
-        <button size="mini" class="gift-outline" disabled="{{busy || !detailReady}}" bindtap="openLog">操作日志 <text class="text-link gift-log-arrow" aria-hidden="true">›</text></button>
+        <view class="gift-heading">{{manager ? '发放名单' : '礼品发放名单'}}</view>
+        <button size="mini" class="text-link gift-log-link" disabled="{{busy || !detailReady}}" bindtap="openLog">操作日志<text class="text-link gift-log-arrow" aria-hidden="true">›</text></button>
       </view>
-      <view class="gift-deadline">派发截止 {{task.endsLabel}}</view>
+      <view wx:if="{{detailReady}}" class="gift-search">
+        <label class="input row-grow gift-search-field">
+          <input type="text" class="gift-search-input" maxlength="50" confirm-type="search" placeholder="姓名或手机号" value="{{draft}}" disabled="{{busy}}" bindinput="editQuery" bindconfirm="search"/>
+        </label>
+        <button size="mini" class="button compact" disabled="{{busy}}" bindtap="search">搜索</button>
+      </view>
       <view class="muted" wx:if="{{busy && !detailReady}}">正在加载发放名单…</view>
+      <view class="{{manager ? 'store-filters' : ''}}">
       <scroll-view wx:if="{{detailReady}}" class="gift-filters" scroll-x enhanced show-scrollbar="{{false}}" scroll-into-view="gift-filter-{{filter}}">
         <view class="gift-filter-items">
           <button size="mini" wx:for="{{filters}}" wx:key="id" id="gift-filter-{{item.id}}"
@@ -55,17 +62,82 @@
             data-id="{{item.id}}" bindtap="selectFilter">{{item.title}}</button>
         </view>
       </scroll-view>
+      <picker wx:if="{{manager && detailReady}}" class="staff-picker" range="{{people}}" range-key="name" value="{{staffIndex}}" disabled="{{busy}}" bindchange="selectStaff">
+        <view class="staff-label">{{people[staffIndex].name}} ﹀</view>
+      </picker>
+      </view>
       <block wx:if="{{detailReady}}">
+        <view wx:if="{{issued}}" class="feedback">
+          {{issued}}
+          <button class="gift-outline gift-more" disabled="{{busy}}" data-id="sent" bindtap="selectFilter">查看已发放记录</button>
+        </view>
         <block wx:for="{{rows}}" wx:key="id">
-          <template is="giving-row" data="{{id: item.id, customerId: item.id, name: item.name, initial: item.initial, status: item.status, recordTitle: item.recordTitle, gift: task.gift, pending: item.pending, sent: item.sent, busy, openingGivingChat}}"/>
+          <block>
+            <view class="gift-roster-row issue-row">
+              <view class="gift-roster-customer">
+                <text class="avatar gift-roster-avatar">{{item.initial}}</text>
+                <view class="gift-roster-copy">
+                  <view class="gift-roster-name">{{item.name}}<text wx:if="{{manager}}" class="store-id"> #{{item.id}}</text></view>
+                  <view class="gift-roster-meta {{task.history && item.converted ? 'converted' : ''}}"><text wx:if="{{manager}}">SA {{item.record.staff}} · </text>{{item.status}}{{manager ? '' : ' · 1 份'}}</view>
+                </view>
+              </view>
+              <button wx:if="{{item.sent}}" class="gift-outline" size="mini" disabled="{{busy}}" data-id="{{item.id}}" bindtap="openGiving">查看凭证</button>
+              <button wx:elif="{{!task.history}}" class="button primary issue-button" size="mini" disabled="{{busy || !!item.reason || openingGivingChat}}" data-id="{{item.id}}" bindtap="issue">{{issuing === item.id ? '发放中' : item.failure ? '重试' : manager ? '代发' : '发放'}}</button>
+            </view>
+            <view class="feedback error" wx:if="{{item.failure}}">{{item.failure}}</view>
+          </block>
+
         </block>
-        <view class="muted gift-roster-feedback" wx:if="{{!rows.length && !busy && !visibleCandidateError && !more}}">暂无符合此状态的客户。</view>
-        <view class="muted gift-roster-feedback" wx:if="{{busy}}">正在加载客户…</view>
+        <view class="muted gift-roster-feedback" wx:if="{{!rows.length && !busy && !visibleCandidateError && !more && !issued}}">
+          {{query ? '未找到符合条件的客户' : '暂无符合此状态的客户'}}
+          <button wx:if="{{query}}" class="gift-outline gift-more" bindtap="clearSearch">清空搜索</button>
+        </view>
+        <view class="muted gift-roster-feedback" wx:if="{{busy && !issuing}}">正在加载客户…</view>
         <button class="gift-outline gift-more" wx:elif="{{visibleCandidateError}}" bindtap="nextPage">候选客户加载失败，点此重试</button>
         <button class="gift-outline gift-more" wx:elif="{{more}}" bindtap="nextPage">加载更多</button>
       </block>
     </view>
   </block>
 </view>
-<template is="giving-sheet" data="{{giftSheet, sheetAction, sheetReason, sheetError, sheetSubmitting, aboveTabBar: true}}"/>
+<view wx:if="{{contact && contact.sent}}" class="dialog-cover giving-cover" role="dialog">
+  <view class="giving-backdrop" bindtap="closeContact" catchtouchmove="ignoreSheetTouch"></view>
+  <scroll-view scroll-y class="panel prompt giving-sheet giving-sheet-above-tab {{task.history ? 'history-receipt' : ''}}">
+    <view class="section-head giving-sheet-head">
+      <view class="heading">{{fixing ? '发放纠错' : '赠礼凭证'}}</view>
+      <button class="giving-close" aria-label="关闭" bindtap="closeContact">×</button>
+    </view>
+    <view class="giving-field"><text>客户</text><text>{{contact.name}}<text wx:if="{{manager}}"> #{{contact.id}}</text></text></view>
+    <view wx:if="{{manager && fixing}}" class="giving-field"><text>实际发放人</text><text>{{contact.actor}}</text></view>
+    <block wx:if="{{fixing}}">
+      <block wx:for="{{corrections}}" wx:key="kind">
+        <view class="correction-option" wx:if="{{task.selection || item.kind === 'undo'}}" data-kind="{{item.kind}}" bindtap="startCorrection">
+          <view>{{item.title}}<view class="muted">{{item.note}}</view></view><text class="text-link">›</text>
+        </view>
+      </block>
+    </block>
+    <block wx:else>
+    <view class="giving-field"><text>礼品</text><text>{{task.gift}} × 1</text></view>
+    <block wx:if="{{manager}}">
+      <view class="giving-field"><text>所属 SA</text><text>{{contact.record.staff}}</text></view>
+      <view class="giving-field"><text>实际发放人</text><text>{{contact.actor}}</text></view>
+    </block>
+    <view wx:else class="giving-field"><text>状态</text><text>已发放</text></view>
+    <view class="giving-field"><text>发放时间</text><text>{{contact.time}}</text></view>
+    <view wx:if="{{manager}}" class="giving-field"><text>状态</text><text>已发放</text></view>
+    <view wx:else class="giving-field"><text>登记顾问</text><text>{{contact.record.staff}}</text></view>
+    <block wx:if="{{task.history}}">
+      <view class="giving-field"><text>转化状态</text><text>{{contact.status}}</text></view>
+      <view class="giving-field"><text>观察期截止时间</text><text>{{contact.endsAt}}</text></view>
+      <view class="giving-field"><text>首次消费时间</text><text>{{contact.firstPurchase}}</text></view>
+      <view class="giving-field"><text>转化消费金额</text><text>{{contact.sales}}</text></view>
+    </block>
+    <view wx:if="{{task.history && contact.record.state === 'observing'}}" class="muted field">金额为观察期内暂计金额，期满后确认转化结果。</view>
+    <view wx:elif="{{!manager}}" class="muted field">如登记有误，请联系店长处理。</view>
+    <view wx:if="{{manager && contact.record.pending}}" class="muted field">待总部审批</view>
+    <view wx:elif="{{manager && (task.selection || task.state === 'active')}}" class="correction-option" bindtap="showCorrections">发放纠错<text class="text-link">›</text></view>
+    <button wx:if="{{!manager}}" class="button field" data-customer-id="{{contact.id}}" data-customer-name="{{contact.name}}" bindtap="contactCustomer">联系客户</button>
+    </block>
+  </scroll-view>
+</view>
+
 <view wx:if="{{ssoLocked}}" class="sso-shield">正在验证企业微信身份…</view>

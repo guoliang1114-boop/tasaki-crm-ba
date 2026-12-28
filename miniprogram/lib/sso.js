@@ -1,9 +1,9 @@
-// Only the explicit logout marker persists. A WeCom session lives for this App instance.
+// A WeCom session lives for this App instance.
 const { apiOrigin } = require('./config');
 const loginPage = '/pages/login/index';
 const workbench = '/pages/workbench/index';
-const stoppedKey = 'tasaki.ba.wecom.signedOut';
 const legacyKey = 'tasaki.ba.session';
+const unavailable = '当前企业或员工未开通企微登录，请联系管理员。';
 const errors = {
   wecom_staff_unlinked: '当前企微账号尚未开通 SA 工作台，请联系管理员核对绑定及授权。',
   wecom_binding_ambiguous: '员工绑定异常，请联系管理员。',
@@ -13,7 +13,7 @@ const errors = {
   invalid_login_code: '登录凭证已失效，请重新验证。',
   wecom_login_rejected: '企业微信身份验证失败，请重试。',
 };
-let state = 'legacy';
+let state = 'idle';
 let session = null;
 let pending = null;
 let generation = 0;
@@ -21,7 +21,6 @@ let hidden = false;
 let paused = null;
 let wake;
 let message = '';
-let started = false;
 
 function pages() {
   return typeof getCurrentPages === 'function' ? getCurrentPages() : [];
@@ -69,6 +68,7 @@ function exchange(code, previous) {
 }
 
 function status() { return { state, message, generation, token: session?.token }; }
+function isWeCom() { return typeof wx.qy?.login === 'function'; }
 function ready() {
   const wait = paused || pending;
   return wait ? wait.then(ready) : Promise.resolve();
@@ -79,7 +79,7 @@ async function ensureCurrent(round) {
   if (round !== generation) throw new Error('登录身份已变更，请重新进入。');
 }
 
-function verify(manual = false) {
+function verify() {
   if (pending) return pending;
   const round = generation;
   const previous = session;
@@ -87,45 +87,28 @@ function verify(manual = false) {
   message = '';
   shield(true);
   async function run() {
-    // When disabled, leave the original password token and all password flows untouched.
     if (!previous) {
       const flags = await exchange();
       if (round !== generation) return;
-      if (flags.enabled === false) {
-        state = 'legacy';
-        return;
-      }
+      if (flags.enabled === false) throw new Error(unavailable);
       if (flags.enabled !== true) throw new Error('无法获取登录配置，请稍后重试。');
       wx.removeStorageSync(legacyKey);
-      if (!manual && wx.getStorageSync(stoppedKey)) {
-        state = 'stopped';
-        return;
-      }
     }
     const code = await getCode();
     if (round !== generation) return;
     const next = await exchange(code, previous);
     if (round !== generation) return;
-    if (next.enabled === false) {
-      session = null;
-      state = 'legacy';
-      if (previous) {
-        generation++;
-        wx.reLaunch({ url: loginPage });
-      }
-      return;
-    }
+    if (next.enabled === false) throw new Error(unavailable);
     if (!next.token || !next.subject || !next.user?.role || !next.store_id || !next.auth_version) {
       throw new Error('登录信息不完整，请重新验证。');
     }
     const changed = previous && (previous.subject !== next.subject || previous.user.role !== next.user.role
       || previous.store_id !== next.store_id || previous.auth_version !== next.auth_version);
-    wx.removeStorageSync(stoppedKey);
     session = next;
     state = 'active';
     if (changed) {
-      generation++;
-      wx.reLaunch({ url: workbench });
+      stop();
+      wx.reLaunch({ url: loginPage });
     }
   }
   const task = run().catch(error => {
@@ -140,15 +123,13 @@ function verify(manual = false) {
   }).finally(() => {
     if (pending !== task) return;
     pending = null;
-    if (!hidden && round === generation && ['active', 'legacy'].includes(state)) shield(false);
+    if (!hidden && round === generation && state === 'active') shield(false);
   });
   pending = task;
   return task;
 }
 
 function foreground() {
-  const first = !started;
-  started = true;
   const resume = hidden;
   hidden = false;
   if (paused) {
@@ -156,7 +137,6 @@ function foreground() {
     wake();
     wake = null;
   }
-  if (first && typeof wx.qy?.login === 'function') return verify();
   if (resume && state === 'active') return verify();
   return ready();
 }
@@ -178,7 +158,7 @@ function waitForPage(page, resume) {
   page.ssoWait.then(() => {
     page.ssoWait = null;
     if (round !== generation || (typeof getCurrentPages === 'function' && !pages().includes(page))) return;
-    if (state === 'active' || state === 'legacy') {
+    if (state === 'active') {
       if (!hidden) page.setData({ ssoLocked: false });
       resume();
     } else wx.reLaunch({ url: loginPage });
@@ -192,9 +172,8 @@ function stop() {
   state = 'stopped';
   session = null;
   message = '';
-  wx.setStorageSync(stoppedKey, true);
   wx.removeStorageSync(legacyKey);
   shield(true);
 }
 
-module.exports = { foreground, background, status, ready, ensureCurrent, verify, stop, waitForPage, legacyKey, workbench, loginPage };
+module.exports = { foreground, background, status, isWeCom, ready, ensureCurrent, verify, stop, waitForPage, workbench, loginPage };

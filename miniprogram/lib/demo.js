@@ -41,6 +41,9 @@ function createDemo() {
       tags: customer.intents.map((name, id) => ({ id, name })),
       purchases: member ? [{ id: 1, item_name: '珍珠耳环', purchased_at: started, amount: 28000, store: store.name }] : [],
       services: member ? [{ id: 1, service: '珠宝养护', service_date: started, status: 'completed', store: store.name }] : [],
+      events: event.guests.filter(guest => guest.id === customer.id).map(guest => ({
+        id: guest.id, title: event.name, starts_at: event.starts_at, status: guest.status,
+      })),
       gifts: givings.filter(row => row.customer_id === customer.id).map(row => ({
         ...row, gift: giftTask().gift, task: giftTask().name,
       })),

@@ -1,14 +1,10 @@
 <view class="page">
-  <view class="actions">
-    <navigator class="button" url="/pages/service-tasks/index">预约办理</navigator>
-    <navigator class="button" url="/pages/service-tasks/index?mode=contact">到期联系</navigator>
-    <navigator wx:if="{{manager}}" class="button" url="/pages/service-tasks/index?mode=review">年度复核</navigator>
-  </view>
-  <view class="panel field">
-    <view class="section-head">
-      <view class="heading">{{team ? '团队任务' : manager ? '门店任务' : '我的任务'}}</view>
-      <button wx:if="{{manager}}" size="mini" class="button compact" data-filter="team" bindtap="change">{{team ? '全店' : '只看 SA'}}</button>
+  <view class="panel">
+    <view wx:if="{{manager}}" class="choices roles">
+      <button wx:for="{{roles}}" wx:key="key" size="mini" class="tab {{role === item.key ? 'active' : ''}}"
+        data-filter="role" data-value="{{item.key}}" bindtap="change">{{item.label}}</button>
     </view>
+    <view wx:else class="heading">我的任务</view>
     <view class="choices">
       <button size="mini" class="tab {{scope === 'day' ? 'active' : ''}}" data-filter="scope" data-value="day" bindtap="change">今日到期</button>
       <button size="mini" class="tab {{scope === 'open' ? 'active' : ''}}" data-filter="scope" data-value="open" bindtap="change">全部待办</button>
@@ -16,13 +12,13 @@
         <view class="tab">{{labels[kindIndex || 0]}} ▾</view>
       </picker>
     </view>
-    <view wx:if="{{summary}}" class="muted field">{{scope === 'day' ? date : '跨日期'}} · 共 {{summary.total}} 项</view>
-    <view class="choices" wx:if="{{summary}}">
+    <view wx:if="{{summary}}" class="muted">{{scope === 'day' ? date : '跨日期'}} · 共 {{summary.total}} 项</view>
+    <view class="choices states" wx:if="{{summary}}">
       <block wx:for="{{states}}" wx:key="key">
         <button wx:if="{{scope === 'day' || item.key !== 'completed'}}" size="mini" class="tab {{status === item.key ? 'active' : ''}}" data-filter="status" data-value="{{item.key}}" bindtap="change">{{item.label}} {{summary[item.key]}}</button>
       </block>
     </view>
-    <block wx:if="{{manager}}">
+    <block wx:if="{{manager && role !== 'manager'}}">
       <button wx:if="{{staff}}" size="mini" class="button compact field" data-filter="staff" bindtap="change">清除人员筛选</button>
       <view class="row" wx:for="{{groups}}" wx:key="staff_id">
         <view class="row-grow">{{item.name}}<view class="muted">完成 {{item.completed}} / {{item.total}} · 超期 {{item.overdue}} · 异常 {{item.failed}}</view></view>
@@ -30,18 +26,17 @@
       </view>
     </block>
   </view>
-  <button wx:if="{{taskKey}}" class="button compact field" data-filter="clear" bindtap="change">查看同日所有任务</button>
+  <button size="mini" wx:if="{{taskKey}}" class="button compact field" data-filter="clear" bindtap="change">查看同日所有任务</button>
   <view wx:if="{{appointment}}" class="feedback neutral" data-filter="clear" bindtap="change">预约 #{{appointment}} · 取消筛选</view>
   <view wx:if="{{message}}" class="feedback">{{message}}</view>
   <view wx:if="{{error && !editing}}" class="feedback error" bindtap="onShow">{{error}} 点此重试</view>
   <view wx:if="{{busy && !editing}}" class="feedback neutral">正在加载任务…</view>
-  <view wx:elif="{{!error && !rows.length}}" class="feedback neutral">{{appointment && more ? '当前页未找到该预约，请查看下一页。' : '当前条件下暂无任务。'}}</view>
+  <view wx:elif="{{!error && !hasRows}}" class="feedback neutral">{{appointment && more ? '当前页未找到该预约，请查看下一页。' : '当前条件下暂无任务。'}}</view>
   <view wx:for="{{rows}}" wx:key="key" class="panel">
     <view class="section-head"><text class="heading">{{item.action}}</text><text class="badge">{{item.state}}</text></view>
-    <view>{{item.title}} {{item.owner}}</view>
-    <view class="muted">{{item.detail}}</view>
+    <view>{{item.title}}　{{item.owner}}</view>
+    <view wx:if="{{item.detail}}" class="muted">{{item.detail}}<text wx:if="{{item.target.appointment_id}}"> · 预约 #{{item.target.appointment_id}}</text></view>
     <view class="muted">截止 {{item.date}}</view>
-    <view wx:if="{{item.target.appointment_id}}" class="muted">预约 #{{item.target.appointment_id}}</view>
     <view class="actions" wx:if="{{!editing}}">
       <button wx:if="{{item.canChat}}" class="button primary" disabled="{{!!openingCustomerId}}" loading="{{openingCustomerId === item.target.customer_id}}" data-customer-id="{{item.target.customer_id}}" data-customer-name="{{item.title}}" bindtap="openCustomerConversation">联系客户</button>
       <navigator wx:if="{{item.url}}" class="button" url="{{item.url}}">{{item.canChat ? '记录结果' : item.kind === 'phone' && !manager && item.status !== 'completed' ? '记录电话跟进' : '查看详情'}}</navigator>

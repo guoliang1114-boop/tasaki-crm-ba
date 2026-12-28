@@ -3,44 +3,53 @@ const { base } = require('../../lib/gift-tasks');
 const { eventDate, recordId } = require('../../lib/presentation');
 
 const { labels, ledgerRows } = require('../../lib/gift-ledger');
-const pageSize = 20;
+const { deliverable, operators, corrections } = require('../../lib/gift-manager');
+const pageSize = 4;
 
 Page({
-  data: { labels, busy: false, tab: '', rows: [], page: 1, editing: '', error: '', message: '' },
+  data: { labels, corrections, busy: false, tab: '', rows: [], page: 1, editing: '', error: '', message: '' },
   onLoad(query) {
     const id = recordId(query.id);
     if (id) this.path = base + id + '/';
+    if (query.tab === 'assign') {
+      this.customerRoute = true;
+      wx.switchTab({ url: '/pages/customers/index' });
+      return;
+    }
     this.setData({ tab: query.tab || '' });
     this.initialEdit = query.kind ? { kind: query.kind, id: recordId(query.case) } : null;
   },
   async onShow() {
-    if (!openWorkspace(this) || this.demoSession || this.data.busy || this.data.editing) return;
+    if (this.customerRoute || !openWorkspace(this) || this.demoSession || this.data.busy || this.data.editing) return;
     return this.load();
   },
   onPullDownRefresh() { return this.onShow().finally(() => wx.stopPullDownRefresh()); },
   async load() {
     if (!this.path) return this.setData({ error: '礼品任务编号无效。' });
-    this.setData({ busy: true, error: '', task: null, rows: [], page: 1 });
+    this.setData({ busy: true, error: '', options: null, task: null, rows: [], page: 1 });
     try {
       const task = await this.api(this.path);
       if (task.unshared == null) throw new Error('仅店长可管理本店赠礼。');
       const managed = !!task.selection;
-      const assign = task.state !== 'ended' && (task.selection === 'segment' || task.mode === 'segment');
-      const tabs = managed ? ['stock', 'log'] : [];
-      if (assign) tabs.push('assign');
+      const tabs = managed ? ['stock', 'movements', 'log'] : [];
       if (managed || task.state === 'active') tabs.push('sent');
       const tab = tabs.includes(this.data.tab) ? this.data.tab : tabs[0];
       const { givings, ...summary } = task;
+      summary.available = deliverable(task);
       this.sent = givings.filter(r => r.delivered_at && !r.pending).map(r => ({
-        id: r.id, name: r.customer_name, customer: r.customer_id, actor: r.staff, date: eventDate(r.delivered_at),
+        id: r.id, name: r.customer_name, customer: r.customer_id, actor: '未记录', date: eventDate(r.delivered_at),
         choices: managed ? ['undo', 'correct', 'wrong'] : ['undo'],
       }));
-      this.setData({ task: summary, tabs, tab: tab || '', pendingOnly: false });
+      this.setData({ task: summary, tabs, tab: tab || '' });
       await this.loadTab();
       if (this.initialEdit) {
         const { kind, id } = this.initialEdit;
         this.initialEdit = null;
         const index = id ? this.entries.findIndex(row => row.id === id) : -1;
+        if (id && index < 0) {
+          this.setData({ message: '记录已更新，请核对后再操作。' });
+          return;
+        }
         if (index >= 0) this.render(Math.floor(index / pageSize) + 1);
         this.setData({ busy: false });
         this.edit({ currentTarget: { dataset: { kind, id } } });
@@ -51,41 +60,51 @@ Page({
   async loadTab() {
     const { tab, task } = this.data;
     this.entries = [];
-    this.setData({ rows: [], page: 1, more: false, stock: null, staff: [], pendingOnly: false });
-    if (tab === 'assign') {
-      const [people, quotas] = await Promise.all([this.api(this.path + 'unassigned/'), this.api(this.path + 'allocations/')]);
-      this.setData({ staff: quotas.staff.filter(r => r.working) });
-      this.entries = people.customers;
-    } else if (tab === 'sent') {
-      this.entries = this.sent;
-    } else if (tab === 'log' || tab === 'stock') {
-      const ledger = await this.api(this.path + 'stock/');
+    this.setData({ rows: [], page: 1, more: false, stock: null });
+    wx.setNavigationBarTitle?.({ title: labels[tab] || '门店管理' });
+    const ledger = task.selection ? await this.api(this.path + 'stock/') : { actions: [], stores: [] };
+    const movements = ['receipt', 'adjust'];
+    const rows = ledgerRows(ledger.actions, task.state === 'active');
+    const cases = rows.filter(row => row.kind === 'wrong');
+    if (tab === 'sent') {
+      const actors = operators(ledger.actions);
+      this.entries = this.sent.map(row => ({ ...row, actor: actors.get(row.id) || '未记录' }));
+      this.setData({ hasCases: cases.length > 0 });
+    } else if (tab === 'log') {
+      this.entries = cases;
+    } else if (tab === 'movements') {
+      this.entries = rows.filter(row => movements.includes(row.kind));
+    } else if (tab === 'stock') {
       this.setData({ stock: ledger.stores[0] || null });
-      this.entries = ledgerRows(ledger.actions, task.state === 'active');
     }
-    this.render(1);
+    this.render(Math.min(this.returnPage || 1, Math.max(1, Math.ceil(this.entries.length / pageSize))));
+    this.returnPage = null;
   },
-  async switchTab(e) {
-    const { tab } = e.currentTarget.dataset;
-    if (this.data.busy || this.data.editing || !this.data.tabs.includes(tab)) return;
-    this.setData({ tab, error: '', message: '', busy: true });
-    try { await this.loadTab(); }
-    catch (err) { this.setData({ error: err.message }); }
-    finally { this.setData({ busy: false }); }
+  openOptions(e) {
+    const row = this.data.rows.find(item => item.id === Number(e.currentTarget.dataset.id));
+    this.setData({ options: row || null });
   },
+  closeOptions() { this.setData({ options: null }); },
   render(page) {
-    const entries = this.data.pendingOnly ? this.entries.filter(r => r.choices.length) : this.entries;
+    const entries = this.entries;
     this.setData({ page, rows: entries.slice((page - 1) * pageSize, page * pageSize), more: page * pageSize < entries.length });
   },
   turn(e) { this.render(Math.max(1, this.data.page + Number(e.currentTarget.dataset.step))); },
-  pending() { this.setData({ pendingOnly: !this.data.pendingOnly }); this.render(1); },
+  cancelEdit() {
+    if (this.data.busy) return;
+    const options = this.data.tab === 'sent' ? this.data.selected : null;
+    wx.disableAlertBeforeUnload?.();
+    this.setData({ editing: '', options, selected: null, error: '' });
+  },
   edit(e) {
     if (this.data.busy) return;
     const { kind, id } = e.currentTarget.dataset;
     const row = this.data.rows.find(r => r.id === Number(id));
     if (kind && !row?.choices?.includes(kind) && !(this.data.tab === 'stock' && this.data.stock &&
         (kind === 'adjust' || (kind === 'receipt' && this.data.task.state !== 'ended')))) return;
-    this.setData({ editing: kind || '', selected: row || null, error: '', message: '', matches: [], target: null, keyword: '' });
+    if (kind) wx.enableAlertBeforeUnload?.({ message: '当前表单尚未提交，确定离开？' });
+    else wx.disableAlertBeforeUnload?.();
+    this.setData({ options: null, editing: kind || '', selected: row || null, error: '', message: '', matches: [], target: null, keyword: '' });
   },
   keyword(e) { this.setData({ keyword: e.detail.value, target: null, matches: [] }); },
   async search() {
@@ -102,12 +121,6 @@ Page({
   select(e) {
     if (this.data.busy) return;
     this.setData({ target: this.data.matches.find(r => r.id === Number(e.currentTarget.dataset.id)) || null });
-  },
-  assign(e) {
-    const row = this.data.rows.find(r => r.id === Number(e.currentTarget.dataset.id));
-    const staff = this.data.staff[Number(e.detail.value)];
-    if (this.data.tab !== 'assign' || !row || !staff) return;
-    return this.write('unassigned/', { customer_id: row.id, staff_id: staff.id }, '确认变更客户归属', row.name + ' → ' + staff.name);
   },
   submit(e) {
     const form = e.detail.value;
@@ -129,9 +142,9 @@ Page({
     if (!selected?.choices.includes(kind)) return;
     const prefix = 'givings/' + selected.id + '/';
     if (!task.selection && kind === 'undo') {
-      return this.write(prefix + 'undo/', {}, labels[kind], selected.name + ' · 确认撤销已送出？');
+      return this.write(prefix + 'undo/', {}, labels[kind], selected.name + ' · 确认撤销误登记？');
     }
-    if (!reason) return invalid('请填写原因或审批意见。');
+    if (!reason) return invalid('请填写处理原因。');
     if ((kind === 'undo' || kind === 'return') && !form.checked) return invalid('请先确认实物已在店内。');
     if (kind === 'correct' && !target) return invalid('请搜索并选择实际收礼人。');
     if (this.data.tab === 'log') {
@@ -151,9 +164,12 @@ Page({
     try {
       if (!(await wx.showModal({ title, content })).confirm) return;
       const result = await this.api(this.path + path, { data });
-      this.setData({ editing: '', message: result?.state === 'pending' ? '已提交复核，原记录已锁定。' : title + '已完成。' });
+      wx.disableAlertBeforeUnload?.();
+      this.returnPage = this.data.page;
+      this.setData({ editing: '', message: result?.state === 'pending' ? '已提交总部审批。' : title + '已完成。' });
       await this.load();
-    } catch (e) { this.setData({ error: e.message }); }
-    finally { this.setData({ busy: false }); }
+    } catch (e) {
+      this.setData({ error: e.code === 'insufficient_stock' ? '门店可用库存不足，请核对到货与库存。' : e.message });
+    } finally { this.setData({ busy: false }); }
   },
 });

@@ -2,7 +2,6 @@
 @import "../../styles/review-controls.wxss";
 .profile-hero .title { font-size: 29rpx; }
 .profile-hero .row-main { align-items: center; }
-.profile-hero .send-row { border-top: 2rpx solid var(--line); padding: 27rpx 0 0; margin-top: 30rpx; min-height: 0; }
 .profile-content .line-tabs-inner { padding: 0 28rpx; }
 .profile-body { margin-top: 22rpx; }
 .customer-actions { display: flex; gap: 16rpx; }

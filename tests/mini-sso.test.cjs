@@ -14,7 +14,7 @@ function runtime(storage = new Map()) {
     getStorageSync: key => storage.get(key),
     setStorageSync: (key, value) => storage.set(key, value),
     removeStorageSync: key => storage.delete(key),
-    reLaunch: nav, switchTab: nav, redirectTo: nav, showToast() {},
+    reLaunch: nav, switchTab: nav, redirectTo: nav, navigateTo: nav, showToast() {},
     qy: { login({ success }) { success({ code: 'once-' + ++env.codes }); } },
     request(options) {
       const { url, method, data, success, header } = options;
@@ -32,6 +32,7 @@ function runtime(storage = new Map()) {
         return reply(result);
       }
       if (env.handle) return env.handle(api, options, reply);
+      if (api === 'ba/mini/auth/login/') return reply({ token: 'password-session' });
       if (api.endsWith('/logout/')) return reply(null, 204);
       reply({ ok: true });
     },
@@ -53,35 +54,75 @@ function runtime(storage = new Map()) {
     pages.push(item);
     return item;
   }
-  return Object.assign(env, { wx, page, app: load(path.join(root, 'app')), crm: load(path.join(root, 'lib/crm')) });
+  function enter() {
+    const login = page('login');
+    login.changeConsent({ detail: { value: ['accepted'] } });
+    return login.retry();
+  }
+  return Object.assign(env, { wx, page, enter, sso: load(path.join(root, 'lib/sso')), app: load(path.join(root, 'app')), crm: load(path.join(root, 'lib/crm')) });
 }
 
-test('开关关闭或普通微信沿用原密码会话，不调用企微取码', async () => {
-  for (const wecom of [true, false]) {
+test('首次打开默认不勾选，旧密码会话无法登录，阅读协议期间不调用企微', async () => {
+  const env = runtime(new Map([['tasaki.ba.session', 'old-password']]));
+  const login = env.page('login');
+  await Promise.all([env.app.onShow(), login.onLoad()]);
+  await login.retry();
+  login.changeConsent({ detail: { value: ['accepted'] } });
+  login.changeConsent({ detail: { value: [] } });
+  await login.retry();
+  assert.equal(login.data.agreed, false);
+  assert.equal(env.crm.getToken(), '');
+  assert.deepEqual(env.calls, []);
+  assert.deepEqual(env.routes, []);
+});
+
+test('企微未开通时可进入体验，不回退到旧密码会话', async () => {
+  for (const mode of [404, 503]) {
     const env = runtime(new Map([['tasaki.ba.session', 'old-password']]));
-    env.enabled = false;
-    if (!wecom) delete env.wx.qy;
-    await Promise.all([env.app.onShow(), env.page('login').onLoad()]);
+    env.discoveryStatus = mode;
+    await env.enter();
+    assert.equal(env.crm.getToken(), '');
     assert.equal(env.codes, 0);
-    assert.equal(env.crm.getToken(), 'old-password');
-    assert.equal(env.calls.at(-1).header.Authorization, 'Bearer old-password');
+    assert.deepEqual(env.routes, []);
+    env.page('login').startDemo();
+    assert.equal(env.crm.isDemo(), true);
     assert.equal(env.routes.at(-1), '/pages/workbench/index');
   }
 });
 
-test('仅旧服务缺少开关接口时兼容原登录，服务异常不使用缓存凭证', async () => {
-  for (const status of [404, 503]) {
-    const env = runtime(new Map([['tasaki.ba.session', 'old-password']]));
-    env.discoveryStatus = status;
-    await env.app.onShow();
-    assert.equal(env.crm.getToken(), status === 404 ? 'old-password' : '');
-    assert.equal(env.codes, 0);
-  }
+test('普通微信员工登录跳转账号密码页，主动同意后才发送登录请求', async () => {
+  const env = runtime(new Map([['tasaki.ba.session', 'old-password']]));
+  delete env.wx.qy;
+  const home = env.page('login');
+  await home.onLoad();
+  await home.retry();
+  assert.equal(env.routes.at(-1), '/pages/employee-login/index');
+  assert.equal(env.crm.getToken(), '');
+  const employee = env.page('employee-login');
+  employee.onLoad();
+  const event = { detail: { value: { username: 'test', password: 'test' } } };
+  await employee.login(event);
+  assert.deepEqual(env.calls, []);
+  employee.changeConsent({ detail: { value: ['accepted'] } });
+  await employee.login(event);
+  assert.equal(env.calls[0].api, 'ba/mini/auth/login/');
+  assert.equal(env.crm.getToken(), 'password-session');
+  assert.equal(env.routes.at(-1), '/pages/workbench/index');
+  await env.crm.api('dashboard/');
+  assert.equal(env.calls.at(-1).header.Authorization, 'Bearer password-session');
+});
+
+test('企微直达账号密码页会返回首页单点入口', async () => {
+  const env = runtime();
+  const employee = env.page('employee-login');
+  employee.onLoad({ from: 'material-toolbar' });
+  assert.equal(env.routes.at(-1), '/pages/login/index?from=material-toolbar');
+  assert.deepEqual(env.calls, []);
 });
 
 test('后台期间暂停读写，切换员工后丢弃之前的请求', async () => {
   const env = runtime();
-  await env.app.onShow();
+  await env.enter();
   env.app.onHide();
   const writes = env.crm.api('customers/', { data: { name: 'A' } });
   await tick();
@@ -94,7 +135,7 @@ test('后台期间暂停读写，切换员工后丢弃之前的请求', async ()
 
 test('企微冷启动不依赖聊天能力，只交换一次，令牌不落盘', async () => {
   const env = runtime(new Map([['tasaki.ba.session', 'old-password']]));
-  await Promise.all([env.app.onShow(), env.page('login').onLoad(), env.app.onShow()]);
+  await Promise.all([env.app.onShow(), env.enter(), env.app.onShow()]);
   assert.equal(env.codes, 1);
   assert.equal(env.exchanges, 1);
   assert.equal(env.storage.size, 0);
@@ -106,7 +147,7 @@ test('企微冷启动不依赖聊天能力，只交换一次，令牌不落盘',
 test('业务页面直达等待验证再加载，保留 onLoad 参数和同步拦截语义', async () => {
   const env = runtime();
   env.defer = true;
-  const ready = env.app.onShow();
+  const ready = env.sso.verify();
   const page = env.page('new-customer');
   page.onLoad();
   await tick();
@@ -128,7 +169,7 @@ test('企微聊天工具栏直达素材库先验证员工，再独立取码核�
     if (api.endsWith('/chat/')) return reply({ id: 1, name: '客户' });
     return reply({ materials: [], count: 0, page: 1 });
   };
-  const ready = env.app.onShow();
+  const ready = env.sso.verify();
   env.page('materials').onLoad({ entry: 'toolbar' });
   await ready;
   await tick();
@@ -139,10 +180,25 @@ test('企微聊天工具栏直达素材库先验证员工，再独立取码核�
   assert.equal(chat.header.Authorization, 'Bearer ba_1');
 });
 
+test('冷启动从企微工具栏进入素材库时先阅读协议，同意登录后回到素材库', async () => {
+  const env = runtime();
+  await env.app.onShow();
+  env.page('materials').onLoad({ entry: 'toolbar' });
+  assert.equal(env.routes.at(-1), '/pages/login/index?from=material-toolbar');
+  const login = env.page('login');
+  await login.onLoad({ from: 'material-toolbar' });
+  await login.retry();
+  assert.equal(env.exchanges, 0);
+  login.changeConsent({ detail: { value: ['accepted'] } });
+  await login.retry();
+  assert.equal(env.exchanges, 1);
+  assert.equal(env.routes.at(-1), '/pages/materials/index?entry=toolbar');
+});
+
 test('切换员工或权限变化时旧页面、迟到响应和待提交数据隔离', async () => {
   for (const field of ['staff', 'version']) {
     const env = runtime();
-    await env.app.onShow();
+    await env.enter();
     const page = env.page('new-customer');
     page.onLoad();
     let finish;
@@ -153,7 +209,7 @@ test('切换员工或权限变化时旧页面、迟到响应和待提交数据�
     assert.equal(page.data.ssoLocked, true);
     env[field]++;
     await env.app.onShow();
-    assert.equal(env.routes.at(-1), '/pages/workbench/index');
+    assert.equal(env.routes.at(-1), '/pages/login/index');
     assert.equal(page.data.ssoLocked, true);
     finish({ private: true });
     await assert.rejects(old, /变更/);
@@ -164,7 +220,7 @@ test('切换员工或权限变化时旧页面、迟到响应和待提交数据�
 
 test('并发 401 共享一次验证，只重试读取，赠礼不重放', async () => {
   const env = runtime();
-  await env.app.onShow();
+  await env.enter();
   env.handle = (api, { header }, reply) => header.Authorization === 'Bearer ba_1'
     ? reply({ code: 'ba_login_required' }, 401) : reply({ ok: true });
   const results = await Promise.allSettled([env.crm.api('dashboard/'), env.crm.api('my-store/'),
@@ -181,10 +237,10 @@ test('未核准、企业不符、停用及上游故障不回退缓存，手动�
   for (const denied of ['wecom_staff_unlinked', 'wecom_corp_mismatch', 'ba_access_denied', 'wecom_unavailable']) {
     const env = runtime(new Map([['tasaki.ba.session', 'old-password']]));
     env.denied = denied;
-    await env.app.onShow();
     const page = env.page('login');
     await page.onLoad();
-    assert.equal(page.data.wecom, true);
+    page.changeConsent({ detail: { value: ['accepted'] } });
+    await page.retry();
     assert.match(page.data.error, /r-1/);
     assert.equal(env.crm.getToken(), '');
     assert.deepEqual(env.routes, []);
@@ -197,7 +253,7 @@ test('未核准、企业不符、停用及上游故障不回退缓存，手动�
 
 test('主动退出使并发验证失效，断网和冷启动后也需主动进入', async () => {
   const env = runtime();
-  await env.app.onShow();
+  await env.enter();
   env.app.onHide();
   env.defer = true;
   const check = env.app.onShow();
@@ -212,7 +268,10 @@ test('主动退出使并发验证失效，断网和冷启动后也需主动进�
   const page = next.page('login');
   await page.onLoad();
   assert.equal(next.codes, 0);
-  assert.equal(page.data.wecom, true);
+  assert.equal(page.data.agreed, false);
+  await page.retry();
+  assert.equal(next.codes, 0);
+  page.changeConsent({ detail: { value: ['accepted'] } });
   await page.retry();
   assert.equal(next.codes, 1);
   assert.equal(next.storage.size, 0);

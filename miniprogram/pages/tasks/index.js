@@ -7,7 +7,8 @@ const confirmations = { confirmed: '确认到店', unreachable: '未接通', cha
 Page({
   openCustomerConversation,
   data: {
-    scope: 'day', status: '', kind: '', page: 1, rows: [], groups: [], busy: false, message: '', error: '',
+    role: '', roles: [{ key: '', label: '全部任务' }, { key: 'manager', label: '店长任务' }, { key: 'advisor', label: 'SA 任务' }],
+    scope: 'day', status: '', kind: '', page: 1, rows: [], hasRows: false, groups: [], busy: false, message: '', error: '',
     labels: ['全部类型'], states: Object.entries(statuses).map(([key,label]) => ({ key, label })),
     options: Object.entries(confirmations).map(([key,label]) => ({ key, label })),
   },
@@ -20,7 +21,7 @@ Page({
       scope: query.scope === 'open' ? 'open' : 'day',
       kind: Object.keys(kinds).includes(query.kind) ? query.kind : '',
       taskKey,
-      team: query.role === 'advisor', appointment: recordId(query.appointment),
+      role: ['advisor', 'manager'].includes(query.role) ? query.role : '', appointment: recordId(query.appointment),
     });
   },
   async onShow() {
@@ -30,31 +31,37 @@ Page({
       const { user } = await this.api('ba/mini/auth/session/');
       const manager = user.role === 'manager';
       this.manager = manager;
-      this.setKinds(manager && this.data.team, manager && this.data.staff);
-      this.setData({ manager, team: manager && this.data.team, staff: manager ? this.data.staff || 0 : 0,
+      const role = manager ? this.data.role : '';
+      const staff = manager && role !== 'manager' ? this.data.staff || 0 : 0;
+      this.setKinds(role, staff);
+      this.setData({ manager, role, staff,
         kind: this.keys.includes(this.data.kind) ? this.data.kind : '' });
       await this.load();
-    } catch (e) { this.setData({ error: e.message, rows: [], groups: [], summary: null, busy: false }); }
+    } catch (e) { this.setData({ error: e.message, rows: [], hasRows: false, groups: [], summary: null, busy: false }); }
   },
   onPullDownRefresh() { return this.onShow().finally(() => wx.stopPullDownRefresh()); },
-  setKinds(team, staff) {
-    const all = this.manager && !team && !staff;
-    this.keys = ['', ...Object.keys(kinds).filter(k => all || !managerKinds.includes(k))];
+  setKinds(role, staff) {
+    const scope = !this.manager || staff ? 'advisor' : role;
+    this.keys = ['', ...Object.keys(kinds).filter(k => !scope || managerKinds.includes(k) === (scope === 'manager'))];
     this.setData({ labels: this.keys.map(k => kinds[k] || '全部类型') });
   },
   async load() {
-    const { scope, status, kind, page, team, staff, manager, appointment, taskKey } = this.data;
-    this.setData({ busy: true, error: '', editing: '', rows: [], groups: [], summary: null, more: false, kindIndex: this.keys.indexOf(kind) });
+    const { scope, status, kind, page, role, staff, manager, appointment, taskKey } = this.data;
+    this.setData({ busy: true, error: '', editing: '', rows: [], hasRows: false, groups: [], summary: null, more: false, kindIndex: this.keys.indexOf(kind) });
     try {
       const result = await board(this.api, { scope, status, kind, page, page_size: 20,
-        date: scope === 'day' && this.requestedDate, task_key: taskKey, role: team && 'advisor', staff_id: staff });
+        date: scope === 'day' && this.requestedDate, task_key: taskKey, role, staff_id: staff, appointment_id: appointment });
       this.mini = result.mini;
+      if (page > 1 && result.count <= (page - 1) * result.page_size) {
+        this.setData({ page: Math.max(1, Math.ceil(result.count / result.page_size)) });
+        return await this.load();
+      }
       const groups = result.groups || [];
       const people = {};
       for (const group of groups) people[group.staff_id] = group.name;
       const rows = result.results.filter(row => !appointment || row.target?.appointment_id === appointment)
         .map(row => taskRow(row, manager, people));
-      this.setData({ rows, summary: result.summary, groups, count: result.count,
+      this.setData({ rows, hasRows: rows.length > 0, summary: result.summary, groups, count: result.count,
         date: result.date || '', more: page * result.page_size < result.count });
     } catch (e) { this.setData({ error: e.message }); }
     finally { this.setData({ busy: false }); }
@@ -75,8 +82,8 @@ Page({
     if (filter === 'kind') next.kind = this.keys[event.detail.value];
     if (filter === 'page') next.page = Math.max(1, this.data.page + Number(value));
     if (filter === 'staff') Object.assign(next, { staff: recordId(value) || 0, kind: '' });
-    if (filter === 'team') Object.assign(next, { team: !this.data.team, staff: 0, kind: '' });
-    if (filter === 'staff' || filter === 'team') this.setKinds(next.team ?? this.data.team, next.staff);
+    if (filter === 'role') Object.assign(next, { role: value || '', staff: 0, kind: '' });
+    if (filter === 'staff' || filter === 'role') this.setKinds(next.role ?? this.data.role, next.staff);
     this.setData(next);
     return this.load();
   },

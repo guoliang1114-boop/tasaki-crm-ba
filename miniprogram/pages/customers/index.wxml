@@ -1,23 +1,25 @@
 <view wx:if="{{demo}}" class="demo-banner">体验模式 · 仅显示虚构资料</view>
 <view class="page">
-<view class="panel customer-heading">
+<view class="panel customer-heading {{demo ? '' : 'has-registration'}}">
   <view class="section-head">
     <view class="title">我的客户</view>
   </view>
-  <view class="actions field" wx:if="{{!demo}}">
-    <navigator class="button primary" url="/pages/assisted-registration/index">代客注册</navigator>
-    <navigator class="button" url="/pages/assisted-registration/index?records=1">注册记录</navigator>
-  </view>
-  <view class="search-field">
-    <view class="search-icon" aria-hidden="true"></view>
-    <input class="search-input" aria-label="搜索客户" placeholder="姓名 / 手机号后四位" value="{{term}}" bindinput="search" maxlength="120" confirm-type="search" />
-  </view>
-  <view wx:if="{{!demo}}" class="section-head scan-member">
-    <text class="muted">{{scope ? (scope==='store' ? '本店客户 · ' : '名下客户 · ') : ''}}会员码</text>
-    <button size="mini" class="text-link list-refresh" bindtap="scanMember">扫码查找</button>
+  <view class="customer-search-row">
+    <view class="search-field">
+      <view class="search-icon" aria-hidden="true"></view>
+      <input class="search-input" aria-label="搜索客户" placeholder="姓名 / 手机号后四位" value="{{term}}" bindinput="search" maxlength="120" confirm-type="search" />
+    </view>
+    <button wx:if="{{!demo}}" size="mini" class="button compact scan-button" bindtap="scanMember">
+      <image class="scan-icon" src="/assets/navigation/scan.png" mode="aspectFit" aria-hidden="true" />
+      <text>扫会员码</text>
+    </button>
   </view>
   <view class="choices filter-tabs">
     <button wx:for="{{tabs}}" wx:key="id" size="mini" class="tab {{filter === item.id ? 'active' : ''}}" bindtap="pickFilter" data-id="{{item.id}}" aria-pressed="{{filter === item.id}}">{{item.label}}</button>
+  </view>
+  <view wx:if="{{!demo}}" class="registration-footer">
+    <navigator class="registration-start" url="/pages/assisted-registration/index"><text class="registration-mark" aria-hidden="true">＋</text>代客注册</navigator>
+    <navigator class="text-link" url="/pages/assisted-registration/index?records=1">注册记录<text class="text-link registration-mark" aria-hidden="true">›</text></navigator>
   </view>
 </view>
 <view class="panel customer-list">

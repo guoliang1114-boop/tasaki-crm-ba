@@ -20,10 +20,6 @@
     <view class="stat"><view class="metric">{{invitationSummary ? invitationSummary.responded + '/' + invitationSummary.total : '—'}}</view><text class="muted stat-label">邀约已回执</text></view>
   </view>
   <view class="panel shortcuts">
-    <navigator class="shortcut" url="/pages/new-customer/index">
-      <image class="shortcut-icon" src="/assets/navigation/new-customer.png" mode="aspectFit" />
-      <text>新客建档</text>
-    </navigator>
     <navigator class="shortcut" open-type="switchTab" url="/pages/events/index">
       <image class="shortcut-icon" src="/assets/navigation/scan.png" mode="aspectFit" />
       <text>{{demo ? '体验签到' : '扫码签到'}}</text>
@@ -32,9 +28,9 @@
       <image class="shortcut-icon" src="/assets/navigation/materials.png" mode="aspectFit" />
       <text>素材库</text>
     </navigator>
-    <navigator class="shortcut" open-type="switchTab" url="/pages/account/index">
-      <image class="shortcut-icon" src="/assets/navigation/account-active.png" mode="aspectFit" />
-      <text>我的门店</text>
+    <navigator class="shortcut" url="/pages/service-tasks/index">
+      <image class="shortcut-icon" src="/assets/navigation/appointments.svg" mode="aspectFit" />
+      <text>预约管理</text>
     </navigator>
   </view>
   <view class="panel today-panel" wx:if="{{!demo}}">
@@ -42,32 +38,22 @@
       <text class="heading">今日到期</text><text class="text-link">任务中心 ›</text>
     </navigator>
     <block wx:if="{{summary}}">
-      <view class="today-list" wx:if="{{todayTasks.length}}">
+      <view class="today-list" wx:if="{{hasTodayTasks}}">
         <view wx:for="{{todayTasks}}" wx:key="key">
-          <view wx:if="{{item.canChat}}" class="row today-row">
-            <button class="row-grow today-chat" disabled="{{!!openingCustomerId}}" loading="{{openingCustomerId === item.customerId}}" data-customer-id="{{item.customerId}}" data-customer-name="{{item.customerName}}" bindtap="openCustomerConversation">
-              <view class="row-title">{{item.action}}</view>
-              <view class="muted row-meta">{{item.meta}}</view>
-            </button>
-            <view class="today-contact-actions">
-              <text class="badge {{item.status === 'overdue' ? 'today-alert' : ''}}">{{item.state}}</text>
-              <navigator class="text-link" url="{{item.url}}">记录结果 ›</navigator>
-            </view>
-          </view>
-          <navigator wx:else class="row today-row" url="{{item.url}}">
+          <navigator class="row today-row" url="{{item.url}}">
             <view class="row-grow">
               <view class="row-title">{{item.action}}</view>
               <view class="muted row-meta">{{item.meta}}</view>
             </view>
-            <text class="badge {{item.status === 'failed' || item.status === 'overdue' ? 'today-alert' : ''}}">{{item.state}}</text>
-            <text class="today-chevron">›</text>
+            <text class="badge">{{item.state}}</text>
+            <text class="text-link today-chevron">›</text>
           </navigator>
         </view>
       </view>
       <navigator wx:if="{{remainingTodayTasks}}" class="text-link today-more" url="/pages/tasks/index">
         还有 {{remainingTodayTasks}} 项待处理，查看今日任务 ›
       </navigator>
-      <view wx:if="{{!todayTasks.length && !remainingTodayTasks}}" class="muted">
+      <view wx:if="{{!hasTodayTasks && !remainingTodayTasks}}" class="muted">
         {{summary.completed ? '今日到期任务已全部处理' : '今天没有到期任务'}}
       </view>
     </block>
@@ -75,15 +61,5 @@
     <view wx:else class="muted">正在加载今日任务…</view>
   </view>
   <view wx:if="{{noticeError}}" class="feedback error" bindtap="loadNotices">{{noticeError}} 点此重试通知</view>
-  <view wx:if="{{recent.length}}" class="panel">
-    <view class="heading">邀约进度</view>
-    <button class="progress-entry" wx:for="{{recent}}" wx:key="id" data-id="{{item.id}}" bindtap="openInvitationProgress">
-      <view class="section-head">
-        <view class="row-title">{{item.title}}</view><text class="text-link">回执 {{item.responded}} / {{item.count}} ›</text>
-      </view>
-      <view class="progress-track"><view class="progress-fill" style="width: {{item.percent}}%;"></view></view>
-      <view class="muted progress-date">{{item.date}}</view>
-    </button>
-  </view>
 </view>
 <view wx:if="{{ssoLocked}}" class="sso-shield">正在验证企业微信身份…</view>

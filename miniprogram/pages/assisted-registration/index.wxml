@@ -19,7 +19,7 @@
       <view class="muted field">请核对手机号。顾客本人确认后才会入会，邀请两小时内有效。</view>
       <button class="button primary field" disabled="{{busy || !name}}" bindtap="create">生成注册邀请</button>
     </block>
-    <navigator class="button field" wx:if="{{customerId}}" url="/pages/customer/index?id={{customerId}}">查看客户详情</navigator>
+    <navigator class="button primary detail-link" wx:if="{{customerId}}" url="/pages/customer/index?id={{customerId}}">查看客户详情</navigator>
     <button class="button field" disabled="{{busy}}" bindtap="restart">重新发起</button>
   </view>
   <view class="panel" wx:if="{{stage === 'invite'}}">
@@ -34,7 +34,7 @@
       <button class="button field" bindtap="reload">刷新结果</button>
       <button class="button field" data-id="{{record.id}}" bindtap="revoke">撤销邀请</button>
     </block>
-    <navigator wx:if="{{record.customer_id}}" class="button field" url="/pages/customer/index?id={{record.customer_id}}">查看客户详情</navigator>
+    <navigator wx:if="{{record.customer_id}}" class="button primary detail-link" url="/pages/customer/index?id={{record.customer_id}}">查看客户详情</navigator>
     <button wx:if="{{records}}" class="button field" bindtap="backList">返回记录</button>
     <button wx:elif="{{record.status !== 'pending'}}" class="button field" bindtap="restart">重新发起</button>
   </view>
@@ -47,7 +47,7 @@
         <button class="button" data-id="{{item.id}}" bindtap="showCode">查看邀请</button>
         <button class="button" data-id="{{item.id}}" bindtap="revoke">撤销</button>
       </view>
-      <navigator class="button field" wx:elif="{{item.customer_id}}" url="/pages/customer/index?id={{item.customer_id}}">查看客户详情</navigator>
+      <navigator class="button primary detail-link" wx:elif="{{item.customer_id}}" url="/pages/customer/index?id={{item.customer_id}}">查看客户详情</navigator>
       <button wx:elif="{{item.status !== 'completed'}}" class="button field" bindtap="restart">重新发起</button>
     </view>
     <view class="actions" wx:if="{{pages > 1}}">
