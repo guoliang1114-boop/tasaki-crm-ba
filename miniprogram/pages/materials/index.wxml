@@ -61,9 +61,10 @@
     </view>
     <view wx:if="{{multi}}" class="dock">
       <view class="muted row-meta" aria-live="polite">已选 {{selectedCount}} 位<text wx:if="{{selectedCount > 1 && unlinkedCount}}"> · 未关联 {{unlinkedCount}} 位，群发时跳过</text></view>
-      <button class="button primary" bindtap="confirmSelection" disabled="{{!selectedCount || (selectedCount > 1 && selectedCount === unlinkedCount)}}">{{selectedCount > 1 ? '确认群发' : '下一步'}}</button>
+      <button class="button primary" bindtap="confirmSelection" disabled="{{!selectedCount || (selectedCount > 1 && (shareUnknown || selectedCount === unlinkedCount))}}">{{selectedCount > 1 ? '确认群发' : '下一步'}}</button>
     </view>
   </block>
+  <view wx:if="{{shareUnknown && !review}}" class="feedback neutral">上次群发结果待确认，请先查看企微群发记录。</view>
 </view>
 
 <block wx:else>
@@ -140,12 +141,12 @@
         <view class="row-meta">跳过 {{plan.skipped.length}} 位</view>
         <view wx:for="{{plan.skipped}}" wx:key="id" class="muted row-meta">{{item.name}} {{item.phone}} · {{item.reasonLabel}}</view>
       </block>
-      <view wx:if="{{plan.eligible.length}}" class="muted row-meta">创建群发任务后，请在企业微信确认发送。</view>
+      <view wx:if="{{plan.eligible.length}}" class="muted row-meta">请在企微核对名单并确认发送，结果请查看企微群发记录。</view>
     </block>
     <view wx:if="{{broadcastError}}" class="feedback error broadcast-error">{{broadcastError}}</view>
     <view class="actions">
       <button class="button" disabled="{{planning || submitting}}" bindtap="closeBroadcastReview">取消</button>
-      <button wx:if="{{plan}}" class="button primary" loading="{{submitting}}" disabled="{{!plan.eligible.length || submitting}}" bindtap="submitBroadcast">{{broadcastError ? '重试提交' : '创建群发任务'}}</button>
+      <button wx:if="{{plan}}" class="button primary" loading="{{submitting}}" disabled="{{shareUnknown || !plan.eligible.length || submitting}}" bindtap="submitBroadcast">去企微确认发送</button>
       <button wx:elif="{{!planning}}" class="button primary" bindtap="loadBroadcastPlan">重新核对</button>
     </view>
   </view>

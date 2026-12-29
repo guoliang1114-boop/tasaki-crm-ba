@@ -2201,6 +2201,7 @@ async function sharingRuntime() {
     }
     if (url.endsWith('/chat/') || url.endsWith('/customers/8/')) return ok(customer);
     if (url.endsWith('/auth/wecom/')) return ok({ external_user_id: state.external });
+    if (url.includes('/materials/recipients/?')) return ok({ results: [customer], count: 1, page: 1, pages: 1 });
     if (url.includes('/materials/?')) return ok({ materials: [item], count: 1, page: 1, pages: 1 });
     if (url.endsWith('/materials/3/')) return state.off ? success({statusCode:404,data:{code:'material_inactive'}}) : ok({ ...item });
     throw Error(url);
@@ -2231,8 +2232,8 @@ test('工作台素材从 CRM 客户列表选人，查看收件人后才发起企
   assert.deepEqual([...state.copies, ...state.chats, ...state.records], []);
 });
 
-test('素材群发多选保留筛选前勾选，跳过未关联好友，体验模式只更新模拟次数', async () => {
-  const { page, wx, requests, effects } = runtime();
+test('素材群发多选保留搜索前勾选，跳过未关联好友，体验模式不拉起企微或创建任务', async () => {
+  const { page, requests, effects } = runtime();
   (await page('login')).startDemo();
   const picker = await page('materials', { pick: '1' });
   const tap = dataset => ({ currentTarget: { dataset } });
@@ -2245,24 +2246,114 @@ test('素材群发多选保留筛选前勾选，跳过未关联好友，体验�
   toggle(1);
   assert.equal(picker.data.selectedCount, 2);
   assert.equal(picker.data.unlinkedCount, 1);
-  await picker.filter(tap({ field: 'kind', id: 'fan' }));
+  picker.search({ detail: { value: '1003' } });
+  await picker.load();
+  assert.deepEqual(picker.data.rows.map(row => row.id), [3]);
   toggle(0);
   assert.equal(picker.data.selectedCount, 3);
   await picker.confirmSelection();
   assert.deepEqual(picker.data.plan.eligible.map(row => row.id), [1, 3]);
   assert.deepEqual(picker.data.plan.skipped.map(row => row.id), [2]);
-  let batch = '';
-  wx.redirectTo = ({ url }) => { batch = new URL('https://example.test' + url).searchParams.get('batch'); };
-  await Promise.all([picker.submitBroadcast(), picker.submitBroadcast()]);
-  const result = await page('material-preview', { id: '1', entry: 'broadcasts', batch });
-  assert.equal(result.data.task.sent, 2);
-  assert.equal(result.data.item.sent, 2);
-  await result.refreshBroadcast();
-  assert.equal(result.data.item.sent, 2);
-  await result.listBroadcasts();
-  assert.equal(result.data.tasks.length, 1);
+  await picker.submitBroadcast();
+  assert.match(picker.data.broadcastError, /体验模式/);
+  assert.equal(picker.data.selectedCount, 3);
   assert.deepEqual(requests, []);
   assert.deepEqual(effects, []);
+});
+
+async function directPicker() {
+  const { wx, page, state } = await sharingRuntime();
+  const picker = await page('materials', { pick: '3' });
+  const contacts = [{ id: 8, external_user_id: 'wm_a' }, { id: 9, external_user_id: 'wm_b' }];
+  const calls = [], shares = [];
+  const control = { version: '4.1.10', platform: 'ios', preselect: true, contacts };
+  wx.getSystemInfoSync = () => ({ environment: 'wxwork', platform: control.platform });
+  wx.qy.getSystemInfo = o => o.success({ version: control.version });
+  wx.qy.canIUse = schema => schema === 'shareToExternalContact.object.externalUserIds' && control.preselect;
+  wx.qy.shareToExternalContact = o => {
+    shares.push(o);
+    if (control.error) o.fail({ errMsg: control.error });
+    else o.success({});
+  };
+  wx.request = ({ url, data, success }) => {
+    calls.push({ url, data });
+    if (url.endsWith('/broadcasts/plan/')) return success({ statusCode: 200, data: {
+      selection_digest: 'snapshot', eligible: [{ id: 8 }, { id: 9 }], skipped: [{ id: 10, reason: 'no_wecom' }],
+    } });
+    if (url.endsWith('/broadcasts/direct/')) return success(control.response || {
+      statusCode: 200, data: { contacts: control.contacts, material: state.item },
+    });
+    throw Error(url);
+  };
+  picker.toggleMulti();
+  picker.setData({ selected: { 8: { id: 8 }, 9: { id: 9 }, 10: { id: 10 } }, selectedCount: 3 });
+  await picker.confirmSelection();
+  return { picker, control, calls, shares, state };
+}
+
+test('预选群发只传复核通过的企微客户和图册链接，双击和返回不重发或写送达', async () => {
+  const { picker, calls, shares, state } = await directPicker();
+  assert.equal(picker.data.plan.skipped[0].reasonLabel, '未关联企微');
+  await Promise.all([picker.submitBroadcast(), picker.submitBroadcast()]);
+  await picker.onShow();
+  await picker.submitBroadcast();
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[1].data, { code: 'sample', version: 'a', selection_digest: 'snapshot', customer_ids: [8, 9, 10] });
+  assert.equal(shares.length, 1);
+  assert.deepEqual(shares[0].externalUserIds, ['wm_a', 'wm_b']);
+  assert.deepEqual(shares[0].attachments, [{ msgtype: 'link', link: {
+    title: state.item.title, url: state.item.view_url, desc: state.item.summary, imgUrl: state.item.image_url,
+  } }]);
+  assert.equal(picker.data.selectedCount, 0);
+  assert.deepEqual(state.records, []);
+});
+
+test('企微群发拦截不支持预选、未知版本、异常名单和权限变化，取消失败保留选择', async () => {
+  for (const change of [{ version: '4.1.9' }, { version: '' }, { platform: 'mac' }, { preselect: false },
+    { contacts: [] }, { contacts: [{ id: 8, external_user_id: 'a' }, { id: 9, external_user_id: 'a' }] },
+    { contacts: [{ id: 9, external_user_id: 'a' }, { id: 8, external_user_id: 'b' }] },
+    { response: { statusCode: 403, data: { code: 'wecom_user_mismatch' } } },
+    { response: { statusCode: 409, data: { code: 'material_broadcast_changed' } } },
+    { error: 'cancel' }, { error: 'no permission' }, { error: 'fail' }]) {
+    const { picker, control, shares, calls } = await directPicker();
+    Object.assign(control, change);
+    await picker.submitBroadcast();
+    assert.ok(picker.data.broadcastError);
+    assert.equal(picker.data.selectedCount, 3);
+    assert.equal(picker.data.submitting, false);
+    assert.equal(shares.length, change.error ? 1 : 0);
+    assert.equal(calls.every(c => /broadcasts\/(plan|direct)\/$/.test(c.url)), true);
+    if (change.response?.statusCode === 409) assert.equal(picker.data.plan, null);
+    if (change.error === 'fail') {
+      await picker.submitBroadcast();
+      picker.closeBroadcastReview();
+      await picker.confirmSelection();
+      assert.equal(shares.length, 1);
+      assert.equal(picker.data.review, false);
+    }
+    if (change.error === 'cancel') {
+      delete control.error;
+      await picker.submitBroadcast();
+      assert.equal(shares.length, 2);
+    }
+  }
+});
+
+test('素材旧群发记录仍可查看和刷新，不调用新群发或旧创建入口', async () => {
+  const { page, wx, state } = await sharingRuntime();
+  const batch = '00000000-0000-4000-8000-000000000001';
+  const urls = [];
+  wx.request = ({ url, method, success }) => {
+    assert.equal(method, 'GET');
+    urls.push(url);
+    success({ statusCode: 200, data: { batch, material: state.item, status: 'sent', counts: { sent: 1 } } });
+  };
+  const history = await page('material-preview', { id: '3', entry: 'broadcasts', batch });
+  await history.refreshBroadcast();
+  assert.equal(history.data.task.sent, 1);
+  assert.equal(urls.length, 2);
+  assert.ok(urls[0].endsWith('/broadcasts/' + batch + '/'));
+  assert.equal(urls[1], urls[0] + '?refresh=1');
 });
 
 test('从档案分享仅在确认后计数，重复点击和只打开会话均不计数', async () => {

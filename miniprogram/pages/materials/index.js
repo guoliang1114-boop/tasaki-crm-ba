@@ -3,6 +3,8 @@ const { openWorkspace, getToken, isDemo } = require('../../lib/crm');
 const { recordId } = require('../../lib/presentation');
 const { base, kinds, formats, statuses, tabs, recipient, material, chatCustomer, exclusionLabels } = require('../../lib/materials');
 
+const { shareSelection } = require('../../lib/material-share');
+
 const categories = [...tabs(kinds).slice(1), { id: 'script', label: '话术' }];
 
 Page({
@@ -12,7 +14,7 @@ Page({
     rows: [], count: 0, page: 1, pages: 1,
     loading: true, starting: true, error: '', blocked: '',
     multi: false, selected: {}, selectedCount: 0, unlinkedCount: 0,
-    review: false, planning: false, submitting: false, plan: null, broadcastError: '',
+    review: false, planning: false, submitting: false, plan: null, broadcastError: '', shareUnknown: false,
   },
 
   onLoad(query = {}) {
@@ -58,10 +60,12 @@ Page({
     }
   },
   onShow() {
+    this.hidden = false;
     if (!this.refreshOnReturn) return;
     this.refreshOnReturn = false;
     return this.load();
   },
+  onHide() { this.hidden = true; },
   onUnload() { clearTimeout(this.timer); this.ticket = null; this.closed = true; },
   onPullDownRefresh() { this.start().finally(() => wx.stopPullDownRefresh()); },
 
@@ -127,7 +131,7 @@ Page({
     if (row?.id === event.currentTarget.dataset.id) this.setData({ ['rows[' + index + '].image_url']: '' });
   },
   toggleMulti() {
-    if (!this.data.picking || this.data.submitting) return;
+    if (!this.data.picking || this.data.review || this.data.submitting) return;
     this.setData({ multi: !this.data.multi, selected: {}, selectedCount: 0, unlinkedCount: 0 });
     wx.disableAlertBeforeUnload?.();
   },
@@ -146,7 +150,9 @@ Page({
   confirmSelection() {
     if (!this.data.multi || this.data.review) return;
     const rows = Object.values(this.data.selected);
+    if (rows.length > 500) return wx.showToast({ title: '一次最多选择 500 位客户', icon: 'none' });
     if (rows.length === 1) return this.selectCustomer(rows[0]);
+    if (this.data.shareUnknown) return;
     if (rows.length && this.data.unlinkedCount < rows.length) {
       this.setData({ review: true, plan: null, broadcastError: '' });
       return this.loadBroadcastPlan();
@@ -158,8 +164,12 @@ Page({
     this.setData({ planning: true, broadcastError: '', plan: null });
     try {
       const plan = await this.api(base + this.pickingId + '/broadcasts/plan/', { data: { customer_ids: ids } });
+      const reviewed = [...plan.eligible, ...plan.skipped].map(row => row.id);
+      if (reviewed.length !== ids.length || new Set(reviewed).size !== ids.length || !reviewed.every(id => ids.includes(id))) {
+        throw new Error('客户名单不一致，请重新核对。');
+      }
       if (!this.closed) this.setData({ plan: {
-        request_id: plan.request_id, customer_ids: ids,
+        selection_digest: plan.selection_digest || '', customer_ids: ids,
         eligible: plan.eligible,
         skipped: plan.skipped.map(row => ({ ...row, reasonLabel: exclusionLabels[row.reason] || '不可发送' })),
       } });
@@ -174,22 +184,24 @@ Page({
   },
   async submitBroadcast() {
     const { plan, submitting } = this.data;
-    if (!plan?.eligible.length || submitting) return;
+    if (!plan?.eligible.length || submitting || this.data.shareUnknown) return;
     this.setData({ submitting: true, broadcastError: '' });
     try {
-      const task = await this.api(base + this.pickingId + '/broadcasts/', { data: {
-        customer_ids: plan.customer_ids, eligible_ids: plan.eligible.map(row => row.id), request_id: plan.request_id,
-      } });
-      if (this.closed) return;
+      if (this.demoSession || isDemo()) throw new Error('体验模式无法发起企微群发。');
+      const opened = await shareSelection(this.api, this.data.item, plan, this.ssoGeneration,
+        () => !this.closed && !this.hidden && !isDemo() && this.data.plan === plan);
+      if (!opened || this.closed) return;
       wx.disableAlertBeforeUnload?.();
-      wx.redirectTo({
-        url: '/pages/material-preview/index?id=' + this.pickingId + '&entry=broadcasts&batch=' + encodeURIComponent(task.batch),
-        fail: () => this.setData({ broadcastError: '群发记录打开失败。请重试，或返回素材预览查看群发记录。' }),
-      });
+      this.setData({ review: false, plan: null, selected: {}, selectedCount: 0, unlinkedCount: 0 });
+      wx.showModal({ title: '已返回小程序', content: '请在企微群发记录中核实发送结果，避免重复发送。', showCancel: false });
     } catch (error) {
       if (!this.closed) this.setData({
         ...(error.code === 'material_broadcast_changed' && { plan: null }),
-        broadcastError: error.message,
+        shareUnknown: error.code === 'material_share_unknown',
+        broadcastError: ({
+          quiet_hours: '当前处于免打扰时段，请稍后再发送。',
+          material_version_changed: '素材已更新，请返回素材库重新选择。',
+        })[error.code] || error.message,
       });
     } finally {
       if (!this.closed) this.setData({ submitting: false });
