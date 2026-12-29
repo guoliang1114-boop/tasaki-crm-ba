@@ -50,8 +50,10 @@ Page({
     this.setData({ givings: [] });
     const task = await this.api(this.path);
     const manager = task.unshared != null;
-    const showShare = manager && task.state !== 'ended';
-    if (manager) wx.setNavigationBarTitle?.({ title: this.sharePage ? '额度分配' : '门店管理' });
+    const direct = task.mode === 'staff';
+    const showShare = manager && (direct || task.state !== 'ended');
+    const canEditShare = showShare && !direct;
+    if (manager) wx.setNavigationBarTitle?.({ title: this.sharePage ? (direct ? '分配明细' : '额度分配') : '门店管理' });
     const showPick = !manager && task.selection !== 'named';
     const tabs = ['giving'];
     if (showPick) tabs.unshift('pick');
@@ -63,7 +65,7 @@ Page({
       team: draft,
       rows: [],
       showTabs: tabs.length > 1,
-      showPick, showShare, tabs, sharePage: manager && this.sharePage, available: manager ? deliverable(task) : 0,
+      showPick, showShare, canEditShare, tabs, sharePage: manager && this.sharePage, available: manager ? deliverable(task) : 0,
       tab: tabs.includes(this.data.tab) ? this.data.tab : 'giving',
       selected: selected.slice(0, limit),
       pick, limit,
@@ -79,7 +81,7 @@ Page({
       const { staff } = await this.api(this.path + 'allocations/');
       const team = staff.map((person) => {
         const previous = draft.find((entry) => entry.id === person.id);
-        const changed = previous && previous.draft !== String(previous.quantity);
+        const changed = canEditShare && previous && previous.draft !== String(previous.quantity);
         return { ...person, used: person.chosen + person.delivered + (person.lost || 0), draft: changed ? previous.draft : String(person.quantity) };
       });
       const unshared = task.unshared - team.reduce((sum, person) => sum + Number(person.draft) - person.quantity, 0);
@@ -143,11 +145,13 @@ Page({
     });
   },
   step(e) {
+    if (!this.data.canEditShare || !this.data.sharePage) return;
     const { id, delta } = e.currentTarget.dataset;
     const p = this.data.team.find((row) => row.id === Number(id));
     if (p) this.amount({ currentTarget: e.currentTarget, detail: { value: String(Number(p.draft) + Number(delta)) } });
   },
   amount(e) {
+    if (!this.data.canEditShare || !this.data.sharePage) return;
     const id = Number(e.currentTarget.dataset.id);
     const team = this.data.team.map((p) => (p.id === id && p.working ? { ...p, draft: e.detail.value } : p));
     if (team.some(row => row.draft !== String(row.quantity))) {
@@ -156,6 +160,7 @@ Page({
     this.setData({ team, unshared: this.data.detail.quantity - team.reduce((sum, p) => sum + Number(p.draft), 0) });
   },
   allocate() {
+    if (!this.data.canEditShare || !this.data.sharePage) return;
     return this.run(async () => {
       const allocations = [];
       let total = 0;

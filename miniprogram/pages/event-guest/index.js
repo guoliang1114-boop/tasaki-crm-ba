@@ -7,7 +7,7 @@ const { openChat } = require('../../lib/wecom');
 const { storeZone, localDate } = require('../../lib/event-presentation');
 const { schedule, preview, reasons, reminderError } = require('../../lib/event-reminders');
 const registerable = ['invited', 'tentative', 'declined'];
-const defaultForm = { count: 0, reason: '', consent: false };
+const defaultForm = { count: 0, names: [], reason: '', consent: false };
 
 Page({
   data: { guest: null, activity: null, loading: true, busy: false, error: '', form: '',
@@ -58,7 +58,9 @@ Page({
           canFollow: phase.phase === "ended" && ["attended","no_show"].includes(guest.status),
           canReply: phase.canCancel && !guest.origin && ["invited","tentative"].includes(guest.status),
           canRegister: !guest.origin && !guest.host && phase.canCancel && registerable.includes(guest.status),
-          canCheckIn: !guest.host && phase.canCheckIn && guest.status === 'confirmed',
+          canCheckIn: phase.canCheckIn && (guest.attendance
+            ? guest.status === 'confirmed' || (guest.status === 'attended' && guest.attendance.status === 'partial')
+            : !guest.host && guest.status === 'confirmed'),
           canCancel: phase.canCancel && guest.status === 'confirmed',
           canEdit: phase.canCancel && !repliesClosed(activity) && guest.canEditCompanions },
       });
@@ -88,9 +90,16 @@ Page({
     }
   },
 
+  namesChanged() {
+    const { form, activity, guest, names } = this.data;
+    if (activity?.companion_mode !== 'named') return false;
+    if (form === 'register') return names.some(name => name.trim());
+    return form === 'companions' && (guest?.companion_names || []).join('\n') !== names.join('\n');
+  },
+
   guardDraft() {
     const { form, options, count, consent, reason, busy } = this.data;
-    if (busy || (form && (consent || reason.trim() || count !== (form === 'companions' ? options?.reserved : 0)))) {
+    if (busy || (form && (consent || reason.trim() || this.namesChanged() || count !== (form === 'companions' ? options?.reserved : 0)))) {
       wx.enableAlertBeforeUnload?.({ message: '当前活动操作尚未完成。' });
     } else wx.disableAlertBeforeUnload?.();
   },
@@ -98,7 +107,7 @@ Page({
   async closeForm() {
     const { busy, form, options, count, consent, reason } = this.data;
     if (busy || !form) return;
-    if (consent || reason.trim() || count !== (form === 'companions' ? options?.reserved : 0)) {
+    if (consent || reason.trim() || this.namesChanged() || count !== (form === 'companions' ? options?.reserved : 0)) {
       const answer = await wx.showModal({ title: '放弃未提交的更改？', confirmText: '放弃更改' });
       if (!answer.confirm) return;
     }
@@ -156,7 +165,55 @@ Page({
     }
   },
 
-  pickCount(event) { this.setData({ count: Number(event.detail.value) }); this.guardDraft(); },
+  pickCount(event) {
+    const count = Number(event.detail.value);
+    this.setData({ count, names: Array.from({ length: count }, (_, i) => this.data.names[i] || '') });
+    this.guardDraft();
+  },
+  editName(event) {
+    this.setData({ ['names[' + event.currentTarget.dataset.index + ']']: event.detail.value });
+    this.guardDraft();
+  },
+  companionFields() {
+    const mode = this.data.activity.companion_mode;
+    if (!mode || mode === 'legacy') return {};
+    const names = this.data.names.map(name => name.trim());
+    if (mode === 'named' && (names.length !== this.data.count || names.some(name => !name))) {
+      throw new Error('请填写每位同行人的姓名。');
+    }
+    return { companion_mode: mode, ...(mode === 'named' && { companion_names: names }) };
+  },
+  chooseAttendanceCount(event) {
+    this.setData({ 'attendanceDraft.index': Number(event.detail.value) });
+  },
+  chooseAttendanceNames(event) {
+    this.setData({ 'attendanceDraft.selected': event.detail.value.map(Number) });
+  },
+  async friendInvitation(event) {
+    const { activity, guest, busy } = this.data;
+    if (busy || activity.companion_mode !== 'self_signup' || !guest?.reserved) return;
+    const withdraw = event.currentTarget.dataset.action === 'withdraw';
+    const answer = await wx.showModal({ title: withdraw ? '撤回好友邀请？' : '客户已同意代发邀请？' });
+    if (!answer.confirm) return;
+    this.setData({ busy: true, error: '' });
+    try {
+      const result = await this.api('ba/mini/customers/' + this.guestId + '/friend-code/', {
+        data: { event_id: this.eventId, consent: true, ...(withdraw && { action: 'withdraw' }) },
+      });
+      let image = '';
+      if (!withdraw && result.image?.startsWith('data:image/png;base64,')) {
+        image = wx.env.USER_DATA_PATH + '/event-invite-' + this.eventId + '-' + this.guestId + '.png';
+        wx.getFileSystemManager().writeFileSync(image, result.image.split(',')[1], 'base64');
+      }
+      this.setData({ friendImage: image, friendReady: !withdraw });
+      if (!withdraw && !result.image) this.setData({ error: '暂时无法生成邀请二维码，请重试。' });
+    } catch (error) { this.setData({ error: error.message }); }
+    finally { this.setData({ busy: false }); }
+  },
+  showFriendCode() {
+    const image = this.data.friendImage;
+    if (image) wx.previewImage({ current: image, urls: [image] });
+  },
   editReason(event) { this.setData({ reason: event.detail.value }); this.guardDraft(); },
   confirmConsent(event) { this.setData({ consent: event.detail.value.length > 0 }); this.guardDraft(); },
 
@@ -189,7 +246,7 @@ Page({
         return;
       }
       const result = await this.api(this.registrationPath(), { data: {
-        event_id: this.eventId, consent: true, companion_count: count, ...(note && { reason: note }),
+        event_id: this.eventId, consent: true, companion_count: count, ...this.companionFields(), ...(note && { reason: note }),
       } });
       if (result?.event !== this.eventId || result.status !== 'confirmed') {
         throw new Error('未收到有效的报名结果，请刷新名单后核对。');
@@ -217,12 +274,12 @@ Page({
     if (form || loading || busy || !guest?.canEdit || !eventAvailability(activity).canCancel) return;
     const options = eventChangeOptions(activity, guest);
     if (options) this.setData({ form: 'companions', options: { ...options, reserved: guest.reserved, late: repliesClosed(activity) },
-      ...defaultForm, count: guest.reserved, error: '' });
+      ...defaultForm, count: guest.reserved, names: guest.companion_names || [], error: '' });
   },
 
   async saveCompanions() {
     const { form, busy, consent, count, reason, options, activity } = this.data;
-    if (form !== 'companions' || busy || !consent || !options?.options[count] || count === options.reserved) return;
+    if (form !== 'companions' || busy || !consent || !options?.options[count] || (count === options.reserved && activity.companion_mode !== 'named')) return;
     if (!eventAvailability(activity).canCancel) {
       this.setData({ form: '', options: null, ...defaultForm });
       this.guardDraft();
@@ -239,7 +296,7 @@ Page({
     this.guardDraft();
     try {
       const result = await this.api(this.registrationPath(), { data: {
-        event_id: this.eventId, consent: true, companion_count: count, ...(late && { reason: note }),
+        event_id: this.eventId, consent: true, companion_count: count, ...this.companionFields(), ...(late && { reason: note }),
       } });
       if (result?.event !== this.eventId || result.status !== 'confirmed' || result.companion_count !== count) {
         throw new Error('未收到有效的修改结果，请刷新名单后核对。');
@@ -264,7 +321,14 @@ Page({
     const { guest, busy, loading, form } = this.data;
     if (form || busy || loading || !guest) return;
     if ((action === 'check-in' && guest.canCheckIn) || (action === 'cancel' && guest.canCancel)) {
-      this.setData({ form: action, ...defaultForm, error: '' });
+      const attendance = guest.attendance;
+      const mode = this.data.activity.companion_mode;
+      const minimum = attendance?.anonymous_total || 0;
+      this.setData({ form: action, ...defaultForm, error: '', attendanceDraft:
+        action === 'check-in' && attendance?.reserved && ['anonymous', 'named'].includes(mode)
+          ? { ...attendance, mode, choices: Array.from({ length: attendance.reserved - minimum + 1 }, (_, i) => minimum + i),
+              index: 0, selected: [] } : null });
+
     }
   },
 
@@ -284,7 +348,13 @@ Page({
       if (checkIn && this.demoSession) this.demoSession.checkIn(this.eventId, this.guestId);
       else {
         const route = checkIn ? 'check-in/' : 'event-registration/cancel/';
-        const result = await this.api('ba/mini/customers/' + this.guestId + '/' + route, { data: { event_id: this.eventId } });
+        const draft = this.data.attendanceDraft;
+        const selection = !draft ? {} : draft.mode === 'named' ? { named_indices: draft.selected } :
+          { anonymous_total: draft.choices[draft.index] };
+        const endpoint = checkIn && guest.invitation_id && guest.attendance
+          ? 'ba/mini/events/' + this.eventId + '/participants/' + guest.invitation_id + '/check-in/'
+          : 'ba/mini/customers/' + this.guestId + '/' + route;
+        const result = await this.api(endpoint, { data: { event_id: this.eventId, ...selection } });
         if (result?.event !== this.eventId || result.status !== (checkIn ? 'attended' : 'declined')) {
           throw new Error('未收到有效的操作结果，请刷新名单后核对。');
         }

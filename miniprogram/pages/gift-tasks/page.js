@@ -15,7 +15,8 @@ const taskTypes = {
 };
 
 function supportsDirectIssue(task) {
-  return ['open', 'segment'].includes(task.selection);
+  return ['open', 'segment'].includes(task.selection) ||
+    (!task.selection && ['staff', 'store', 'segment'].includes(task.mode));
 }
 
 const issueReasons = {
@@ -128,7 +129,7 @@ module.exports = {
     const requestedTaskId = this.requestedTaskId;
     const index = cards.findIndex(task => task.id === (requestedTaskId || this.data.task?.id));
     if (requestedTaskId && index < 0) throw new Error('该礼品任务不存在或不在您的发放范围内。');
-    if (requestedTaskId && !cards[index].selection) {
+    if (requestedTaskId && !cards[index].selection && !supportsDirectIssue(cards[index])) {
       await new Promise((resolve, reject) => wx.redirectTo({
         url: '/pages/gifts/index?id=' + requestedTaskId,
         success: resolve,
@@ -184,14 +185,14 @@ module.exports = {
     const people = [{ id: 0, name: '全部 SA' }];
     if (manager) {
       const staff = new Map(detail.givings.map(row => [row.staff_id, row.staff]));
-      if (supportsDirectIssue(detail) && detail.state === 'active' && detail.stock?.available > 0) {
+      if (supportsDirectIssue(detail) && detail.state === 'active') {
         try {
           const { staff: allocations } = await this.api(base + detail.id + '/allocations/');
           for (const member of allocations) staff.set(member.id, member.name);
           const remaining = allocations.reduce((total, member) => total + (member.working ? member.remaining || 0 : 0), 0);
-          available += Math.min(detail.stock.available, remaining);
+          available += Math.min(detail.stock?.available ?? (detail.selection ? 0 : Infinity), remaining);
         } catch {
-          available = '—';
+          if (!detail.selection || detail.stock?.available > 0) available = '—';
         }
       }
       for (const [id, name] of staff) people.push({ id, name });
@@ -219,8 +220,8 @@ module.exports = {
   },
   async fillRoster() {
     this.renderRoster();
-    const pages = Math.ceil(this.visible / pageSize);
-    while (this.data.more && !this.data.candidateError && this.matchingCount < this.visible && this.nextCandidatePage <= pages) {
+    // A full API page may contain only other advisors or customers with existing orders.
+    while (this.data.more && !this.data.candidateError && this.matchingCount < this.visible && this.nextCandidatePage) {
       await this.loadCandidates();
       this.renderRoster();
     }
@@ -230,6 +231,7 @@ module.exports = {
     const { task, query } = this.data;
     this.setData({ candidateError: '' });
     try {
+      if (this.nextCandidatePage > 10000) throw new Error('候选客户过多，请缩小搜索范围。');
       const path = base + task.id + '/customers/?page=' + this.nextCandidatePage;
       const { customers, has_more } = await this.api(path + (query ? '&q=' + encodeURIComponent(query) : ''));
       const used = new Map(this.givings.map(row => [row.record.id, row.id]));
@@ -242,7 +244,7 @@ module.exports = {
         if (row.chosen || row.giving_id || customersWithRecords.has(row.id)) continue;
         if (direct && row.staff_id) {
           this.candidates.push({ ...customerRow(row), candidate: row });
-        } else if (!task.selection && canPick(task)) {
+        } else if (!direct && !task.selection && canPick(task)) {
           this.candidates.push(customerRow(row));
         }
       }
@@ -318,9 +320,9 @@ module.exports = {
   },
   nextPage() {
     return this.run(async () => {
-      if (this.data.visibleCandidateError || this.matchingCount <= this.visible) await this.loadCandidates();
-      if (!this.data.candidateError || this.matchingCount > this.visible) this.visible += pageSize;
-      this.renderRoster();
+      if (this.data.visibleCandidateError) await this.loadCandidates();
+      if (!this.data.candidateError) this.visible += pageSize;
+      await this.fillRoster();
     });
   },
   issue(event) {

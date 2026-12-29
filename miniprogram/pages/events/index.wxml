@@ -42,7 +42,11 @@
         <input class="search-input" placeholder="搜索客户姓名" value="{{term}}" disabled="{{scanning || loading}}" bindinput="search" maxlength="120" confirm-type="search"/>
         <button wx:if="{{term}}" class="muted" aria-label="清空搜索" bindtap="clearSearch">清空</button>
       </view>
-      <view class="choices {{tabs.length > 5 ? 'dense' : ''}}">
+      <view wx:if="{{selected.managedRoster}}" class="choices">
+        <button size="mini" class="tab {{rosterKind!=='walk_in'?'active':''}}" data-kind="registration" bindtap="changeRosterKind">报名名单</button>
+        <button size="mini" class="tab {{rosterKind==='walk_in'?'active':''}}" data-kind="walk_in" bindtap="changeRosterKind">临时到场</button>
+      </view>
+      <view wx:if="{{rosterKind!=='walk_in' || !selected.managedRoster}}" class="choices {{tabs.length > 5 ? 'dense' : ''}}">
         <button size="mini" wx:for="{{tabs}}" wx:key="id" id="status-{{item.id}}" disabled="{{scanning || loading}}" data-id="{{item.id}}" bindtap="selectTab" class="tab {{item.id === tab ? 'active' : ''}}" aria-pressed="{{item.id === tab}}">{{item.label}}</button>
       </view>
       <view class="reminders" wx:if="{{remind || (tab === 'invited' && taskText)}}">
@@ -62,7 +66,9 @@
           <text>{{taskText}}</text><text class="text-link">查看任务 ›</text>
         </view>
       </view>
-      <view wx:if="{{!total}}" class="muted event-empty">{{term ? '未找到匹配的客户' : '当前状态暂无客户'}}</view>
+      <view wx:if="{{rosterError}}" class="feedback error" bindtap="retryRoster">{{rosterError}} 点此重试</view>
+      <view wx:elif="{{rosterLoading && !visible.length}}" class="muted event-empty">正在加载名单…</view>
+      <view wx:elif="{{!total}}" class="muted event-empty">{{term ? '未找到匹配的客户' : '当前状态暂无客户'}}</view>
       <view class="row guest-row" wx:for="{{visible}}" wx:key="id" role="button" data-id="{{item.id}}" bindtap="openGuest">
         <text class="avatar" aria-hidden="true">{{item.initial}}</text>
         <view class="row-grow">
@@ -95,3 +101,16 @@
   </view>
 </view>
 <view wx:if="{{ssoLocked}}" class="sso-shield">正在验证企业微信身份…</view>
+
+<view wx:if="{{attendanceDraft}}" class="dialog-cover event-operations-cover">
+  <view class="event-operations-backdrop" bindtap="closeAttendance"/>
+  <view class="panel event-operations-sheet">
+    <view class="heading">确认签到</view>
+    <view class="field">已签到 {{attendanceDraft.attended}} / {{attendanceDraft.expected}} 人</view>
+    <picker wx:if="{{attendanceDraft.mode==='anonymous' && attendanceDraft.reserved}}" class="field" range="{{attendanceDraft.choices}}" value="{{attendanceDraft.index}}" bindchange="chooseAttendanceCount" disabled="{{scanning}}"><view class="picker form-picker">累计到场携伴 {{attendanceDraft.choices[attendanceDraft.index]}} 位 ▾</view></picker>
+    <checkbox-group wx:if="{{attendanceDraft.mode==='named'}}" bindchange="chooseAttendanceNames"><label class="field" wx:for="{{attendanceDraft.named}}" wx:key="index"><checkbox value="{{item.index}}" checked="{{item.attended}}" disabled="{{item.attended || scanning}}"/>{{item.name}}{{item.attended?' · 已签到':''}}</label></checkbox-group>
+    <view wx:if="{{attendanceError}}" class="feedback error">{{attendanceError}}</view>
+    <button class="button primary field" loading="{{scanning}}" disabled="{{scanning}}" bindtap="confirmAttendance">确认签到</button>
+    <button class="button field" disabled="{{scanning}}" bindtap="closeAttendance">返回</button>
+  </view>
+</view>

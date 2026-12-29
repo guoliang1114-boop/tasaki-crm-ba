@@ -95,12 +95,12 @@ function roster(event, requested, term) {
 }
 
 function guestRow(guest, phase) {
-  const { id, name, status, reserved, brought_by: host, origin } = guest;
-  const check = phase === 'today' && status === 'confirmed';
+  const { id, name, status, reserved, brought_by: host, origin, attendance } = guest;
+  const check = phase === 'today' && (status === 'confirmed' || (status === 'attended' && attendance?.status === 'partial'));
   const book = phase === 'invite' && !origin && ['invited', 'tentative'].includes(status);
   return { id, name, status, reserved, host: host || '', initial: Array.from(name)[0] || '客',
-    label: check ? '已确认 · 未签到' : inviteLabels[status] || '—',
-    quick: host ? '' : book ? 'register' : check ? 'check-in' : '' };
+    label: attendance?.status === 'partial' ? '部分签到 · ' + attendance.attended + ' / ' + attendance.expected : check ? '已确认 · 未签到' : inviteLabels[status] || '—',
+    quick: host && !attendance ? '' : book ? 'register' : check ? 'check-in' : '' };
 }
 
 module.exports = { eventAvailability, eventGuest, defaultIndex, roster, guestRow, storeZone, localDate };

@@ -4,7 +4,7 @@ const { eventDate, recordId } = require('../../lib/presentation');
 const actions = {
   registered: 'SA 代报名', late_registered: '截止后补报名', cancelled: 'SA 取消报名',
   tentative: '回复待定', declined: '回复婉拒', reminder_created: '已创建提醒任务', reminder_result: '提醒结果', checkin_reverted: '撤销签到', reminder_interval: '调整提醒间隔', checked_in: '签到', host_cancelled: '邀请人自行取消', friend_cancelled: '好友取消',
-  released: '释放携伴名额', walk_in: '现场登记签到',
+  released: '释放携伴名额', walk_in: '现场登记签到', exception_arrival: '例外到场', companion_check_in: '携伴签到',
 };
 
 Page({

@@ -37,7 +37,7 @@ Page({
       const { givings, ...summary } = task;
       summary.available = deliverable(task);
       this.sent = givings.filter(r => r.delivered_at && !r.pending).map(r => ({
-        id: r.id, name: r.customer_name, customer: r.customer_id, actor: '未记录', date: eventDate(r.delivered_at),
+        id: r.id, name: r.customer_name, customer: r.customer_id, actor: r.actor_name?.trim(), date: eventDate(r.delivered_at),
         choices: managed ? ['undo', 'correct', 'wrong'] : ['undo'],
       }));
       this.setData({ task: summary, tabs, tab: tab || '' });
@@ -68,7 +68,7 @@ Page({
     const cases = rows.filter(row => row.kind === 'wrong');
     if (tab === 'sent') {
       const actors = operators(ledger.actions);
-      this.entries = this.sent.map(row => ({ ...row, actor: actors.get(row.id) || '未记录' }));
+      this.entries = this.sent.map(row => ({ ...row, actor: actors.get(row.id)?.trim() || row.actor || '未记录' }));
       this.setData({ hasCases: cases.length > 0 });
     } else if (tab === 'log') {
       this.entries = cases;

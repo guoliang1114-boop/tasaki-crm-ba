@@ -9,11 +9,12 @@ Page({
     activityMode: 'register', customer: null, term: '', page: 1, pages: 1,
     rows: [], previous: false, next: false, loading: true, searchError: '',
     activityBusy: false, events: null, chosenEvent: null, eventConsent: false,
-    eventCount: 0, eventReason: '', eventError: '', eventMessage: '',
+    eventCount: 0, eventNames: [], eventReason: '', eventError: '', eventMessage: '',
   },
 
   onLoad(query = {}) {
     if (!openWorkspace(this, () => this.onLoad(query))) return;
+    const leadWalk = query.mode === 'lead-walk';
     const walk = query.mode === 'walk';
     this.eventId = recordId(query.eventId);
     this.invalidEvent = Boolean(query.eventId && !this.eventId);
@@ -23,12 +24,100 @@ Page({
     }
     let eventName = query.eventName || '';
     try { eventName = decodeURIComponent(eventName); } catch {}
+    if (leadWalk) {
+      this.setData({ activityMode: 'lead-walk', eventName, leadCount: '1', leadReserved: '0', leadKind: 'registration' });
+      wx.setNavigationBarTitle({ title: '现场登记签到' });
+      return this.loadLeadParticipants();
+    }
     this.setData({ activityMode: walk ? 'walk' : 'register', eventName });
     wx.setNavigationBarTitle({ title: walk ? '现场登记签到' : '代客报名' });
     const customerId = recordId(query.customerId);
     if (customerId && this.eventId && walk) return this.loadNamedCustomer(customerId);
     return this.loadCustomers();
   },
+  async loadLeadParticipants() {
+    const { leadKind, leadSearch, leadPage } = this.data;
+    const page = leadPage || 1;
+    const key = this.leadQuery = Symbol();
+    this.setData({ loading: true, searchError: '' });
+    try {
+      const result = await this.api('ba/mini/events/' + this.eventId + '/participants/?kind=' + leadKind +
+        '&page=' + page + '&q=' + encodeURIComponent(leadSearch || ''));
+      if (key !== this.leadQuery) return;
+      this.setData({ leadInfo: result, leadRows: result.results, leadPage: page });
+    } catch (error) {
+      if (key === this.leadQuery) this.setData({ searchError: error.message, leadRows: [] });
+    } finally {
+      if (key === this.leadQuery) this.setData({ loading: false });
+    }
+  },
+  changeLeadList(event) {
+    this.setData({ leadKind: event.currentTarget.dataset.kind, leadPage: 1, leadSearch: '', leadRows: [] });
+    if (this.data.leadKind !== 'customers') return this.loadLeadParticipants();
+  },
+  searchLead(event) {
+    this.setData({ leadSearch: event.detail.value.trim(), leadPage: 1 });
+    if (this.data.leadKind !== 'customers' || this.data.leadSearch) return this.loadLeadParticipants();
+  },
+  turnLeadPage(event) {
+    if (this.data.loading) return;
+    this.setData({ leadPage: this.data.leadPage + Number(event.currentTarget.dataset.delta) });
+    return this.loadLeadParticipants();
+  },
+  selectLeadPerson(event) {
+    const row = this.data.leadRows.find(item => item.id === Number(event.currentTarget.dataset.id));
+    if (!row) return;
+    this.setData(this.data.leadKind === 'customers' ? { leadCustomer: row } : { leadHost: row });
+  },
+  clearLeadPerson(event) {
+    const field = event.currentTarget.dataset.field;
+    this.setData({ [field]: null, ...(field === 'leadHost' && { leadReserved: '0', leadCount: '1' }) });
+  },
+  editLead(event) {
+    this.setData({ [event.currentTarget.dataset.field]: event.detail.value });
+    wx.enableAlertBeforeUnload?.({ message: '现场登记尚未提交。' });
+  },
+  toggleException(event) { this.setData({ leadException: event.detail.value.length > 0 }); },
+  async submitLeadWalk() {
+    const d = this.data;
+    if (d.activityBusy || !d.leadInfo?.can_walk_in) return;
+    const count = Number(d.leadCount);
+    const reserved = Number(d.leadReserved || 0);
+    const reason = (d.leadReason || '').trim();
+    const names = (d.leadNames || '').split(/[、，,\n]/).map(name => name.trim()).filter(Boolean);
+    if (!reason || !Number.isInteger(count) || count < 1 || (!d.leadHost && count !== 1) ||
+      (d.leadCustomer && count !== 1) || !Number.isInteger(reserved) || reserved < 0 || reserved > count ||
+      reserved > (d.leadHost?.remaining_reserved || 0) || names.length > count) {
+      return this.setData({ eventError: '请核对接待原因、实到人数和可用预留席位。' });
+    }
+    const fields = { count, use_reserved: reserved, reason, names, contact: (d.leadContact || '').trim(), exception: !!d.leadException,
+      ...(d.leadHost && { host_id: d.leadHost.id }), ...(d.leadCustomer && { customer_id: d.leadCustomer.id }) };
+    const snapshot = JSON.stringify(fields);
+    if (this.leadAttempt?.snapshot !== snapshot) {
+      const uuid = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, char => {
+        const digit = Math.floor(Math.random() * 16);
+        return (char === 'x' ? digit : (digit & 3) | 8).toString(16);
+      });
+      this.leadAttempt = { snapshot, uuid };
+    }
+    this.setData({ activityBusy: true, eventError: '', eventMessage: '' });
+    try {
+      const result = await this.api('ba/mini/events/' + this.eventId + '/walk-in/', {
+        data: { ...fields, request_id: this.leadAttempt.uuid },
+      });
+      if (result?.event !== this.eventId || result.status !== 'attended') {
+        throw new Error('未收到有效的签到结果，请刷新名单核对后重试。');
+      }
+      this.leadAttempt = null;
+      wx.disableAlertBeforeUnload?.();
+      this.setData({ leadHost: null, leadCustomer: null, leadCount: '1', leadReserved: '0', leadReason: '',
+        leadNames: '', leadContact: '', leadException: false, leadKind: 'walk_in', leadPage: 1, leadSearch: '',
+        eventMessage: '现场登记签到成功。' });
+      await this.loadLeadParticipants();
+    } catch (error) { this.setData({ eventError: error.message || '现场签到失败，请重试。' }); }
+    finally { this.setData({ activityBusy: false }); }
+  },
+
   async loadNamedCustomer(id) {
     try {
       const customer = await this.api('customers/' + id + '/');
@@ -161,11 +250,16 @@ Page({
       });
       if (!answer.confirm || this.data.activityBusy) return;
     }
-    this.setData({ chosenEvent, eventConsent: false, eventCount: 0, eventReason: '', eventError: '', eventMessage: '' });
+    this.setData({ chosenEvent, eventConsent: false, eventCount: 0, eventNames: [], eventReason: '', eventError: '', eventMessage: '' });
     this.guardDraft();
   },
 
-  pickEventCount(e) { this.setData({ eventCount: Number(e.detail.value) }); this.guardDraft(); },
+  pickEventCount(e) {
+    const eventCount = Number(e.detail.value);
+    this.setData({ eventCount, eventNames: Array.from({ length: eventCount }, (_, i) => this.data.eventNames[i] || '') });
+    this.guardDraft();
+  },
+  editEventName(e) { this.setData({ ['eventNames[' + e.currentTarget.dataset.index + ']']: e.detail.value }); },
   editEventReason(e) { this.setData({ eventReason: e.detail.value }); this.guardDraft(); },
   consentEvent(e) { this.setData({ eventConsent: e.detail.value.length > 0 }); this.guardDraft(); },
 
@@ -174,6 +268,12 @@ Page({
     if (!event || event.disabled || !eventConsent || activityBusy ||
         !Number.isInteger(eventCount) || !event.countOptions[eventCount]) return;
     const walk = activityMode === 'walk';
+    const named = !walk && event.companion_mode === 'named';
+    const names = this.data.eventNames.slice(0, eventCount).map(name => name.trim());
+    if (named && (names.length !== eventCount || names.some(name => !name))) {
+      this.setData({ eventError: '请填写每位同行人的姓名。' });
+      return;
+    }
     const reason = this.data.eventReason.trim();
     const late = !walk && repliesClosed(event);
     const changedMind = !walk && event.status === 'declined';
@@ -197,7 +297,8 @@ Page({
         }
       }
       const result = await this.api(this.activityPath(), {
-        data: { event_id: event.id, consent: true, companion_count: eventCount, ...((late || changedMind) && { reason }) },
+        data: { event_id: event.id, consent: true, companion_count: eventCount, ...(!walk && event.companion_mode && { companion_mode: event.companion_mode }),
+          ...(named && { companion_names: names }), ...((late || changedMind) && { reason }) },
       });
       if (result?.event !== event.id || result.status !== (walk ? 'attended' : 'confirmed')) {
         throw new Error('未收到有效的操作结果，请刷新活动后核对。');
@@ -205,7 +306,7 @@ Page({
       const action = walk ? (result.registered ? '已完成现场登记签到' : '已完成代客签到')
         : (result.created ? (result.late || late ? '补报名成功' : '代客报名成功') : '报名已确认');
       this.setData({
-        events: null, chosenEvent: null, eventConsent: false, eventCount: 0, eventReason: '',
+        events: null, chosenEvent: null, eventConsent: false, eventCount: 0, eventNames: [], eventReason: '',
         eventMessage: action + ' · ' + customer.name + (result.companion_count ? ' · 携伴 ' + result.companion_count + ' 位' : ''),
       });
       try {
@@ -215,7 +316,7 @@ Page({
       }
     } catch (error) {
       if (error.status === 404 || error.status === 403) {
-        this.setData({ events: null, chosenEvent: null, eventConsent: false, eventCount: 0, eventReason: '',
+        this.setData({ events: null, chosenEvent: null, eventConsent: false, eventCount: 0, eventNames: [], eventReason: '',
           eventError: '当前客户或活动已不可见，请重新选择客户核对。' });
       } else if (error.code === 'late_reason_required') {
         this.setData({ chosenEvent: { ...event, late: true }, eventError: '已过回复截止时间，请填写补报名原因。' });

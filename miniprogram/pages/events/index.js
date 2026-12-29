@@ -15,13 +15,17 @@ Page({
 
   onLoad(query = {}) { this.requestedId = query.eventId ? recordId(query.eventId) || -1 : null; },
   onHide() { this.cancelPreview(); },
-  onUnload() { this.cancelPreview(); },
+  onUnload() { this.cancelPreview(); this.rosterKey = null; clearTimeout(this.rosterTimer); },
   onShow() { if (openWorkspace(this) && !this.data.scanning) return this.load(); },
   onPullDownRefresh() {
     if (this.data.scanning) wx.stopPullDownRefresh();
     else this.load().finally(() => wx.stopPullDownRefresh());
   },
   onReachBottom() {
+    if (this.data.selected?.managedRoster) {
+      if (this.rosterNext && !this.data.rosterLoading) return this.loadRoster(this.rosterPage + 1);
+      return;
+    }
     if (this.data.visible.length < this.data.total) this.renderRows(this.data.visible.length + pageSize);
   },
   renderRows(limit) {
@@ -51,6 +55,8 @@ Page({
   clearSearch() { this.search({ detail: { value: '' } }); },
   showEvent(index, preserve = false, typing = false) {
     this.cancelPreview();
+    clearTimeout(this.rosterTimer);
+    this.rosterKey = null;
     const event = this.activities[index];
     if (!event) {
       this.matches = [];
@@ -61,16 +67,57 @@ Page({
     this.matches = matches;
     // Keep full rosters in JS. Only transfer the visible rows to the view.
     const { guests, ...info } = event;
-    const selected = { ...info, ...state };
+    const managedRoster = Boolean(event.companion_mode && event.companion_mode !== 'legacy');
+    const selected = { ...info, ...state, managedRoster };
     const task = event.reminder?.latest_task;
     const remind = tab === 'invited' && state.canRemind && matches.length > 0 && !this.demoSession;
     const limit = preserve ? Math.max(pageSize, this.data.visible.length) : pageSize;
     this.setData({ index, selected, tab, tabs, total: matches.length, remind, planError: '', planReady: false,
       taskText: task ? (taskLabels[task.status] || '待核实') + ' · ' + task.total + ' 人' : '',
       nextTime: schedule(event.reminder, event.zone), quiet: '', eligible: 0 });
-    this.renderRows(limit);
+    if (managedRoster) {
+      this.remoteMatches = [];
+      this.rosterNext = false;
+      this.setData({ visible: [], total: 0, rosterLoading: true, rosterError: '', ...(!preserve && { rosterKind: 'registration' }) });
+      if (typing) this.rosterTimer = setTimeout(() => this.loadRoster(), 250);
+      else this.loadRoster();
+    } else this.renderRows(limit);
     if (remind) this.timer = setTimeout(() => this.loadPlan(), typing ? 320 : 0);
   },
+  changeRosterKind(event) {
+    this.setData({ rosterKind: event.currentTarget.dataset.kind, visible: [], total: 0, rosterLoading: true });
+    return this.loadRoster();
+  },
+  async loadRoster(page = 1) {
+    const { selected, rosterKind, tab, term } = this.data;
+    if (!selected?.managedRoster) return;
+    const kind = rosterKind || 'registration';
+    const key = this.rosterKey = Symbol();
+    const status = tab === 'waiting' ? 'confirmed' : tab;
+    const filter = kind === 'registration' && status !== 'all' ? '&status=' + encodeURIComponent(status) : '';
+    this.setData({ rosterLoading: true, rosterError: '' });
+    try {
+      const result = await this.api('ba/mini/events/' + selected.id + '/participants/?kind=' + kind +
+        '&page=' + page + '&page_size=' + pageSize + '&q=' + encodeURIComponent(term.trim()) + filter);
+      if (key !== this.rosterKey) return;
+      const rows = result.results.map(row => kind === 'walk_in' ? { ...row,
+        name: row.name || (row.host ? '临时携伴' : '现场访客'),
+        label: (row.origin === 'exception' ? '例外到场' : '临时到场') + ' · ' + row.count + ' 人',
+        initial: '到', quick: '',
+      } : { ...row, id: row.customer_id, brought_by: row.host, reserved: row.remaining_reserved });
+      this.remoteMatches = page === 1 ? rows : this.remoteMatches.concat(rows);
+      this.rosterPage = page;
+      this.rosterNext = Boolean(result.next);
+      this.setData({ total: result.count, visible: this.remoteMatches.map(row =>
+        kind === 'walk_in' ? row : guestRow(row, selected.phase)), 'selected.attended': result.attended,
+        'selected.remaining': result.remaining, 'selected.can_walk_in': result.can_walk_in });
+    } catch (error) {
+      if (key === this.rosterKey) this.setData({ rosterError: error.message || '加载名单失败，请重试。' });
+    } finally {
+      if (key === this.rosterKey) this.setData({ rosterLoading: false });
+    }
+  },
+  retryRoster() { return this.loadRoster(); },
   cancelPreview() {
     clearTimeout(this.timer);
     this.previewKey = null;
@@ -137,7 +184,9 @@ Page({
 
   openGuest(event) {
     const { selected, loading, scanning } = this.data;
-    const guest = this.matches?.find(row => row.id === Number(event.currentTarget.dataset.id));
+    if (selected?.managedRoster && this.data.rosterKind === 'walk_in') return;
+    const found = selected?.managedRoster ? this.remoteMatches : this.matches;
+    const guest = found?.find(row => row.id === Number(event.currentTarget.dataset.id));
     if (!guest || !selected || loading || scanning) return;
     const quick = event.currentTarget.dataset.quick;
     const mode = quick && guestRow(guest, selected.phase).quick === quick ? '&action=' + quick : '';
@@ -172,7 +221,13 @@ Page({
         return;
       }
     }
-    const mode = walk ? 'walk' : 'register';
+    const managed = scope?.companion_mode && scope.companion_mode !== 'legacy';
+    if (walk && managed && !scope.can_walk_in) {
+      this.closeOperations();
+      this.setData({ notice: '请联系本场活动负责人办理现场登记。' });
+      return;
+    }
+    const mode = walk ? managed ? 'lead-walk' : 'walk' : 'register';
     const scene = scope ? '&eventId=' + scope.id + '&eventName=' + encodeURIComponent(scope.name) : '';
     wx.navigateTo({
       url: '/pages/event-assistance/index?mode=' + mode + scene,
@@ -218,9 +273,35 @@ Page({
     }
   },
 
+  closeAttendance() {
+    if (!this.data.scanning) this.setData({ attendanceDraft: null });
+  },
+  chooseAttendanceCount(event) {
+    this.setData({ 'attendanceDraft.index': Number(event.detail.value) });
+  },
+  chooseAttendanceNames(event) {
+    this.setData({ 'attendanceDraft.selected': event.detail.value.map(Number) });
+  },
+  async confirmAttendance() {
+    const draft = this.data.attendanceDraft;
+    if (!draft || this.data.scanning) return;
+    this.setData({ scanning: true, error: '', attendanceError: '' });
+    try {
+      const selection = draft.mode === 'named' && draft.reserved ? { named_indices: draft.selected } :
+        draft.mode === 'anonymous' && draft.reserved ? { anonymous_total: draft.choices[draft.index] } : {};
+      const result = await this.api('customer/check-in/redeem/', { data: {
+        token: draft.token, event_id: draft.eventId, confirm: true, ...selection,
+      } });
+      if (result.event !== draft.eventId || result.status !== 'attended') throw new Error('未收到有效的签到结果。');
+      this.setData({ attendanceDraft: null, notice: '签到成功。' });
+      await this.load();
+    } catch (error) { this.setData({ attendanceError: error.message || '签到失败，请重试。' }); }
+    finally { this.setData({ scanning: false }); }
+  },
+
   async scanAndRedeem() {
     const { selected, scanning, loading } = this.data;
-    if (!selected || scanning || loading) return;
+    if (!selected || scanning || loading || this.data.attendanceDraft) return;
     if (!eventAvailability(selected).canCheckIn) {
       this.showEvent(this.data.index);
       return;
@@ -232,6 +313,14 @@ Page({
       const code = await scan();
       const token = code.result?.trim();
       if (!token || token.length > 512) throw new Error('无法识别活动签到码。');
+      if (selected.companion_mode && selected.companion_mode !== 'legacy') {
+        const preview = await this.api('customer/check-in/redeem/', { data: { token, event_id: selected.id, confirm: false } });
+        if (preview.event !== selected.id || !preview.attendance) throw new Error('未收到有效的签到信息。');
+        const minimum = preview.attendance.anonymous_total || 0;
+        this.setData({ attendanceDraft: { ...preview.attendance, eventId: selected.id, token, mode: preview.companion_mode,
+          index: 0, selected: [], choices: Array.from({ length: preview.attendance.reserved - minimum + 1 }, (_, i) => minimum + i) } });
+        return;
+      }
       const result = await this.api('customer/check-in/redeem/', { data: { token, event_id: selected.id } });
       if (result.event !== selected.id || result.status !== 'attended') throw new Error('未收到有效的签到结果。');
       this.setData({ tab: 'attended', term: '', notice: '签到成功。' });

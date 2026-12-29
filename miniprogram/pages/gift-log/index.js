@@ -28,7 +28,7 @@ Page({
             const id = action.before?.customer_id || action.after?.customer_id;
             const target = action.kind === 'correct' ? ' → #' + action.after.customer_id : '';
             return {
-              id: action.id, date: eventDate(action.created_at), operator: action.actor,
+              id: action.id, date: eventDate(action.created_at), operator: action.actor?.trim() || '未记录',
               title: labels[action.kind] + (id ? ' · ' + (names.get(id) || '') + ' #' + id : '') + target,
             };
           });
@@ -39,7 +39,7 @@ Page({
           date: eventDate(row.delivered_at),
           title: manager ? row.customer_name + ' · 已发放 ' + task.gift + ' 1份'
             : '向' + row.customer_name + '发放' + task.gift + ' 1 份',
-          operator: manager ? '未记录' : row.staff,
+          operator: row.actor_name?.trim() || '未记录',
         }));
       this.setData({ manager, name: task.name, rows: this.entries.slice(0, pageSize) });
     } catch (error) {

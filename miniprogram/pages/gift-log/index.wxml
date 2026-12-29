@@ -17,7 +17,7 @@
         <view class="timeline-dot" aria-hidden="true"/>
         <view class="muted">{{item.date}}</view>
         <view class="row-title timeline-content">{{item.title}}</view>
-        <view class="muted row-meta" wx:if="{{item.operator}}">{{manager ? '操作人' : '登记顾问'}} · {{item.operator}}</view>
+        <view class="muted row-meta">操作人 · {{item.operator}}</view>
       </view>
     </view>
   </view>

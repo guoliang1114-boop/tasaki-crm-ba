@@ -1,6 +1,44 @@
 <view wx:if="{{demo}}" class="demo-banner">体验模式 · 仅显示虚构资料</view>
 <view class="page">
-  <block wx:if="{{!customer}}">
+  <block wx:if="{{activityMode==='lead-walk'}}">
+    <view class="panel">
+      <view class="title">{{eventName || '现场登记签到'}}</view>
+      <view wx:if="{{leadInfo}}" class="muted">已到场 {{leadInfo.attended}} 人 · 剩余 {{leadInfo.remaining}} 席</view>
+      <view class="actions field">
+        <button class="button" data-kind="registration" bindtap="changeLeadList">报名名单</button>
+        <button class="button" data-kind="walk_in" bindtap="changeLeadList">临时到场</button>
+        <button wx:if="{{leadInfo.can_walk_in}}" class="button" data-kind="customers" bindtap="changeLeadList">查找客户档案</button>
+      </view>
+      <input class="input" confirm-type="search" value="{{leadSearch}}" bindconfirm="searchLead" placeholder="查找姓名或手机号后四位"/>
+      <view wx:if="{{searchError}}" class="feedback error" bindtap="loadLeadParticipants">{{searchError}} 点此重试</view>
+      <view wx:elif="{{loading}}" class="feedback neutral">正在加载名单…</view>
+      <view wx:elif="{{!leadRows.length}}" class="muted field">暂无符合条件的记录</view>
+      <view class="row" wx:for="{{leadRows}}" wx:key="id">
+        <view>{{item.name || item.host || '现场访客'}}<view class="muted" wx:if="{{item.attendance}}">已签到 {{item.attendance.attended}} / {{item.attendance.expected}} 人</view><view class="muted" wx:if="{{leadKind==='walk_in'}}">{{item.count}} 人 · {{item.origin==='exception'?'例外到场':'临时到场'}}</view></view>
+        <button size="mini" wx:if="{{leadInfo.can_walk_in && (leadKind==='customers' || (leadKind==='registration' && !item.host && (item.status==='confirmed' || item.status==='attended')))}}" class="button compact" data-id="{{item.id}}" bindtap="selectLeadPerson">{{leadKind==='customers'?'关联档案':'关联主客'}}</button>
+      </view>
+      <view class="pager" wx:if="{{leadInfo.previous || leadInfo.next}}">
+        <button size="mini" class="button compact pager-button" data-delta="-1" disabled="{{!leadInfo.previous || loading}}" bindtap="turnLeadPage">上一页</button>
+        <text>第 {{leadPage}} 页</text>
+        <button size="mini" class="button compact pager-button" data-delta="1" disabled="{{!leadInfo.next || loading}}" bindtap="turnLeadPage">下一页</button>
+      </view>
+    </view>
+    <view wx:if="{{leadInfo.can_walk_in}}" class="panel">
+      <view class="heading">现场登记签到</view>
+      <view class="row" wx:if="{{leadHost}}">主客 {{leadHost.name}}<button class="text-link" data-field="leadHost" bindtap="clearLeadPerson">取消关联</button></view>
+      <view class="row" wx:if="{{leadCustomer}}">客户 {{leadCustomer.name}}<button class="text-link" data-field="leadCustomer" bindtap="clearLeadPerson">取消关联</button></view>
+      <view class="field"><view class="label">实际到场人数</view><input class="input" type="number" data-field="leadCount" value="{{leadCount}}" bindinput="editLead" disabled="{{activityBusy}}"/></view>
+      <view wx:if="{{leadHost.remaining_reserved}}" class="field"><view class="label">使用有效预留（可用 {{leadHost.remaining_reserved}} 席）</view><input class="input" type="number" data-field="leadReserved" value="{{leadReserved}}" bindinput="editLead" disabled="{{activityBusy}}"/></view>
+      <view class="field"><view class="label">姓名（选填，多人用顿号分隔）</view><input class="input" data-field="leadNames" value="{{leadNames}}" bindinput="editLead" disabled="{{activityBusy}}"/></view>
+      <view class="field"><view class="label">联系方式（选填）</view><input class="input" maxlength="60" data-field="leadContact" value="{{leadContact}}" bindinput="editLead" disabled="{{activityBusy}}"/></view>
+      <view class="field"><view class="label">接待原因（必填）</view><textarea class="textarea" maxlength="200" data-field="leadReason" value="{{leadReason}}" bindinput="editLead" disabled="{{activityBusy}}"/></view>
+      <checkbox-group class="field" bindchange="toggleException"><label><checkbox value="yes" checked="{{leadException}}" disabled="{{activityBusy}}"/>例外到场</label></checkbox-group>
+      <view wx:if="{{eventError}}" class="feedback error">{{eventError}}</view>
+      <view wx:if="{{eventMessage}}" class="feedback">{{eventMessage}}</view>
+      <button class="button primary field" bindtap="submitLeadWalk" disabled="{{activityBusy}}" loading="{{activityBusy}}">登记并签到</button>
+    </view>
+  </block>
+  <block wx:elif="{{!customer}}">
     <view class="panel customer-heading">
       <view class="muted" wx:if="{{eventName}}">当前场次 · {{eventName}}</view>
       <view class="section-head"><view class="title">选择客户</view></view>
@@ -62,6 +100,7 @@
             <view class="picker form-picker">{{chosenEvent.countOptions[eventCount]}}<text class="muted">▾</text></view>
           </picker>
         </view>
+        <block wx:if="{{chosenEvent.companion_mode==='named'}}"><view class="field" wx:for="{{eventNames}}" wx:key="index"><view class="label">同行人 {{index+1}}</view><input class="input" value="{{item}}" maxlength="60" data-index="{{index}}" bindinput="editEventName" disabled="{{activityBusy}}" placeholder="请输入姓名"/></view></block>
         <view class="activity-summary field">本人 1 席<text wx:if="{{chosenEvent.companion_limit}}"> · 携伴 {{eventCount}} 位</text> · 共 {{1 + eventCount}} 席</view>
       </block>
       <view wx:else class="activity-summary field">

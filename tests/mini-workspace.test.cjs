@@ -737,6 +737,67 @@ test('店长发放名单只按姓名或手机号搜索，客户编号不能单�
   assert.match(markup, /class="gift-search-input"[^>]*placeholder="姓名或手机号"/);
 });
 
+test('历史按 SA 自选从通知和切换器进入均可代发，跨页筛选去重，失败不改走预留', async () => {
+  const { page, crm } = runtime();
+  crm.startDemo();
+  const home = await page('gift-tasks', {}, 'detail');
+  const task = { id: 8, mode: 'staff', selection: '', state: 'active', unshared: 0, quantity: 3, delivered: 0 };
+  const staff = [{ id: 7, name: '甲', working: true, remaining: 2 }, { id: 9, name: '乙', working: true, remaining: 1 }];
+  const customers = Array.from({ length: 21 }, (_, index) => index + 1).map(id => ({
+    id, name: '客户' + id, staff_id: id === 21 ? 9 : 7, can_issue: true,
+  }));
+  const writes = [];
+  home.api = async (url, options) => {
+    if (options) {
+      writes.push([url, options.data]);
+      throw Error('网络中断');
+    }
+    if (url === 'ba/mini/gifts/') return { tasks: [{ ...task, id: 6, selection: 'named' }, task] };
+    if (url.endsWith('/allocations/')) return { staff };
+    if (url.includes('/customers/')) {
+      if (url.includes('page=1')) return { customers: customers.slice(0, 20), has_more: true };
+      return { customers: customers.slice(19), has_more: false };
+    }
+    return { ...task, id: url.endsWith('/6/') ? 6 : 8, selection: url.endsWith('/6/') ? 'named' : '', givings: [] };
+  };
+  home.onLoad({ id: '8' });
+  await home.load();
+  assert.deepEqual(home.data.rows.map(r => r.id), [1, 2, 3, 4]);
+  assert.equal(home.data.task.available, 3);
+  await home.selectStaff({ detail: { value: 2 } });
+  assert.deepEqual(home.data.rows.map(r => r.id), [21]);
+  await home.issue(tapData({ id: 21 }));
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0][0], 'ba/mini/gifts/8/issue/');
+  assert.equal(writes[0][1].expected_staff_id, 9);
+  await home.selectTask({ detail: { value: 0 } });
+  assert.equal(home.data.rows.length, 0);
+  await home.selectTask({ detail: { value: 1 } });
+  for (let i = 0; i < 5; i++) await home.nextPage();
+  assert.deepEqual(home.data.rows.map(r => r.id), customers.map(r => r.id));
+});
+
+test('零库存仍可筛选 SA，待送出单与候选合并且不重复', async () => {
+  const { page, crm } = runtime();
+  crm.startDemo();
+  const home = await page('gift-tasks');
+  const task = { id: 8, selection: 'open', mode: 'staff', state: 'active', unshared: 0, quantity: 2, delivered: 0 };
+  home.api = async url => {
+    if (url === 'ba/mini/gifts/') return { tasks: [task] };
+    if (url.endsWith('/allocations/')) return { staff: [{ id: 7, name: '甲', working: true, remaining: 1 }] };
+    if (url.includes('/customers/')) return { customers: [1, 2, 3, 4].map(id => ({
+      id, name: '客户' + id, staff_id: 7, can_issue: false, issue_reason: 'insufficient_stock',
+    })), has_more: false };
+    return { ...task, stock: { available: 0 }, givings: [
+      { id: 10, customer_id: 1, customer_name: '客户1', staff_id: 7, staff: '甲', state: 'chosen', reserved: false },
+    ] };
+  };
+  await home.load();
+  assert.equal(home.data.task.available, 0);
+  assert.equal(home.data.people[1].id, 7);
+  assert.deepEqual(home.data.rows.map(r => r.reason), ['待到货', '库存不足', '库存不足', '库存不足']);
+});
+
 test('店长交付已有记录，筛选和凭证区分所属顾问和操作人', async () => {
   const { page, crm, routes } = runtime();
   crm.startDemo();
@@ -750,6 +811,7 @@ test('店长交付已有记录，筛选和凭证区分所属顾问和操作人',
   home.api = async (url, options) => {
     if (url === 'ba/mini/gifts/') return { tasks: [task] };
     if (url.endsWith('/1/')) return { ...task, givings: rows, stock: { available: 0 } };
+    if (url.endsWith('/allocations/')) return { staff: [] };
     if (url.includes('/customers/')) return { customers: [{ id: 1 }, { id: 88 }], has_more: false };
     if (url.endsWith('/stock/')) return { actions: [
       { kind: 'delivery', actor: '店长王', giving_id: 11 },
@@ -927,6 +989,63 @@ test('店长直发时客户换了所属 SA，刷新后由店长重新发放', as
   assert.notEqual(writes[0].request_id, writes[1].request_id);
 });
 
+test('历史任务操作日志和已发放页显示实际代发人，缺失时不推断为归属 SA', async () => {
+  const givings = ['店长甲', null, '  '].map((actor_name, index) => ({
+    id: index + 1, customer_name: '客户' + index, staff: '顾问乙', actor_name,
+    delivered_at: new Date(Date.UTC(2026, 11, 3 - index)).toISOString(),
+  }));
+  const calls = [];
+  const task = { id: 2, name: '礼赠', selection: '', mode: 'staff', unshared: 0, state: 'active', givings };
+  const { page } = await taskRuntime(path => { calls.push(path); return task; });
+  const log = await page('gift-log', { id: 2 });
+  const admin = await page('gift-admin', { id: 2, tab: 'sent' });
+  const expected = ['店长甲', '未记录', '未记录'];
+  assert.deepEqual(log.data.rows.map(row => row.operator), expected);
+  assert.deepEqual(admin.data.rows.map(row => row.actor), expected);
+  admin.openOptions(tapData({ id: 1 }));
+  assert.equal(admin.data.options.actor, '店长甲');
+  delete task.unshared;
+  await log.load();
+  assert.deepEqual(log.data.rows.map(row => row.operator), expected);
+  assert.equal(givings[0].staff, '顾问乙');
+  assert.deepEqual(calls, Array(3).fill('ba/mini/gifts/2/'));
+});
+
+test('库存任务日志保留逐笔操作人，已发放页优先取交付流水并保留详情中的操作人', async () => {
+  const task = { id: 2, selection: 'open', unshared: 0, state: 'active', givings: [
+    { id: 1, staff: '顾问乙', delivered_at: '2026-12-01T00:00:00Z' },
+    { id: 2, staff: '顾问乙', delivered_at: '2026-12-02T00:00:00Z', actor_name: '店长丙' },
+  ] };
+  const actions = [
+    { id: 12, kind: 'correct', giving_id: 1, actor: '纠错人', after: { customer_id: 8 } },
+    { id: 11, kind: 'delivery', giving_id: 1, actor: '店长甲' },
+  ];
+  const { page } = await taskRuntime(path => path.endsWith('stock/') ? { actions, stores: [] } : task);
+  const log = await page('gift-log', { id: 2 });
+  const admin = await page('gift-admin', { id: 2, tab: 'sent' });
+  assert.deepEqual(log.data.rows.map(row => row.operator), ['纠错人', '店长甲']);
+  assert.deepEqual(admin.data.rows.map(row => row.actor), ['店长甲', '店长丙']);
+});
+
+test('库存任务店长逐笔读取操作人，SA 显示实际代发人，两端始终展示操作人标签', async () => {
+  const giving = { id: 5, staff: '顾问乙', actor_name: ' 店长甲 ', delivered_at: '2026-12-01T00:00:00Z' };
+  const task = { id: 2, name: '礼赠', selection: 'open', unshared: 0, givings: [giving] };
+  const actions = [{ actor: '  店长甲 ' }, {}, { actor: null }, { actor: '  ' }]
+    .map((fields, index) => ({ id: 10 - index, kind: 'delivery', giving_id: 5, ...fields }));
+  const { page } = await taskRuntime(path => path.endsWith('stock/') ? { actions } : task);
+  const log = await page('gift-log', { id: 2 });
+  assert.equal(log.data.manager, true);
+  assert.deepEqual(log.data.rows.map(row => row.operator), ['店长甲', '未记录', '未记录', '未记录']);
+  delete task.unshared;
+  await log.load();
+  assert.equal(log.data.manager, false);
+  assert.equal(log.data.rows[0].operator, '店长甲');
+  assert.equal(giving.staff, '顾问乙');
+  const markup = readFileSync(path.join(__dirname, '../miniprogram/pages/gift-log/index.wxml'), 'utf8');
+  assert.match(markup, /<view class="muted row-meta">操作人 · {{item\.operator}}<\/view>/);
+  assert.doesNotMatch(markup, /登记顾问/);
+});
+
 test('礼品操作日志按送出时间倒序，滚到底追加下一批，并支持失败后重试', async () => {
   const { page, crm } = runtime();
   crm.startDemo();
@@ -1031,6 +1150,25 @@ test('礼品任务首页展示任务类型和四条名单，加载更多优先�
   assert.equal(taskPage.data.task.canSelect, false);
 });
 
+test('按 SA 直分的现行和历史任务仅展示分配明细，分配事件不能写入', async () => {
+  for (const selection of ['open', '']) {
+    const { page, writes } = await giftRuntime({ mode: 'staff', selection });
+    const manager = await page('gifts', { id: 2 });
+    assert.equal(manager.data.showShare, true);
+    assert.equal(manager.data.canEditShare, false);
+    const gifts = await page('gifts', { id: 2, focus: 'share' });
+    assert.equal(gifts.data.sharePage, true);
+    assert.equal(gifts.data.canEditShare, false);
+    assert.equal(gifts.data.team[0].quantity, 4);
+    gifts.step(tapData({ id: 7, delta: -1 }));
+    gifts.amount({ ...tapData({ id: 7 }), detail: { value: '3' } });
+    assert.equal(gifts.data.team[0].draft, '4');
+    gifts.data.team[0].draft = '3';
+    await gifts.allocate();
+    assert.deepEqual(writes, []);
+  }
+});
+
 test('店长分配礼品时不能挪用已选份额，也不能超过本店总量', async () => {
   const { page, crm } = runtime();
   crm.startDemo();
@@ -1045,7 +1183,7 @@ test('店长分配礼品时不能挪用已选份额，也不能超过本店总�
     } else if (url.endsWith('allocations/')) {
       return { staff: [{ id: 5, name: 'SA', quantity: quota, working: true, chosen: 1, delivered: 1 }] };
     }
-    return { quantity: 3, unshared: 3-quota, givings: [], state: 'active' };
+    return { mode: 'store', quantity: 3, unshared: 3-quota, givings: [], state: 'active' };
   };
   await gifts.load();
   const change = delta => gifts.step({ currentTarget: { dataset: { id: 5, delta } } });

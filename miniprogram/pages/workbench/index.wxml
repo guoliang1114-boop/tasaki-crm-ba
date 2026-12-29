@@ -20,7 +20,7 @@
     <view class="stat"><view class="metric">{{invitationSummary ? invitationSummary.responded + '/' + invitationSummary.total : '—'}}</view><text class="muted stat-label">邀约已回执</text></view>
   </view>
   <view class="panel shortcuts">
-    <navigator wx:if="{{!demo && user.role === 'advisor' && user.store}}" class="shortcut registration-shortcut" url="/pages/assisted-registration/index">
+    <navigator wx:if="{{!demo && user.role === 'advisor' && user.store}}" class="shortcut" url="/pages/assisted-registration/index">
       <image class="shortcut-icon" src="/assets/navigation/new-customer.png" mode="aspectFit" />
       <text>代客注册</text>
     </navigator>

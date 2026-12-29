@@ -11,7 +11,9 @@
     </view>
     <view class="panel" wx:if="{{!sharePage}}">
       <navigator wx:if="{{showShare}}" class="store-entry" url="/pages/gifts/index?id={{detail.id}}&focus=share">
-        <view>额度分配<view class="muted">剩余可分配额度 {{unshared}} 份</view></view><text class="text-link">›</text>
+        <view wx:if="{{canEditShare}}">额度分配<view class="muted">剩余可分配额度 {{unshared}} 份</view></view>
+        <view wx:else>分配明细<view class="muted">总部按 SA 分配，仅可查看</view></view>
+        <text class="text-link">›</text>
       </navigator>
       <navigator wx:if="{{detail.selection}}" class="store-entry" url="/pages/gift-admin/index?id={{detail.id}}&tab=stock">
         <view>到货与库存<view class="muted">在手 {{detail.stock.on_hand}} 份 · 可发放 {{available}} 份</view></view><text class="text-link">›</text>
@@ -19,21 +21,25 @@
       <navigator wx:if="{{detail.selection || detail.state === 'active'}}" class="store-entry" url="/pages/gift-admin/index?id={{detail.id}}&tab=sent">
         <view>发放纠错<view class="muted">{{detail.selection ? '撤销误登记、更正收礼人或上报错赠' : '撤销误登记'}}</view></view><text class="text-link">›</text>
       </navigator>
-      <view wx:else class="muted">礼品已结束，暂无可用操作。</view>
+      <view wx:elif="{{!showShare}}" class="muted">礼品已结束，暂无可用操作。</view>
     </view>
     <view class="panel" wx:if="{{manager && !showShare && sharePage}}">
       <view class="muted">任务已结束，额度分配已关闭。</view>
     </view>
     <view class="panel" wx:if="{{showShare && sharePage}}">
-      <view class="heading">分配给 SA · 未分配 {{unshared}} 份</view>
-      <view wx:if="{{detail.allocation_due}}" class="muted">分配截止 {{detail.allocation_due}}</view>
+      <view wx:if="{{canEditShare}}" class="heading">分配给 SA · 未分配 {{unshared}} 份</view>
+      <view wx:else class="heading">总部分配明细 · 只读</view>
+      <view wx:if="{{canEditShare && detail.allocation_due}}" class="muted">分配截止 {{detail.allocation_due}}</view>
       <view class="row" wx:for="{{team}}" wx:key="id"><view class="row-grow">{{item.name}}
         <view class="muted">已发放 {{item.delivered}}<text wx:if="{{item.lost}}">　错赠 {{item.lost}}</text></view></view>
-        <button size="mini" class="button compact" data-id="{{item.id}}" data-delta="-1" disabled="{{busy || !item.working || item.draft <= item.used}}" bindtap="step">−</button>
-        <input class="input amount" type="number" disabled="{{busy || !item.working}}" value="{{item.draft}}" data-id="{{item.id}}" bindinput="amount"/>
-        <button size="mini" class="button compact" data-id="{{item.id}}" data-delta="1" disabled="{{busy || !item.working || unshared <= 0}}" bindtap="step">＋</button>
+        <text wx:if="{{!canEditShare}}">{{item.quantity}} 份</text>
+        <block wx:else>
+          <button size="mini" class="button compact" data-id="{{item.id}}" data-delta="-1" disabled="{{busy || !item.working || item.draft <= item.used}}" bindtap="step">−</button>
+          <input class="input amount" type="number" disabled="{{busy || !item.working}}" value="{{item.draft}}" data-id="{{item.id}}" bindinput="amount"/>
+          <button size="mini" class="button compact" data-id="{{item.id}}" data-delta="1" disabled="{{busy || !item.working || unshared <= 0}}" bindtap="step">＋</button>
+        </block>
       </view>
-      <button class="button primary field" disabled="{{busy || !team.length || unshared < 0}}" bindtap="allocate">保存分配并通知</button>
+      <button wx:if="{{canEditShare}}" class="button primary field" disabled="{{busy || !team.length || unshared < 0}}" bindtap="allocate">保存分配并通知</button>
     </view>
   </block>
   <block wx:elif="{{detail}}">

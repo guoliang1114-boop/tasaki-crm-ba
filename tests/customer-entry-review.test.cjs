@@ -11,7 +11,8 @@ test('客户列表仅保留客户查询管理，代客注册作为 SA 工作台�
   for (const fn of ['scanMember', 'search', 'pickFilter', 'loadMore']) assert.ok(customers.includes(fn));
   assert.doesNotMatch(customers, /上一页|下一页|turnPage/);
   const home = read('pages/workbench/index.wxml');
-  assert.match(home, /wx:if="{{!demo && user.role === 'advisor' && user.store}}" class="shortcut registration-shortcut" url="\/pages\/assisted-registration\/index"/);
+  assert.match(home, /wx:if="{{!demo && user.role === 'advisor' && user.store}}" class="shortcut" url="\/pages\/assisted-registration\/index"/);
+  assert.doesNotMatch(read('pages/workbench/index.wxss'), /\.registration-shortcut/);
   const entries = ['代客注册', '扫码签到', '预约管理', '素材库'].map(label => home.indexOf(label));
   assert.ok(entries.every((position, i) => position !== -1 && (!i || position > entries[i-1])));
   assert.match(read('pages/assisted-registration/index.wxml'), /bindtap="openRecords"[^>]*>注册记录 ›/);
