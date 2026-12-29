@@ -8,6 +8,7 @@
     <view class="panel">
       <view class="heading">{{detail.name}}</view>
       <view class="muted">{{detail.gift}} · 门店额度 {{detail.quantity}} 份</view>
+      <view class="muted" wx:if="{{detail.store_quota_used}}">门店公共额度已占用 {{detail.store_quota_used}} 份</view>
     </view>
     <view class="panel" wx:if="{{!sharePage}}">
       <navigator wx:if="{{showShare}}" class="store-entry" url="/pages/gifts/index?id={{detail.id}}&focus=share">

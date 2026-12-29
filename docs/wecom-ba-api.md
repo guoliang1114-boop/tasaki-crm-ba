@@ -42,6 +42,15 @@
 - **`POST /api/ba/mini/events/{id}/reminders/plan/`** 未回执页发送 `{"scope":"invited","q":"陈"}`，按本人名下客户姓名跨页预览。空姓名查询全部未回执。返回 `candidates`（客户 ID 和姓名）、`eligible_ids`、`excluded` 等。单人预览仍传 `customer_ids`，两种方式不能混用。创建任务仍提交确认勾选的 ID，不能直接按筛选条件发送。先发布 CRM 后端再更新 SA。
 - **`POST /api/customer/check-in/redeem/`** 扫描客户出示的签到二维码后提交 `{token, event_id}`。成功返回 `{id, event, status}`。小程序确认场次匹配且 `status` 为 `attended` 后刷新名单。 [活动页](../miniprogram/pages/events/index.js) · [后端实现](../../tasaki-crm/backend/customer_portal/events.py)
 
+## 礼品与店长代发
+
+以下路径相对 `/api/ba/mini/gifts/{id}/`。未发放名单包含可交付原单和无单候选。客户须归属本店在职 SA，人群包仍按发布名单筛选。
+
+- GET `customers/?page=1&q=` 按 `has_more` 翻页。只有 `can_issue=true` 且有有效 `staff_id` 才能直发。保留不可发客户并展示原因。`store_quota_unavailable` 表示所属 SA 及本店公共额度均已用完，`insufficient_stock` 表示实物不足。
+- POST `issue/` 只传 `customer_id`、`expected_staff_id`、`request_id`。超时复用 UUID。店长优先使用客户所属 SA 额度，只有按门店分配的直发任务可在个人不足时动用公共额度。候选的 `quota_source` 是预估值，回执及明细返回实际来源 `staff` 或 `store`。原单仍用 `givings/{gid}/delivered/`。
+- 详情及 GET `allocations/` 返回店长的 `direct_quota_remaining`、可再分配的 `unshared` 与公共占用 `store_quota_used`。全店可发上限为可交付原单数加直发额度与可用库存的较小值。历史任务不限制库存。旧接口缺少新字段时仅汇总有效个人余额。
+- PUT `allocations/` 的变更行附带 `expected_quantity` 防止覆盖并发修改。保存冲突后刷新基准、保留草稿，需人工核对后重试。
+
 ## 小程序原生能力
 
 - `wx.qy.login()` 获取短期企微身份凭证，交给 CRM 核验。 [企微调用代码](../miniprogram/lib/wecom.js)

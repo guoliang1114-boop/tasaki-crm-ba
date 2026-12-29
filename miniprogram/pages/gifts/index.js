@@ -2,6 +2,10 @@ const { base, card, lifecycle, givingStatus, givingTitle, givingSheet, canPick, 
 const { openWorkspace } = require('../../lib/crm');
 const { deliverable } = require('../../lib/gift-manager');
 
+function draftRemaining(unshared, team) {
+  return unshared - team.reduce((sum, person) => sum + Number(person.draft) - person.quantity, 0);
+}
+
 Page({
   ...lifecycle,
   ...givingSheet,
@@ -78,14 +82,17 @@ Page({
       })),
     });
     if (showShare && this.sharePage) {
-      const { staff } = await this.api(this.path + 'allocations/');
+      const { staff, unshared: balance, store_quota_used, quantity } = await this.api(this.path + 'allocations/');
       const team = staff.map((person) => {
         const previous = draft.find((entry) => entry.id === person.id);
         const changed = canEditShare && previous && previous.draft !== String(previous.quantity);
         return { ...person, used: person.chosen + person.delivered + (person.lost || 0), draft: changed ? previous.draft : String(person.quantity) };
       });
-      const unshared = task.unshared - team.reduce((sum, person) => sum + Number(person.draft) - person.quantity, 0);
-      this.setData({ team, unshared });
+      this.shareBalance = balance ?? task.unshared;
+      this.setData({
+        team, unshared: draftRemaining(this.shareBalance, team),
+        detail: { ...this.data.detail, quantity: quantity ?? task.quantity, store_quota_used: store_quota_used ?? task.store_quota_used },
+      });
     } else if (pick) {
       await this.customers(selectedPage);
       if (selectedPage > 1 && !this.data.rows.length) await this.customers(1);
@@ -157,7 +164,7 @@ Page({
     if (team.some(row => row.draft !== String(row.quantity))) {
       wx.enableAlertBeforeUnload?.({ message: '额度分配尚未保存，确定离开？' });
     } else wx.disableAlertBeforeUnload?.();
-    this.setData({ team, unshared: this.data.detail.quantity - team.reduce((sum, p) => sum + Number(p.draft), 0) });
+    this.setData({ team, unshared: draftRemaining(this.shareBalance, team) });
   },
   allocate() {
     if (!this.data.canEditShare || !this.data.sharePage) return;
@@ -168,10 +175,11 @@ Page({
         const n = Number(p.draft);
         if (!/^\d+$/.test(p.draft) || n < p.used) throw new Error('请检查 ' + p.name + ' 的分配数量。');
         total += n;
-        if (n !== p.quantity) allocations.push({ staff_id: p.id, quantity: n });
+        if (n !== p.quantity) allocations.push({ staff_id: p.id, quantity: n,
+          ...(this.data.detail.store_quota_used != null && { expected_quantity: p.quantity }) });
       }
       if (!allocations.length) return;
-      if (total > this.data.detail.quantity) throw new Error('分配数量超过门店额度。');
+      if (this.data.unshared < 0) throw new Error('分配数量超过门店额度。');
       const ok = await wx.showModal({
         title: '保存分配',
         content: '调整 ' + allocations.length + ' 位 SA，合计分配 ' + total + ' 份，确认并通知？',
@@ -180,7 +188,10 @@ Page({
       try {
         await this.api(this.path + 'allocations/', { method: 'PUT', data: { allocations } });
       } catch (error) {
-        if (error.code === 'below_used') throw new Error('分配数量低于当前所需额度，请核对后重试。');
+        if (['below_used', 'over_allocated', 'allocation_changed'].includes(error.code)) {
+          await this.load(true);
+          throw new Error('额度已变化，已刷新余额并保留草稿，请核对分配数量。');
+        }
         throw error;
       }
       wx.disableAlertBeforeUnload?.();

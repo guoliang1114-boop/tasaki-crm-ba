@@ -798,6 +798,76 @@ test('零库存仍可筛选 SA，待送出单与候选合并且不重复', async
   assert.deepEqual(home.data.rows.map(r => r.reason), ['待到货', '库存不足', '库存不足', '库存不足']);
 });
 
+test('测试3：店长在个人未分配时直接用公共额度，不预留、不调拨，刷新名单与库存', async () => {
+  const { page, crm } = runtime();
+  crm.startDemo();
+  const home = await page('gift-tasks');
+  const task = { id: 3, name: '测试3', selection: 'open', mode: 'store', state: 'active', quantity: 3,
+    delivered: 0, unshared: 3, store_quota_used: 0, direct_quota_remaining: 3, stock: { available: 3 }, givings: [] };
+  const customers = [1, 2, 3, 4].map(id => ({ id, name: '客户' + id, staff_id: 7, staff_name: '甲',
+    can_issue: true, quota_source: 'store' }));
+  const writes = [];
+  home.api = async (url, options) => {
+    if (url === 'ba/mini/gifts/') return { tasks: [task] };
+    if (url.endsWith('/allocations/')) return { ...task, staff: [{ id: 7, name: '甲', working: true, remaining: 0 }] };
+    if (url.includes('/customers/')) return { customers, total: customers.length, has_more: false };
+    if (!options) return task;
+    writes.push([url, options.data]);
+    task.delivered++;
+    task.unshared--;
+    task.direct_quota_remaining--;
+    task.store_quota_used++;
+    task.stock.available--;
+    task.givings.push({ id: 12, customer_id: 1, customer_name: '客户1', state: 'observing', staff_id: 7,
+      staff: '甲', actor_name: '店长', quota_source: 'store', delivered_at: '2026-12-29T10:00:00Z' });
+    return { giving_id: 12, quota_source: 'store' };
+  };
+  await home.load();
+  assert.equal(home.data.task.available, 3);
+  assert.equal(home.data.rows.length, 4);
+  assert.ok(home.data.rows.every(row => row.publicQuota && !row.reason));
+  await home.issue({ currentTarget: { dataset: { id: 1 } } });
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0][0], 'ba/mini/gifts/3/issue/');
+  assert.deepEqual(Object.keys(writes[0][1]).sort(), ['customer_id', 'expected_staff_id', 'request_id']);
+  assert.equal(home.data.task.available, 2);
+  assert.match(home.data.task.quotaNote, /剩余 2 份/);
+  assert.deepEqual(home.data.rows.map(row => row.id), [2,3,4]);
+  await home.selectFilter({ currentTarget: { dataset: { id: 'sent' } } });
+  assert.equal(home.data.rows[0].record.quota_source, 'store');
+});
+
+test('店长区分归属为空、公共额度耗尽、无实物和旧接口，不放开不合格客户', async () => {
+  const { page, crm } = runtime();
+  crm.startDemo();
+  const home = await page('gift-tasks');
+  const task = { id: 3, selection: 'open', mode: 'store', state: 'active', quantity: 3, delivered: 0,
+    unshared: 3, stock: { available: 3 }, givings: [] };
+  const balances = { unshared: 3, staff: [] };
+  const customers = [];
+  home.api = async url => {
+    if (url === 'ba/mini/gifts/') return { tasks: [task] };
+    if (url.endsWith('/allocations/')) return balances;
+    if (url.includes('/customers/')) return { customers, total: customers.length, has_more: false };
+    return task;
+  };
+  await home.load();
+  assert.equal(home.data.task.available, 0);
+  assert.match(home.data.emptyMessage, /归属本店在职 SA/);
+  Object.assign(balances, { store_quota_used: 3, unshared: 0, direct_quota_remaining: 0 });
+  customers.push({ id: 1, name: '顾客', staff_id: 7, can_issue: false, issue_reason: 'store_quota_unavailable' });
+  await home.load();
+  assert.match(home.data.rows[0].reason, /公共额度均已用完/);
+  Object.assign(balances, { store_quota_used: 0, unshared: 3, direct_quota_remaining: 3 });
+  task.stock.available = 0;
+  task.givings.push({ id: 11, customer_id: 2, customer_name: '待送', state: 'chosen', reserved: true });
+  customers[0].issue_reason = 'insufficient_stock';
+  await home.load();
+  assert.equal(home.data.task.available, 1);
+  assert.match(home.data.task.quotaNote, /到货和预留/);
+  assert.deepEqual(home.data.rows.map(row => row.reason), ['', '库存不足']);
+});
+
 test('店长交付已有记录，筛选和凭证区分所属顾问和操作人', async () => {
   const { page, crm, routes } = runtime();
   crm.startDemo();
@@ -1197,6 +1267,37 @@ test('店长分配礼品时不能挪用已选份额，也不能超过本店总�
   await gifts.allocate();
   assert.deepEqual(changes, [[{staff_id:5,quantity:3}]]);
   assert.equal(gifts.data.unshared, 0);
+});
+
+test('分配以最新公共余额为准，冲突后保留草稿，不能把已占用额度再分配', async () => {
+  const { page, crm } = runtime();
+  crm.startDemo();
+  const gifts = await page('gifts', { id: 1 });
+  gifts.sharePage = true;
+  const writes = [];
+  gifts.api = async (url, options) => {
+    if (options) {
+      writes.push(options.data.allocations);
+      throw Object.assign(new Error(), { code: 'over_allocated' });
+    }
+    if (url.endsWith('/allocations/')) return {
+      unshared: 1 - writes.length, store_quota_used: 1 + writes.length,
+      staff: [{ id: 1, working: true, name: '甲', quantity: 1, chosen: 0, delivered: 0 }],
+    };
+    return { mode: 'store', quantity: 3, state: 'active', unshared: 2, givings: [] };
+  };
+  await gifts.load();
+  assert.equal(gifts.data.unshared, 1);
+  gifts.amount({ currentTarget: { dataset: { id: 1 } }, detail: { value: '2' } });
+  assert.equal(gifts.data.unshared, 0);
+  await gifts.allocate();
+  assert.deepEqual(writes, [[{ staff_id: 1, quantity: 2, expected_quantity: 1 }]]);
+  assert.equal(gifts.data.detail.store_quota_used, 2);
+  assert.equal(gifts.data.unshared, -1);
+  assert.equal(gifts.data.team[0].draft, '2');
+  assert.match(gifts.data.error, /保留草稿/);
+  await gifts.allocate();
+  assert.equal(writes.length, 1);
 });
 
 test('旧积分和礼遇链接回到客户档案或客户列表，打开时不发送请求', async () => {

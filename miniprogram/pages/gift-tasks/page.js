@@ -20,6 +20,7 @@ function supportsDirectIssue(task) {
 }
 
 const issueReasons = {
+  store_quota_unavailable: '所属 SA 和门店公共额度均已用完',
   not_enough_left: '额度已用完', insufficient_stock: '库存不足',
   review_pending: '待复核', giving_restricted: '已有受限记录',
   already_chosen: '已有赠礼记录', already_delivered: '已发放',
@@ -181,18 +182,23 @@ module.exports = {
     const observing = this.givings.filter(row => row.record.state === 'observing').length;
     const manager = detail.unshared != null;
     let available = manager ? deliverable(detail) : availableToIssue(detail);
+    let quotaNote = '';
     const current = this.data.people[this.data.staffIndex]?.id;
     const people = [{ id: 0, name: '全部 SA' }];
     if (manager) {
       const staff = new Map(detail.givings.map(row => [row.staff_id, row.staff]));
       if (supportsDirectIssue(detail) && detail.state === 'active') {
         try {
-          const { staff: allocations } = await this.api(base + detail.id + '/allocations/');
-          for (const member of allocations) staff.set(member.id, member.name);
-          const remaining = allocations.reduce((total, member) => total + (member.working ? member.remaining || 0 : 0), 0);
-          available += Math.min(detail.stock?.available ?? (detail.selection ? 0 : Infinity), remaining);
+          const balances = await this.api(base + detail.id + '/allocations/');
+          for (const member of balances.staff) staff.set(member.id, member.name);
+          available = deliverable(detail, balances);
+          if (detail.mode === 'store' && balances.store_quota_used != null) {
+            quotaNote = '门店公共额度剩余 ' + balances.unshared + ' 份，优先使用所属 SA 额度。';
+          }
+          if (detail.stock?.available === 0) quotaNote += '暂无可直发实物，请核对到货和预留。';
         } catch {
-          if (!detail.selection || detail.stock?.available > 0) available = '—';
+          available = '—';
+          quotaNote = '额度读取失败，请刷新核对。';
         }
       }
       for (const [id, name] of staff) people.push({ id, name });
@@ -201,7 +207,7 @@ module.exports = {
     const progress = detail.quantity ? Math.round(1000 * detail.delivered / detail.quantity) / 10 : 0;
     const { givings, ...task } = detail;
     this.setData({
-      task: { ...summary(task), converted, observing, available, progress, canSelect: canPick(task) && reservable(task) > 0 },
+      task: { ...summary(task), converted, observing, available, quotaNote, progress, canSelect: canPick(task) && reservable(task) > 0 },
       manager, people, staffIndex, detailReady: true,
     });
     await this.resetRoster(visible);
@@ -209,6 +215,7 @@ module.exports = {
   async resetRoster(visible = pageSize) {
     this.visible = visible;
     this.candidates = [];
+    this.candidateTotal = null;
     this.matches = new Set();
     const { query, manager, task } = this.data;
     const lookup = query && (!manager || /^\d+$/.test(query));
@@ -233,7 +240,8 @@ module.exports = {
     try {
       if (this.nextCandidatePage > 10000) throw new Error('候选客户过多，请缩小搜索范围。');
       const path = base + task.id + '/customers/?page=' + this.nextCandidatePage;
-      const { customers, has_more } = await this.api(path + (query ? '&q=' + encodeURIComponent(query) : ''));
+      const { customers, has_more, total } = await this.api(path + (query ? '&q=' + encodeURIComponent(query) : ''));
+      if (total != null) this.candidateTotal = total;
       const used = new Map(this.givings.map(row => [row.record.id, row.id]));
       const customersWithRecords = new Set(this.givings.map(row => row.id));
       const direct = supportsDirectIssue(task) && task.state === 'active';
@@ -242,7 +250,7 @@ module.exports = {
         this.matches.add(row.id);
         if (used.has(row.giving_id)) this.matches.add(used.get(row.giving_id));
         if (row.chosen || row.giving_id || customersWithRecords.has(row.id)) continue;
-        if (direct && row.staff_id) {
+        if (direct && (row.staff_id || row.name)) {
           this.candidates.push({ ...customerRow(row), candidate: row });
         } else if (!direct && !task.selection && canPick(task)) {
           this.candidates.push(customerRow(row));
@@ -273,13 +281,22 @@ module.exports = {
     const moreCandidates = Boolean(this.nextCandidatePage && (query || filter === 'all' || filter === 'pending'));
     const issued = query && filter === 'pending' && sent.length
       ? sent.length === 1 ? '该客户已发放（' + sent[0].name + '）' : '有 ' + sent.length + ' 位匹配客户已发放' : '';
+    let emptyMessage = query ? '未找到符合条件的客户' : '暂无符合此状态的客户';
+    if (manager && !query && filter === 'pending' && supportsDirectIssue(task) && task.state === 'active') {
+      if (staff) emptyMessage = '该 SA 暂无未发放客户，请切换至全部 SA 核对。';
+      else if (this.candidateTotal === 0) {
+        const scope = task.selection === 'segment' || task.mode === 'segment' ? '人群包内' : '本店';
+        emptyMessage = scope + '暂无符合条件的客户，请核对客户是否归属本店在职 SA。';
+      } else if (sent.length) emptyMessage = '暂无未发放客户，可切换至已发放查看记录。';
+    }
     this.setData({
+      emptyMessage,
       filters: task.history ? endedFilters : filters,
       rows: matching.slice(0, this.visible).map(row => {
         if (task.history) return { ...row, status: outcomes[row.record.state] || '已发放' };
         const reason = row.sent ? '' : blocked(task, row.record, row.candidate);
         const failure = !row.sent && this.failure?.id === row.id ? this.failure.message : '';
-        return { ...row, reason, failure, status: row.sent ? '已发放' : '未发放' + (reason ? ' · ' + reason : '') };
+        return { ...row, reason, failure, publicQuota: (row.record || row.candidate)?.quota_source === 'store', status: row.sent ? '已发放' : '未发放' + (reason ? ' · ' + reason : '') };
       }),
       issued, more: matching.length > this.visible || moreCandidates,
       visibleCandidateError: moreCandidates ? this.data.candidateError : '',

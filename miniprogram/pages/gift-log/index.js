@@ -29,7 +29,8 @@ Page({
             const target = action.kind === 'correct' ? ' → #' + action.after.customer_id : '';
             return {
               id: action.id, date: eventDate(action.created_at), operator: action.actor?.trim() || '未记录',
-              title: labels[action.kind] + (id ? ' · ' + (names.get(id) || '') + ' #' + id : '') + target,
+              title: labels[action.kind] + (id ? ' · ' + (names.get(id) || '') + ' #' + id : '') + target +
+                (action.after?.quota_source === 'store' ? ' · 门店公共额度' : ''),
             };
           });
       } else this.entries = task.givings.filter((row) => row.delivered_at)
@@ -37,7 +38,7 @@ Page({
         .map((row) => ({
           id: row.id,
           date: eventDate(row.delivered_at),
-          title: manager ? row.customer_name + ' · 已发放 ' + task.gift + ' 1份'
+          title: manager ? row.customer_name + ' · 已发放 ' + task.gift + ' 1份' + (row.quota_source === 'store' ? ' · 门店公共额度' : '')
             : '向' + row.customer_name + '发放' + task.gift + ' 1 份',
           operator: row.actor_name?.trim() || '未记录',
         }));

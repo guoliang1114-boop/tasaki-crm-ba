@@ -37,6 +37,7 @@
         </block>
       </view>
       <view wx:if="{{detailReady && task.history && task.observing}}" class="gift-observation">还有 {{task.observing}} 份在观察中，期满后确认转化结果</view>
+      <view wx:if="{{manager && detailReady && task.quotaNote}}" class="muted field">{{task.quotaNote}}</view>
       <navigator wx:if="{{manager && detailReady}}" class="gift-admin-entry" url="/pages/gifts/index?id={{task.id}}">
         <text>门店管理</text><text class="text-link store-link">{{task.history ? '查看记录' : '额度、库存与纠错'}}　›</text>
       </navigator>
@@ -78,7 +79,7 @@
                 <text class="avatar gift-roster-avatar">{{item.initial}}</text>
                 <view class="gift-roster-copy">
                   <view class="gift-roster-name">{{item.name}}<text wx:if="{{manager}}" class="store-id"> #{{item.id}}</text></view>
-                  <view class="gift-roster-meta {{task.history && item.converted ? 'converted' : ''}}"><text wx:if="{{manager}}">SA {{item.record.staff || item.candidate.staff_name}} · </text>{{item.status}}{{manager ? '' : ' · 1 份'}}</view>
+                  <view class="gift-roster-meta {{task.history && item.converted ? 'converted' : ''}}"><text wx:if="{{manager}}">SA {{item.record.staff || item.candidate.staff_name}} · </text>{{item.status}}<text wx:if="{{manager && item.publicQuota}}">{{item.candidate ? ' · 预计用公共额度' : ' · 门店公共额度'}}</text>{{manager ? '' : ' · 1 份'}}</view>
                 </view>
               </view>
               <button wx:if="{{item.sent}}" class="gift-outline" size="mini" disabled="{{busy}}" data-id="{{item.id}}" bindtap="openGiving">查看凭证</button>
@@ -89,7 +90,7 @@
 
         </block>
         <view class="muted gift-roster-feedback" wx:if="{{!rows.length && !busy && !visibleCandidateError && !more && !issued}}">
-          {{query ? '未找到符合条件的客户' : '暂无符合此状态的客户'}}
+          {{emptyMessage}}
           <button wx:if="{{query}}" class="gift-outline gift-more" bindtap="clearSearch">清空搜索</button>
         </view>
         <view class="muted gift-roster-feedback" wx:if="{{busy && !issuing}}">正在加载客户…</view>
@@ -118,6 +119,7 @@
     <block wx:else>
     <view class="giving-field"><text>礼品</text><text>{{task.gift}} × 1</text></view>
     <block wx:if="{{manager}}">
+      <view wx:if="{{contact.record.quota_source}}" class="giving-field"><text>额度来源</text><text>{{contact.record.quota_source === 'store' ? '门店公共' : 'SA 个人'}}</text></view>
       <view class="giving-field"><text>所属 SA</text><text>{{contact.record.staff}}</text></view>
       <view class="giving-field"><text>实际发放人</text><text>{{contact.actor}}</text></view>
     </block>
