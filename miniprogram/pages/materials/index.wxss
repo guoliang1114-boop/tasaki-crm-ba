@@ -1,10 +1,20 @@
 @import "../customers/index.wxss";
 @import "../../styles/pager.wxss";
 @import "../../styles/material.wxss";
-.panel .choices { gap: 10rpx; }
-.panel .choices .tab { padding: 8rpx 15rpx; font-size: 24rpx; }
-.panel .choices:last-child { margin-bottom: 0; }
-.picker-actions { display: flex; gap: 16rpx; }
+.picker-actions { display: flex; align-items: center; flex-shrink: 0; gap: 12rpx; }
+.picker-actions button.material-text-action {
+  min-height: 52rpx;
+  padding: 0 18rpx;
+  border: 1px solid #c9c9c9;
+  border-radius: 10rpx;
+  background: #fff;
+  color: var(--ink);
+}
+.picker-actions button.material-text-action.is-active {
+  border-color: #a5c0b4;
+  background: var(--mint);
+  color: #27483c;
+}
 .picker-with-dock { padding-bottom: calc(172rpx + env(safe-area-inset-bottom)); }
 .picker-with-dock .dock .row-meta { margin-bottom: 10rpx; }
 .customer-list .select-recipient { display: flex; width: 100%; }

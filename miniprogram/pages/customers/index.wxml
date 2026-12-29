@@ -14,9 +14,6 @@
       <text>扫会员码</text>
     </button>
   </view>
-  <view class="choices filter-tabs">
-    <button wx:for="{{tabs}}" wx:key="id" size="mini" class="tab {{filter === item.id ? 'active' : ''}}" bindtap="pickFilter" data-id="{{item.id}}" aria-pressed="{{filter === item.id}}">{{item.label}}</button>
-  </view>
 </view>
 <view class="panel customer-list">
   <view wx:if="{{error}}" class="feedback error" bindtap="load">{{error}} 点此重试。</view>

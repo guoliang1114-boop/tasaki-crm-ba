@@ -1,7 +1,7 @@
 const sso = require('../../lib/sso');
 const { openWorkspace, getToken, isDemo } = require('../../lib/crm');
 const { recordId } = require('../../lib/presentation');
-const { base, kinds, formats, statuses, tabs, recipient, material, chatCustomer, exclusionLabels } = require('../../lib/materials');
+const { base, kinds, formats, tabs, recipient, material, chatCustomer, exclusionLabels } = require('../../lib/materials');
 
 const { shareSelection } = require('../../lib/material-share');
 
@@ -10,7 +10,7 @@ const categories = [...tabs(kinds).slice(1), { id: 'script', label: '话术' }];
 Page({
   data: {
     picking: false, toolbar: false, customer: null, item: null, term: '', kind: 'product', format: '',
-    categories, kinds: tabs(statuses), formats: tabs(formats), filtersOpen: false,
+    categories, formats: tabs(formats), filtersOpen: false,
     rows: [], count: 0, page: 1, pages: 1,
     loading: true, starting: true, error: '', blocked: '',
     multi: false, selected: {}, selectedCount: 0, unlinkedCount: 0,
@@ -27,6 +27,7 @@ Page({
     if (!openWorkspace(this)) return;
     this.customerId = recordId(query.customer);
     this.pickingId = recordId(query.pick);
+    this.directSend = Boolean(this.pickingId && query.entry === 'send');
     if ((query.customer && !this.customerId) || (query.pick && !this.pickingId) || (toolbar && this.pickingId)) {
       this.invalid = true;
       this.setData({ blocked: '入口已失效，请返回重试。' });
@@ -95,7 +96,7 @@ Page({
     const ticket = this.ticket = Symbol();
     const { picking, page, term, kind, format, customer } = this.data;
     const params = ['page=' + page, 'q=' + encodeURIComponent(term.trim())];
-    if (picking) params.push('lookup=name_or_tail', 'status=' + kind);
+    if (picking) params.push('lookup=name_or_tail');
     else params.push('kind=' + kind, 'material_format=' + format);
     this.setData({ loading: true, error: '' });
     try {
@@ -210,9 +211,30 @@ Page({
   selectCustomer(row) {
     if (this.navigating) return;
     this.navigating = true;
+    if (this.directSend) {
+      wx.navigateTo({
+        url: '/pages/material-preview/index?id=' + this.pickingId + '&customer=' + row.id + '&entry=picker',
+        fail: () => wx.showToast({ title: '无法打开发送确认，请重试', icon: 'none' }),
+        complete: () => { this.navigating = false; },
+      });
+      return;
+    }
     wx.disableAlertBeforeUnload?.();
     this.getOpenerEventChannel().emit('selected', row);
     wx.navigateBack({ complete: () => { this.navigating = false; } });
+  },
+  sendMaterial(event) {
+    if (this.data.toolbar || this.customerId) return this.choose(event);
+    const { rows, loading, blocked } = this.data;
+    const row = rows[event.currentTarget.dataset.index];
+    if (loading || blocked || !row || this.navigating) return;
+    this.navigating = true;
+    wx.navigateTo({
+      url: '/pages/materials/index?pick=' + row.id + '&entry=send',
+      success: () => { this.refreshOnReturn = true; },
+      fail: () => wx.showToast({ title: '无法打开客户列表，请重试', icon: 'none' }),
+      complete: () => { this.navigating = false; },
+    });
   },
   choose(event) {
     const { picking, rows, toolbar, customer, loading, blocked } = this.data;

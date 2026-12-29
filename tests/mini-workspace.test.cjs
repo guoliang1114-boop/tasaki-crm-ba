@@ -2084,7 +2084,7 @@ test('话术按入口选择，客户档案和跟进草稿切换栏目时不弹�
   }
 });
 
-test('客户查找限定姓名和尾号，按页追加并保留筛选，服务异常时可重试', async () => {
+test('客户查找限定姓名和尾号，按页追加并保留搜索词，服务异常时可重试', async () => {
   const {page,crm} = runtime();
   crm.startDemo();
   const p=await page('customers');
@@ -2097,7 +2097,7 @@ test('客户查找限定姓名和尾号，按页追加并保留筛选，服务�
     }
   };
   const calls = [];
-  p.setData({term:'2716',filter:'member'});
+  p.setData({term:'2716'});
   const first = {id:1,name:'甲',status:'member'};
   const second = {id:2,name:'乙',status:'member'};
   p.api=async u=>{
@@ -2106,9 +2106,9 @@ test('客户查找限定姓名和尾号，按页追加并保留筛选，服务�
     throw Error('连接失败');
   };
   await p.load();
-  assert.match(calls[0],/page=1&lookup=name_or_tail&status=member&q=2716/);
+  assert.match(calls[0],/page=1&lookup=name_or_tail&q=2716$/);
   await p.onReachBottom();
-  assert.match(calls[1],/page=2&lookup=name_or_tail&status=member&q=2716/);
+  assert.match(calls[1],/page=2&lookup=name_or_tail&q=2716$/);
   assert.match(p.data.moreError,/连接失败/);
   assert.deepEqual(p.data.rows.map(row=>row.id),[1]);
   assert.equal(p.data.page,1);
@@ -2138,7 +2138,7 @@ test('客户查找限定姓名和尾号，按页追加并保留筛选，服务�
   assert.equal(p.data.page,2);
 });
 
-test('客户滚动加载中切换筛选，旧请求不能覆盖新结果', async () => {
+test('客户滚动加载中更换搜索词，旧请求不能覆盖新结果', async () => {
   const {page,crm} = runtime();
   crm.startDemo();
   const p=await page('customers');
@@ -2150,7 +2150,8 @@ test('客户滚动加载中切换筛选，旧请求不能覆盖新结果', async
     return Promise.resolve({count:1,next:false,results:[{id:3,name:'丙'}]});
   };
   const pending=p.loadMore();
-  await p.pickFilter({currentTarget:{dataset:{id:'prospect'}}});
+  p.search({detail:{value:'丙'}});
+  await p.load();
   finish({count:20,next:true,results:[{id:2,name:'乙'}]});
   await pending;
   assert.deepEqual(p.data.rows.map(row=>row.id),[3]);
@@ -2230,6 +2231,33 @@ test('工作台素材从 CRM 客户列表选人，查看收件人后才发起企
   assert.equal(preview.data.confirm, true);
   assert.equal(preview.data.customer.label, '示例客户 · 尾号 1200');
   assert.deepEqual([...state.copies, ...state.chats, ...state.records], []);
+});
+
+test('素材卡片发送直达选客，选定后仍须确认，完成返回素材库', async () => {
+  const { page, state, wx } = await sharingRuntime();
+  const routes = [];
+  wx.navigateTo = options => {
+    routes.push(options.url);
+    options.success?.();
+    options.complete?.();
+  };
+  const tap = { currentTarget: { dataset: { index: 0 } } };
+  const list = await page('materials');
+  list.sendMaterial(tap);
+  assert.equal(routes[0], '/pages/materials/index?pick=3&entry=send');
+  const picker = await page('materials', { pick: '3', entry: 'send' });
+  assert.equal(picker.data.item.id, 3);
+  picker.choose(tap);
+  assert.equal(routes[1], '/pages/material-preview/index?id=3&customer=8&entry=picker');
+  const preview = await page('material-preview', { id: '3', customer: '8', entry: 'picker' });
+  assert.equal(preview.data.confirm, true);
+  assert.equal(preview.data.customer.id, 8);
+  assert.equal(preview.data.fixed, false);
+  assert.deepEqual([...state.copies, ...state.chats, ...state.records], []);
+  let back;
+  wx.navigateBack = options => { back = options; };
+  preview.finish();
+  assert.equal(back.delta, 2);
 });
 
 test('素材群发多选保留搜索前勾选，跳过未关联好友，体验模式不拉起企微或创建任务', async () => {

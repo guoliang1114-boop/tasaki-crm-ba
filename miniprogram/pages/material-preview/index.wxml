@@ -58,7 +58,9 @@
         <button class="button primary" bindtap="proceed" disabled="{{!item.link || busy}}" loading="{{busy}}">{{!customer ? '选择客户' : (toolbar ? '发送到当前会话' : '复制并打开企微')}}</button>
         <view class="muted row-meta">{{toolbar ? '确认后向当前单聊发送一张素材卡片。' : '请在企微中粘贴发送，返回后确认是否已发送。'}}</view>
         <button wx:if="{{customer && !fixed}}" size="mini" class="text-link field change" bindtap="choose" disabled="{{busy}}">更换客户</button>
-        <button wx:if="{{!toolbar && !fixed}}" size="mini" class="text-link field change" bindtap="openBroadcastHistory" disabled="{{busy}}">群发记录</button>
+        <view wx:if="{{!toolbar && !fixed}}" class="broadcast-history-action">
+          <button size="mini" class="material-text-action" bindtap="openBroadcastHistory" disabled="{{busy}}">群发记录<text class="text-link material-action-arrow" aria-hidden="true">›</text></button>
+        </view>
       </view>
     </block>
     <block wx:else>

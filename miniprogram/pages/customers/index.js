@@ -1,13 +1,8 @@
 const { openWorkspace } = require('../../lib/crm');
 const { customerRow } = require('../../lib/presentation');
 
-const tabs = [
-  { id: 'all', label: '全部' }, { id: 'member', label: '会员' },
-  { id: 'prospect', label: '潜客' }, { id: 'fan', label: '关注' },
-];
-
 Page({
-  data: { tabs, filter: 'all', term: '', page: 0, rows: [], count: 0, next: false,
+  data: { term: '', page: 0, rows: [], count: 0, next: false,
     loading: true, loadingMore: false, error: '', moreError: '' },
 
   onShow() {
@@ -49,14 +44,6 @@ Page({
     this.searchTimer = setTimeout(() => this.load(), 250);
   },
 
-  pickFilter(event) {
-    const filter = event.currentTarget.dataset.id;
-    if (filter === this.data.filter) return;
-    this.setData({ filter });
-    wx.pageScrollTo?.({ scrollTop: 0, duration: 0 });
-    return this.load();
-  },
-
   async load() {
     clearTimeout(this.searchTimer);
     this.searchPending = false;
@@ -74,9 +61,8 @@ Page({
 
   async fetchPage(page, append) {
     const id = this.requestId = Symbol();
-    const { filter, term } = this.data;
+    const { term } = this.data;
     const params = [`page=${page}`, 'lookup=name_or_tail'];
-    if (filter !== 'all') params.push(`status=${filter}`);
     if (term.trim()) params.push(`q=${encodeURIComponent(term.trim())}`);
     try {
       const result = await this.api(`customers/?${params.join('&')}`);

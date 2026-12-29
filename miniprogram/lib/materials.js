@@ -4,7 +4,6 @@ const sso = require('./sso');
 const base = 'ba/mini/materials/';
 const kinds = { product: '产品图', story: '系列故事', event: '活动' };
 const formats = { album: '图册', pdf: 'PDF', h5: 'H5', card: '链接卡片' };
-const statuses = { member: '会员', prospect: '潜客', fan: '关注' };
 function tabs(map) {
   return [{ id: '', label: '全部' }, ...Object.keys(map).map(id => ({ id, label: map[id] }))];
 }
@@ -87,4 +86,4 @@ async function sendCard(item, external) {
   await invoke('sendChatMessage', { msgtype: 'news', news, enterChat: false }, '企微未能发送卡片，请检查会话后重试。');
 }
 
-module.exports = { base, kinds, formats, statuses, tabs, recipient, material, chatCustomer, sendCard, exclusionLabels, broadcast };
+module.exports = { base, kinds, formats, tabs, recipient, material, chatCustomer, sendCard, exclusionLabels, broadcast };

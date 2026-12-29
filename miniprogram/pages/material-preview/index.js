@@ -25,7 +25,8 @@ Page({
     this.session = getToken();
     this.id = recordId(query.id);
     this.customerId = recordId(query.customer);
-    this.setData({ toolbar: query.entry === 'toolbar', fixed: !!this.customerId });
+    this.confirmOnLoad = query.entry === 'picker' && Boolean(this.customerId);
+    this.setData({ toolbar: query.entry === 'toolbar', fixed: !!this.customerId && !this.confirmOnLoad });
     if (!this.id || ((query.customer || this.data.toolbar) && !this.customerId)) {
       this.setData({ loading: false, error: '入口已失效，请返回素材库。' });
       return;
@@ -100,7 +101,8 @@ Page({
         this.external = match.external;
         customer = match.customer;
       } else if (this.customerId) customer = recipient(await this.api('customers/' + this.customerId + '/'));
-      this.setData({ item, customer });
+      this.setData({ item, customer, confirm: this.confirmOnLoad && Boolean(item.link) });
+      this.confirmOnLoad = false;
     } catch (e) {
       this.setData({ error: e.message });
     } finally {

@@ -8,3 +8,5 @@
 .prompt .heading { margin-bottom: 15rpx; }
 .prompt .row { margin: 15rpx 0 22rpx; }
 .broadcast-result { margin: 12rpx 0 0; }
+
+.broadcast-history-action { display: flex; justify-content: flex-end; margin-top: 8rpx; }

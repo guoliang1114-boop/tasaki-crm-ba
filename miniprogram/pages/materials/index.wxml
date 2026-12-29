@@ -24,16 +24,13 @@
       <view class="section-head">
         <view class="title">选择客户</view>
         <view class="picker-actions">
-          <button size="mini" class="text-link list-refresh" bindtap="reset">重置</button>
-          <button size="mini" class="text-link list-refresh" aria-pressed="{{multi}}" bindtap="toggleMulti">{{multi ? '退出多选' : '多选'}}</button>
+          <button size="mini" class="material-text-action" bindtap="reset">重置</button>
+          <button size="mini" class="material-text-action {{multi ? 'is-active' : ''}}" aria-pressed="{{multi}}" bindtap="toggleMulti">{{multi ? '退出多选' : '多选'}}</button>
         </view>
       </view>
       <view class="search-field">
         <view class="search-icon" aria-hidden="true"></view>
         <input class="search-input" placeholder="姓名 / 手机号后四位" value="{{term}}" bindinput="search" maxlength="50" confirm-type="search" />
-      </view>
-      <view class="choices" aria-label="客户类型">
-        <button size="mini" wx:for="{{kinds}}" wx:key="id" class="tab {{kind===item.id ? 'active' : ''}}" aria-pressed="{{kind===item.id}}" data-field="kind" data-id="{{item.id}}" bindtap="filter">{{item.label}}</button>
       </view>
     </view>
     <view class="panel customer-list">
@@ -41,7 +38,7 @@
       <view wx:elif="{{loading}}" class="feedback neutral">正在加载客户…</view>
       <view wx:elif="{{!rows.length}}" class="feedback neutral">没有符合条件的客户。</view>
       <block wx:else>
-        <view class="list-meta"><text>符合条件 {{count}} 位</text><text>按最近更新排序</text></view>
+        <view class="list-meta"><text>符合条件 {{count}} 位</text></view>
         <block wx:if="{{multi}}">
           <checkbox-group wx:for="{{rows}}" wx:key="id" data-index="{{index}}" bindchange="toggleRecipient">
             <label class="row customer-row select-recipient">
@@ -119,7 +116,7 @@
             <view class="material-card-note">{{item.summary || item.description}}</view>
             <view class="material-card-footer">
               <text class="material-card-note">已发送 {{item.sent}} 次</text>
-              <button size="mini" class="material-send" data-index="{{index}}" bindtap="choose">发送</button>
+              <button size="mini" class="material-send" data-index="{{index}}" bindtap="sendMaterial">发送</button>
             </view>
           </view>
         </view>
