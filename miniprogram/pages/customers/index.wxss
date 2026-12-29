@@ -9,3 +9,5 @@
 .customer-heading .filter-tabs { margin: 20rpx 0 0; }
 .customer-list .list-meta { display: flex; justify-content: space-between; font-size: 24rpx; color: var(--muted); }
 .customer-meta { display: flex; align-items: center; gap: 14rpx; }
+
+.customer-load-footer { text-align: center; padding: 22rpx 0 6rpx; margin: 0; }

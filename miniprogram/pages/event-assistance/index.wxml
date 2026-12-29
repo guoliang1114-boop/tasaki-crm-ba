@@ -37,7 +37,7 @@
   <view wx:else class="panel">
     <view class="row">
       <view class="row-grow"><view class="heading">{{customer.name}}</view><view wx:if="{{customer.phone}}" class="muted row-meta">{{customer.phone}}</view></view>
-      <button size="mini" class="button compact" bindtap="changeCustomer" disabled="{{activityBusy}}">更换客户</button>
+      <button size="mini" class="button compact" wx:if="{{!fixed}}" bindtap="changeCustomer" disabled="{{activityBusy}}">更换客户</button>
     </view>
     <view wx:if="{{eventMessage}}" class="feedback field">{{eventMessage}}</view>
     <view wx:if="{{!events && activityBusy}}" class="feedback neutral field">正在加载活动…</view>
@@ -50,7 +50,7 @@
         <view class="row-title">{{item.name}}</view>
         <view class="muted">{{item.date}}<text wx:if="{{item.statusLabel}}"> · {{item.statusLabel}}</text><text wx:if="{{item.status !== 'attended' && item.status !== 'confirmed'}}"> · 余 {{item.remaining}} 席</text><text wx:if="{{item.late}}"> · 回复已截止</text></view>
       </view>
-      <button size="mini" class="button compact" data-id="{{item.id}}" bindtap="pickEvent" disabled="{{item.disabled || activityBusy}}">{{item.status === 'attended' ? '已签到' : item.disabled ? '已满席' : chosenEvent.id === item.id ? '已选' : '选择'}}</button>
+      <button size="mini" class="button compact" data-id="{{item.id}}" bindtap="pickEvent" disabled="{{item.disabled || activityBusy}}">{{item.status === 'attended' ? '已签到' : item.disabled ? (item.remaining ? '不可办理' : '已满席') : chosenEvent.id === item.id ? '已选' : '选择'}}</button>
     </view>
     <view wx:if="{{chosenEvent}}" class="field">
       <view class="heading">{{activityMode === 'walk' ? (chosenEvent.status === 'confirmed' ? '确认代客签到' : '确认登记并签到') : (chosenEvent.status === 'declined' ? '客户改意后报名' : (chosenEvent.late ? '确认补报名' : '确认代客报名'))}}</view>

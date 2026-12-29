@@ -1,79 +1,134 @@
 const { openWorkspace } = require('../../lib/crm');
-const { eventDate, inviteLabels } = require('../../lib/presentation');
+const { recordId } = require('../../lib/presentation');
 const { takeEventSelection } = require('../../lib/event-navigation');
-const { eventAvailability, eventGuest } = require('../../lib/event-presentation');
+const { eventAvailability, localDate, storeZone, defaultIndex, roster, guestRow } = require('../../lib/event-presentation');
+const { preview, schedule, taskLabels, reminderError, taskUrl } = require('../../lib/event-reminders');
 
-const tabs = [{ id: 'all', label: '全部' }, ...['confirmed','tentative','invited','attended','declined','waitlist','no_show'].map((id) => ({ id, label: inviteLabels[id] }))];
+const pageSize = 50;
 function scan() {
   return new Promise((resolve, reject) => wx.scanCode({ onlyFromCamera: true, scanType: ['qrCode'], success: resolve, fail: reject }));
 }
 
 Page({
-  data: { activities: [], activityChoices: [], selected: null, operations: '', index: 0, tabs, tab: 'all', visible: [], scanning: false, loading: true, error: '', notice: '' },
+  data: { activityChoices: [], selected: null, operations: '', index: 0, tabs: [], tab: 'all', term: '',
+    visible: [], scanning: false, loading: true, error: '', notice: '' },
 
+  onLoad(query = {}) { this.requestedId = query.eventId ? recordId(query.eventId) || -1 : null; },
+  onHide() { this.cancelPreview(); },
+  onUnload() { this.cancelPreview(); },
   onShow() { if (openWorkspace(this) && !this.data.scanning) return this.load(); },
   onPullDownRefresh() {
     if (this.data.scanning) wx.stopPullDownRefresh();
     else this.load().finally(() => wx.stopPullDownRefresh());
   },
-
+  onReachBottom() {
+    if (this.data.visible.length < this.data.total) this.renderRows(this.data.visible.length + pageSize);
+  },
+  renderRows(limit) {
+    const { selected } = this.data;
+    this.setData({ visible: this.matches.slice(0, limit).map(row => guestRow(row, selected.phase)) });
+  },
   selectEvent(event) {
     const index = Number(event.detail.value);
     if (this.data.scanning || this.data.loading) return;
-    if (index === this.data.activities.length) return this.openOtherOperations();
-    if (index === this.data.index) return;
-    this.setData({ tab: 'all', notice: '', error: '' });
+    if (!Number.isInteger(index) || index < 0 || index >= this.activities.length) return;
+    if (index === this.data.index && this.data.selected) return;
+    this.setData({ tab: 'all', term: '', notice: '', error: '' });
     this.showEvent(index);
+    wx.pageScrollTo?.({ scrollTop: 0, duration: 0 });
   },
-
   selectTab(event) {
     const tab = event.currentTarget.dataset.id;
     if (tab === this.data.tab || this.data.scanning || this.data.loading) return;
+    if (tab === 'rate') return this.showOperations('rate');
     this.setData({ tab });
     this.showEvent(this.data.index);
   },
-
-  showEvent(index) {
-    const event = this.data.activities[index];
-    const selected = event ? { ...event, ...eventAvailability(event) } : null;
-    const tab = this.data.tab;
-    const visible = selected?.guests.filter(({ status }) =>
-      tab === 'all' || status === tab || (tab === 'confirmed' && status === 'attended')) || [];
-    this.setData({ index, selected, visible });
+  search(e) {
+    this.setData({ term: e.detail.value });
+    this.showEvent(this.data.index, false, true);
   },
-
+  clearSearch() { this.search({ detail: { value: '' } }); },
+  showEvent(index, preserve = false, typing = false) {
+    this.cancelPreview();
+    const event = this.activities[index];
+    if (!event) {
+      this.matches = [];
+      this.setData({ index: -1, selected: null, total: 0, visible: [], operations: '' });
+      return;
+    }
+    const { matches, tab, tabs, ...state } = roster(event, this.data.tab, this.data.term);
+    this.matches = matches;
+    // Keep full rosters in JS. Only transfer the visible rows to the view.
+    const { guests, ...info } = event;
+    const selected = { ...info, ...state };
+    const task = event.reminder?.latest_task;
+    const remind = tab === 'invited' && state.canRemind && matches.length > 0 && !this.demoSession;
+    const limit = preserve ? Math.max(pageSize, this.data.visible.length) : pageSize;
+    this.setData({ index, selected, tab, tabs, total: matches.length, remind, planError: '', planReady: false,
+      taskText: task ? (taskLabels[task.status] || '待核实') + ' · ' + task.total + ' 人' : '',
+      nextTime: schedule(event.reminder, event.zone), quiet: '', eligible: 0 });
+    this.renderRows(limit);
+    if (remind) this.timer = setTimeout(() => this.loadPlan(), typing ? 320 : 0);
+  },
+  cancelPreview() {
+    clearTimeout(this.timer);
+    this.previewKey = null;
+    this.plan = null;
+  },
+  async loadPlan() {
+    if (!this.data.remind || this.data.loading || !this.data.selected) return;
+    this.cancelPreview();
+    const key = this.previewKey = Symbol();
+    this.setData({ planError: '', planReady: false });
+    try {
+      const plan = await preview(this.api, this.data.selected.id, this.matches);
+      if (this.previewKey !== key) return;
+      this.plan = plan;
+      this.setData({ planReady: true, eligible: plan.eligible_count, nextTime: schedule(plan, this.zone),
+        quiet: plan.quiet_until ? '免打扰时段至 ' + localDate(plan.quiet_until, this.zone) : '' });
+    } catch (e) {
+      if (this.previewKey === key) this.setData({ planError: reminderError(e) });
+    }
+  },
+  openReminder() {
+    const { selected, term, loading, remind } = this.data;
+    if (loading || !remind || !this.plan) return;
+    if (!eventAvailability(selected).canRemind) return this.load();
+    const payload = { eventId: selected.id, name: selected.name, term, zone: this.zone, plan: this.plan,
+      candidates: this.matches.map(({ id, name }) => ({ id, name })) };
+    wx.navigateTo({ url: '/pages/event-reminder/index',
+      success: ({ eventChannel }) => eventChannel.emit('selection', payload),
+      fail: () => this.setData({ error: '暂时无法打开批量提醒。' }) });
+  },
+  openTask() {
+    const task = this.data.selected?.reminder?.latest_task;
+    if (task?.broadcast_ids?.length) wx.navigateTo({ url: taskUrl(task) });
+  },
   async load() {
+    const requested = takeEventSelection();
+    if (requested) this.requestedId = requested;
     if (this.loadingRequest) return;
     this.loadingRequest = true;
+    this.cancelPreview();
     const selectedId = this.data.selected?.id;
     this.setData({ loading: true, error: '' });
     try {
-      const rows = await this.api('campaigns/advisor-events/');
-      const activities = rows.map((event) => {
-        const date = eventDate(event.starts_at);
-        const counts = {};
-        for (const guest of event.guests) counts[guest.status] = (counts[guest.status] || 0) + 1;
-        // 已签到仍计入已确认，签到权限继续以客户的原始状态判断。
-        counts.confirmed = (counts.confirmed || 0) + (counts.attended || 0);
-        return {
-          ...event,
-          date,
-          cutoff: event.reply_by && eventDate(event.reply_by),
-          pickerLabel: `${event.name} · ${date.slice(5, 10)}`,
-          counts,
-          guests: event.guests.map(guest => eventGuest(guest, event)),
-        };
-      });
-      this.setData({ activities, activityChoices: [...activities, { pickerLabel: '按客户查找其他场次' }] });
-      const requestedId = takeEventSelection();
-      const requestedIndex = activities.findIndex(({ id }) => id === requestedId);
-      if (requestedId) {
-        this.setData({ tab: 'all', operations: '', notice: requestedIndex < 0 ? '该活动当前不可查看。' : '' });
-      }
-      const previousIndex = activities.findIndex(({ id }) => id === selectedId);
-      this.showEvent(requestedIndex >= 0 ? requestedIndex : Math.max(0, previousIndex));
+      const [rows, zone] = await Promise.all([this.api('campaigns/advisor-events/'), storeZone(this)]);
+      this.activities = rows.map(event => ({ ...event, zone, date: localDate(event.starts_at, zone),
+        cutoff: event.reply_by ? localDate(event.reply_by, zone) : '' }));
+      const activityChoices = this.activities.map(event => event.name + ' · ' + event.date.slice(5));
+      const previousExists = this.activities.some(event => event.id === selectedId);
+      const id = this.requestedId || (previousExists ? selectedId : null);
+      const index = id ? this.activities.findIndex(event => event.id === id) : defaultIndex(this.activities);
+      const preserve = !this.requestedId && previousExists && index >= 0;
+      this.requestedId = null;
+      this.setData({ activityChoices, ...(preserve ? {} : { tab: 'all', term: '', operations: '',
+        notice: id && index < 0 ? '该活动当前不可查看。请重新选择活动。' : '' }) });
+      this.showEvent(index, preserve);
     } catch (error) {
-      this.setData({ error: error.message });
+      this.setData({ error: error.message, ...(this.requestedId || [403,404].includes(error.status)
+        ? { selected: null, activityChoices: [], visible: [], operations: '' } : {}) });
     } finally {
       this.loadingRequest = false;
       this.setData({ loading: false });
@@ -82,10 +137,12 @@ Page({
 
   openGuest(event) {
     const { selected, loading, scanning } = this.data;
-    const guest = selected?.guests.find(row => row.id === Number(event.currentTarget.dataset.id));
-    if (!guest || loading || scanning) return;
+    const guest = this.matches?.find(row => row.id === Number(event.currentTarget.dataset.id));
+    if (!guest || !selected || loading || scanning) return;
+    const quick = event.currentTarget.dataset.quick;
+    const mode = quick && guestRow(guest, selected.phase).quick === quick ? '&action=' + quick : '';
     wx.navigateTo({
-      url: '/pages/event-guest/index?eventId=' + selected.id + '&guestId=' + guest.id,
+      url: '/pages/event-guest/index?eventId=' + selected.id + '&guestId=' + guest.id + mode,
       fail: () => this.setData({ error: '暂时无法打开来宾详情，请重试。' }),
     });
   },
@@ -93,11 +150,11 @@ Page({
   showOperations(mode) {
     if (this.data.scanning || this.data.loading) return;
     if (mode === 'current' && (!this.data.selected || !eventAvailability(this.data.selected).canCheckIn)) return;
-    this.showEvent(this.data.index);
+    if (this.activities) this.showEvent(this.data.index);
     this.setData({ operations: mode });
   },
 
-  openOperations() { return this.showOperations('current'); },
+  openWalk() { this.showOperations('current'); return this.openAssistance({ currentTarget: { dataset: { mode: 'walk' } } }); },
   openOtherOperations() { return this.showOperations('lookup'); },
   closeOperations() { this.setData({ operations: '' }); },
   ignoreOperationsTouch() {},
@@ -139,7 +196,7 @@ Page({
   async demoCheckIn() {
     const { selected, scanning } = this.data;
     if (!this.demoSession || !selected || scanning) return;
-    const guests = selected.guests.filter(guest => guest.status === 'confirmed');
+    const guests = this.activities[this.data.index].guests.filter(guest => guest.status === 'confirmed');
     if (!guests.length) {
       this.setData({ tab: 'attended', notice: '已确认的示例来宾均已签到。' });
       this.showEvent(this.data.index);
@@ -177,10 +234,13 @@ Page({
       if (!token || token.length > 512) throw new Error('无法识别活动签到码。');
       const result = await this.api('customer/check-in/redeem/', { data: { token, event_id: selected.id } });
       if (result.event !== selected.id || result.status !== 'attended') throw new Error('未收到有效的签到结果。');
-      this.setData({ tab: 'attended', notice: '签到成功。' });
+      this.setData({ tab: 'attended', term: '', notice: '签到成功。' });
       await this.load();
     } catch (error) {
-      if (!/cancel/i.test(error.errMsg || '')) this.setData({ error: error.message || '无法打开摄像头，请检查小程序权限。' });
+      if (/cancel/i.test(error.errMsg || '')) return;
+      if (error.code === 'already_checked_in') await this.load();
+      const denied = error.status === 403 || error.code === 'member_not_visible';
+      this.setData({ error: denied ? '无权签到，请交由客户所属 SA 或本店店长办理。' : error.message || '无法打开摄像头，请检查小程序权限。' });
     } finally {
       this.setData({ scanning: false });
     }

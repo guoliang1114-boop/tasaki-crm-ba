@@ -162,6 +162,7 @@ test('SA 代客签到、预约、编辑备注，体验数据只在本次会话�
   const events = await page('events');
   const detail = await page('event-guest', { eventId: 1, guestId: 1 });
   detail.openConfirmation({ currentTarget: { dataset: { action: 'check-in' } } });
+  detail.confirmConsent({ detail: { value: ['yes'] } });
   await detail.submitConfirmation();
   await events.onShow();
   assert.equal(events.data.visible[0].status, 'attended');
@@ -281,15 +282,20 @@ test('按场次开放报名和签到，旧活动保持只读，办理页不会�
   const action = (name) => ({ currentTarget: { dataset: { mode: name } } });
   const select = value => events.selectEvent({ detail: { value } });
   await events.load();
-  await events.openOperations();
-  assert.equal(events.data.selected.statusLabel, '邀约中');
-  assert.equal(events.data.selected.registrationLabel, '补报名');
+  assert.equal(events.data.selected.id, 41);
+  assert.deepEqual(events.data.activityChoices.map(label => label.split(' · ')[0]), activities.map(row => row.name));
+  select(activities.length);
+  assert.equal(events.data.selected.id, 41);
+  assert.equal(events.data.operations, '');
+  select(0);
+  events.showOperations('current');
+  assert.equal(events.data.selected.statusLabel, '回执已截止');
   await events.openAssistance(action('walk'));
   assert.equal(routes.length, 0);
   await events.openAssistance(action('register'));
   assert.equal(routes.length, 0);
   await select(1);
-  await events.openOperations();
+  events.showOperations('current');
   assert.equal(events.data.selected.statusLabel, '活动当天');
   await events.openAssistance(action('register'));
   assert.equal(routes.length, 0);
@@ -297,12 +303,19 @@ test('按场次开放报名和签到，旧活动保持只读，办理页不会�
   assert.match(routes.pop(), /mode=walk&eventId=41&eventName=/);
   for (const index of [2, 3]) {
     await select(index);
-    await events.openOperations();
+    events.showOperations('current');
     assert.equal(events.data.selected.statusLabel, '已结束');
     await events.openAssistance(action('walk'));
     assert.equal(routes.length, 0);
   }
-  await select(4);
+  events.api = async () => activities.slice(0, 1);
+  await events.load();
+  assert.equal(events.data.activityChoices.length, 1);
+  events.api = async () => [];
+  await events.load();
+  assert.equal(events.data.activityChoices.length, 0);
+  assert.equal(events.data.selected, null);
+  events.openOtherOperations();
   await events.openAssistance(action('walk'));
   assert.equal(routes.pop(), '/pages/event-assistance/index?mode=walk');
   const assistance = await page('event-assistance', { mode: 'register', eventId: '40' });
@@ -341,7 +354,7 @@ test('来宾详情补报名要求填写原因，余位冲突后重新确认才�
   routes.length = 0;
   await activity.load();
   assert.equal(activity.data.guest.canRegister, true);
-  assert.equal(activity.data.activity.registrationLabel, '补报名');
+  assert.equal(activity.data.activity.registrationLabel, '代客报名');
   await activity.openRegistration();
   assert.equal(activity.data.options.id, 7);
   activity.confirmConsent({ detail: { value: ['yes'] } });
@@ -349,7 +362,7 @@ test('来宾详情补报名要求填写原因，余位冲突后重新确认才�
   assert.equal(writes.length, 0);
   assert.match(activity.data.error, /补报名原因/);
   activity.editReason({ detail: { value: '客户已确认出席' } });
-  activity.pickCount({ detail: { value: 2 } });
+  activity.pickCount({ detail: { value: 0 } });
   await activity.saveRegistration();
   assert.deepEqual(activity.data.options.counts, ['0 位']);
   assert.equal(activity.data.consent, false);
@@ -358,7 +371,7 @@ test('来宾详情补报名要求填写原因，余位冲突后重新确认才�
   activity.confirmConsent({ detail: { value: ['yes'] } });
   await activity.saveRegistration();
   assert.deepEqual(writes, [
-    { event_id: 7, consent: true, companion_count: 2, reason: '客户已确认出席' },
+    { event_id: 7, consent: true, companion_count: 0, reason: '客户已确认出席' },
     { event_id: 7, consent: true, companion_count: 0, reason: '客户已确认出席' },
   ]);
   assert.equal(activity.data.form, '');
@@ -404,7 +417,7 @@ test('从活动页选客代报名并刷新活动，礼品选客、释放和送�
   const events = await page('events');
   const selected = events.data.selected;
   if (selected.canCheckIn) {
-    await events.openOperations();
+    events.showOperations('current');
     assert.equal(events.data.operations, 'current');
     await events.openAssistance({ currentTarget: { dataset: { mode: 'walk' } } });
     assert.equal(routes.pop(), '/pages/event-assistance/index?mode=walk&eventId=1&eventName=' + encodeURIComponent(selected.name));
@@ -422,7 +435,7 @@ test('从活动页选客代报名并刷新活动，礼品选客、释放和送�
   await detail.saveRegistration();
   assert.equal(routes.pop(), 'back');
   await events.onShow();
-  assert.equal(events.data.selected.guests.find(g => g.id === 2).status, 'confirmed');
+  assert.equal(events.data.visible.find(g => g.id === 2).status, 'confirmed');
   const gifts = await page('gifts', { id: 1, focus: 'pick' });
   const selectGiftTab = tab => gifts.selectTab({ currentTarget: { dataset: { tab } } });
   assert.equal(gifts.data.tab, 'pick');
@@ -1293,7 +1306,7 @@ test('活动已确认含已签到，已签到不能再次代客签到', async ()
   crm.startDemo();
   const p = await page('events');
   const guests = ['confirmed', 'attended', 'invited'].map((status, i) => ({ id: i + 1, name: '来宾', status }));
-  p.api = async () => [{ id: 4, status: 'open', guests }];
+  p.api = async () => [{ id: 4, status: 'open', starts_at: new Date().toISOString(), guests }];
   await p.load();
   const select = id => p.selectTab({ currentTarget: { dataset: { id } } });
   select('confirmed');
@@ -1308,6 +1321,7 @@ test('活动已确认含已签到，已签到不能再次代客签到', async ()
   assert.equal(detail.data.guest.status, 'attended');
   detail.api = async () => { throw Error('不应再次提交'); };
   detail.openConfirmation({ currentTarget: { dataset: { action: 'check-in' } } });
+  detail.confirmConsent({ detail: { value: ['yes'] } });
   await detail.submitConfirmation();
   assert.equal(detail.data.form, '');
   assert.equal(detail.data.error, '');
@@ -1375,7 +1389,7 @@ test('活动导航切到对应活动并显示全部回执，活动已不可见�
   };
   const activities = await page('events');
   activities.selectTab({ currentTarget: { dataset: { id: 'invited' } } });
-  assert.equal(activities.data.selected.id, 3);
+  assert.equal(activities.data.selected.id, 8);
   const pickSecond = () => navigation.openEventTab(events[1].id);
   pickSecond();
   assert.equal(routes.pop(), '/pages/events/index');
@@ -1634,24 +1648,79 @@ test('话术按入口选择，客户档案和跟进草稿切换栏目时不弹�
   }
 });
 
-test('客户查找限定姓名和尾号，翻页并保留筛选，服务异常时可重试', async () => {
+test('客户查找限定姓名和尾号，按页追加并保留筛选，服务异常时可重试', async () => {
   const {page,crm} = runtime();
   crm.startDemo();
   const p=await page('customers');
-  p.setData({term:'2716',filter:'member',page:2});
-  let url;
-  p.api=async u=>{url=u;throw Error('连接失败');};
-  await p.load();
-  assert.match(url,/lookup=name_or_tail/);
-  assert.match(p.data.error,/连接失败/);
+  // 模拟微信 setData 的数组路径追加行为。
+  p.setData = function (patch) {
+    for (const [key, value] of Object.entries(patch)) {
+      const index = /^rows\[(\d+)\]$/.exec(key);
+      if (index) this.data.rows[Number(index[1])] = value;
+      else this.data[key] = value;
+    }
+  };
+  const calls = [];
+  p.setData({term:'2716',filter:'member'});
+  const first = {id:1,name:'甲',status:'member'};
+  const second = {id:2,name:'乙',status:'member'};
   p.api=async u=>{
-    assert.equal(u,url);
-    return {count:12,pages:2,scope:'store',previous:true,results:[]};
+    calls.push(u);
+    if (u.includes('page=1')) return {count:12,pages:2,scope:'store',next:true,results:[first]};
+    throw Error('连接失败');
   };
   await p.load();
-  assert.equal(p.data.pages,2);
+  assert.match(calls[0],/page=1&lookup=name_or_tail&status=member&q=2716/);
+  await p.onReachBottom();
+  assert.match(calls[1],/page=2&lookup=name_or_tail&status=member&q=2716/);
+  assert.match(p.data.moreError,/连接失败/);
+  assert.deepEqual(p.data.rows.map(row=>row.id),[1]);
+  assert.equal(p.data.page,1);
+  await p.onReachBottom();
+  assert.equal(calls.length,2);
+  let finish;
+  p.api=u=>{
+    calls.push(u);
+    return new Promise(resolve=>{finish=resolve;});
+  };
+  const retry=p.loadMore();
+  await p.loadMore();
+  assert.equal(calls.length,3);
+  finish({count:12,pages:2,scope:'store',next:false,results:[first,second]});
+  await retry;
+  assert.deepEqual(p.data.rows.map(row=>row.id),[1,2]);
+  assert.equal(p.data.page,2);
+  assert.equal(p.data.moreError,'');
   assert.equal(p.data.scope,'store');
-  assert.equal(p.data.error,'');
+  assert.equal(p.data.pages,2);
+  await p.onReachBottom();
+  assert.equal(calls.length,3);
+  p.markCustomerOpened();
+  p.onHide();
+  await p.onShow();
+  assert.deepEqual(p.data.rows.map(row=>row.id),[1,2]);
+  assert.equal(p.data.page,2);
+});
+
+test('客户滚动加载中切换筛选，旧请求不能覆盖新结果', async () => {
+  const {page,crm} = runtime();
+  crm.startDemo();
+  const p=await page('customers');
+  p.api=async ()=>({count:20,next:true,results:[{id:1,name:'甲'}]});
+  await p.load();
+  let finish;
+  p.api=u=>{
+    if (u.includes('page=2')) return new Promise(resolve=>{finish=resolve;});
+    return Promise.resolve({count:1,next:false,results:[{id:3,name:'丙'}]});
+  };
+  const pending=p.loadMore();
+  await p.pickFilter({currentTarget:{dataset:{id:'prospect'}}});
+  finish({count:20,next:true,results:[{id:2,name:'乙'}]});
+  await pending;
+  assert.deepEqual(p.data.rows.map(row=>row.id),[3]);
+  assert.equal(p.data.page,1);
+  assert.equal(p.data.next,false);
+  assert.equal(p.data.loadingMore,false);
 });
 
 test('企微话术预览可取消，复制失败可重试，成功后仅打开会话', async () => {
@@ -1868,20 +1937,20 @@ test('SA 代客补报名随请求提交携伴人数与截止后原因，人数�
     assert.equal(path, 'ba/mini/customers/2/event-registration/');
     if (!options) return [{ id: 7, name: '补报名场次', starts_at: new Date().toISOString(), remaining: 3, companion_limit: 3, late: true }];
     requests.push(options.data);
-    return { event: 7, status: 'confirmed', created: true, companion_count: 2 };
+    return { event: 7, status: 'confirmed', created: true, companion_count: 0 };
   };
   await customer.selectCustomer({ currentTarget: { dataset: { id: 2 } } });
   await customer.pickEvent({ currentTarget: { dataset: { id: 7 } } });
-  assert.deepEqual(customer.data.chosenEvent.countOptions, ['0 位', '1 位', '2 位']);
+  assert.deepEqual(customer.data.chosenEvent.countOptions, ['0 位']);
   customer.consentEvent({ detail: { value: ['yes'] } });
-  customer.pickEventCount({ detail: { value: 2 } });
+  customer.pickEventCount({ detail: { value: 0 } });
   await customer.registerEvent();
   assert.equal(requests.length, 0);
   assert.match(customer.data.eventError, /原因/);
   customer.editEventReason({ detail: { value: '客户电话确认' } });
   await customer.registerEvent();
-  assert.deepEqual(requests, [{ event_id: 7, consent: true, companion_count: 2, reason: '客户电话确认' }]);
-  assert.match(customer.data.eventMessage, /携伴 2 位/);
+  assert.deepEqual(requests, [{ event_id: 7, consent: true, companion_count: 0, reason: '客户电话确认' }]);
+  assert.match(customer.data.eventMessage, /报名成功/);
 });
 
 test('修改携伴使用现有预留数，无活动容量字段时只允许减少并保持原筛选', async () => {
@@ -1918,7 +1987,7 @@ test('修改携伴使用现有预留数，无活动容量字段时只允许减�
   assert.deepEqual(requests, [{ event_id: 7, consent: true, companion_count: 0 }]);
   await activity.load();
   assert.equal(activity.data.tab, 'confirmed');
-  assert.equal(activity.data.selected.guests[0].reserved, 0);
+  assert.equal(activity.data.visible[0].reserved, 0);
 });
 
 test('体验会话可改携伴、代签和现场登记，操作日志倒序显示，会员码重置经二次确认', async () => {
@@ -1931,7 +2000,7 @@ test('体验会话可改携伴、代签和现场登记，操作日志倒序显�
   detail.confirmConsent({ detail: { value: ['yes'] } });
   await detail.saveCompanions();
   await activity.onShow();
-  assert.equal(activity.data.selected.guests[0].reserved, 2);
+  assert.equal(activity.data.visible[0].reserved, 2);
   const member = await page('customer', { id: 1 });
   const originalModal = wx.showModal;
   wx.showModal = async () => ({ confirm: false });
@@ -1966,7 +2035,7 @@ test('体验会话可改携伴、代签和现场登记，操作日志倒序显�
   assert.match(walk.data.eventMessage, /已完成现场登记签到/);
   const logs = await page('event-log', { id: 1, name: '珍珠鉴赏会' });
   assert.deepEqual(logs.data.rows.slice(0, 3).map(row => [row.title, row.note]), [
-    ['现场登记签到', '携伴 1 位'], ['SA 代客签到', '携伴 2 位'], ['SA 代报名', '携伴 2 位'],
+    ['现场登记签到', '携伴 1 位'], ['签到', '携伴 2 位'], ['SA 代报名', '携伴 2 位'],
   ]);
   assert.deepEqual(requests, []);
 });
@@ -1977,7 +2046,7 @@ test('报名遇到席位变化刷新选项，保留补报名原因并要求重�
   const customer = await page('event-assistance', { mode: 'register' });
   let remaining = 3;
   customer.api = async (path, options) => {
-    if (!options) return [{ id: 7, name: '活动', starts_at: new Date().toISOString(), remaining, companion_limit: 3, late: true }];
+    if (!options) return [{ id: 7, name: '活动', starts_at: new Date().toISOString(), remaining, companion_limit: 3, late: false }];
     remaining = 1;
     throw Object.assign(new Error('活动已满席。'), { code: 'capacity_reached' });
   };
@@ -2444,4 +2513,33 @@ test('复核失败保留理由和筛选，重试成功后回到仍有记录的�
   assert.equal(p.data.page, 1);
   assert.equal(p.data.role, 'manager');
   assert.equal(p.data.more, false);
+});
+
+test('V6 提醒复核变化保留其余勾选，超时重查使用同一请求编号', async () => {
+  const env = await advisorRuntime();
+  const p = await env.page('event-reminder');
+  const candidates = [1,2,3].map(id => ({ id, name: '客户' + id }));
+  const plan = { event_id: 4, candidate_count: 3, eligible_count: 3, eligible_ids: [1,2,3],
+    excluded: [], interval_hours: 36, content: '请回复活动邀请', plan_id: 'p1', expires_at: new Date(Date.now()+600000).toISOString() };
+  p.source = { eventId: 4, candidates, plan, name: '活动' };
+  p.start();
+  p.change({ currentTarget: { dataset: { id: 3 } } });
+  p.draft();
+  const requests = [];
+  p.api = async (path, { data }) => {
+    if (path.endsWith('plan/')) return { ...plan, plan_id: 'p2', eligible_count: 2, eligible_ids: [2,3], excluded: [{ customer_id: 1, reason: 'responded' }] };
+    requests.push(structuredClone(data));
+    if (requests.length === 1) throw Object.assign(Error(), { code: 'selection_changed', remainingIds: [2] });
+    if (requests.length === 2) throw Error('timeout');
+    return { event_id: 4, request_id: data.request_id, broadcast_ids: [61] };
+  };
+  await p.submit();
+  assert.equal(p.data.confirm, false);
+  assert.deepEqual([...p.selected], [2]);
+  p.draft();
+  await p.submit();
+  assert.equal(p.data.uncertain, true);
+  await p.submit();
+  assert.deepEqual(requests[2], requests[1]);
+  assert.match(env.routes.pop(), /broadcast-task.*ids=61/);
 });

@@ -1,0 +1,51 @@
+<view class="page with-dock">
+  <view class="panel">
+    <view class="heading">{{name}}</view>
+    <view wx:if="{{loading}}" class="muted">正在核对提醒名单…</view>
+    <view wx:elif="{{done}}" class="feedback">已记录本次请求，请在任务中核对结果。</view>
+    <block wx:elif="{{!stale}}">
+      <view class="muted field">{{term ? '搜索「' + term + '」' : '我的未回执客户'}} · 可提醒 {{eligibleCount}} 人 · 已排除 {{excludedCount}} 人</view>
+      <view class="feedback field">{{quiet || (eligibleCount ? '自动与人工提醒共用 ' + interval + ' 小时间隔。近期已提醒或已有待发任务的客户将被跳过。' : '当前没有可提醒的客户。请查看下方原因。')}}</view>
+    </block>
+    <view wx:if="{{error && !confirm}}" class="feedback error field">{{error}}</view>
+    <button class="button field" wx:if="{{!loading && stale}}" bindtap="refresh">重新核对</button>
+  </view>
+  <block wx:if="{{!loading && !stale && !done}}">
+    <view class="panel" wx:if="{{eligibleCount}}">
+      <view class="row" bindtap="change"><text>全选可提醒客户（{{eligibleCount}} 人）</text><checkbox color="#365b4c" checked="{{all}}"/></view>
+      <view class="row" wx:for="{{eligible}}" wx:key="id" data-id="{{item.id}}" bindtap="change">
+        <text class="avatar">{{item.initial}}</text><view class="row-grow">{{item.name}}<view class="muted">未回执</view></view>
+        <checkbox color="#365b4c" checked="{{item.checked}}"/>
+      </view>
+      <view class="more muted" wx:if="{{eligible.length < eligibleCount}}" bindtap="onReachBottom">加载更多可提醒客户</view>
+    </view>
+    <view class="panel" wx:if="{{excludedCount}}">
+      <view class="heading">已排除 {{excludedCount}} 人</view>
+      <view class="row muted" wx:for="{{excluded}}" wx:key="id" bindtap="openGuest" data-id="{{item.id}}">
+        <text class="row-grow">{{item.name}}</text><text class="text-link">{{item.reason}}　›</text>
+      </view>
+      <view class="more muted" wx:if="{{excluded.length < excludedCount}}" bindtap="onReachBottom">加载更多排除原因</view>
+    </view>
+  </block>
+</view>
+<view class="dock" wx:if="{{!loading}}">
+  <button wx:if="{{done}}" class="button primary" bindtap="openTask">查看任务</button>
+  <view class="selection" wx:elif="{{eligibleCount && !stale && !quiet}}"><text>已选 {{count}} 人</text><button class="button primary" disabled="{{!count}}" bindtap="draft">下一步</button></view>
+  <button wx:else class="button primary" bindtap="back">返回名单</button>
+</view>
+<view wx:if="{{confirm}}" class="dialog-cover" catchtouchmove="ignore">
+  <view class="panel prompt" role="dialog">
+    <view class="section-head"><view class="heading">确认提醒内容</view><button bindtap="closeDraft" wx:if="{{!submitting && !uncertain}}" aria-label="关闭">×</button></view>
+    <view class="row">接收客户<text>{{count}} 人</text></view>
+    <scroll-view scroll-y class="preview">
+      <view class="muted code-note">{{names}}</view>
+      <view class="feedback field code-note">{{content}}</view>
+    </scroll-view>
+    <view class="muted field">创建任务后，需在企业微信确认发送。</view>
+    <view wx:if="{{error}}" class="feedback error">{{error}}</view>
+    <button class="button primary field" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submit">{{uncertain ? '重新核对原请求' : '创建企微群发任务'}}</button>
+    <button class="button field" disabled="{{submitting}}" bindtap="closeDraft" wx:if="{{!uncertain}}">返回调整名单</button>
+    <button class="button field" disabled="{{submitting}}" bindtap="back" wx:else>返回名单核对任务</button>
+  </view>
+</view>
+<view wx:if="{{ssoLocked}}" class="sso-shield">正在验证企业微信身份…</view>

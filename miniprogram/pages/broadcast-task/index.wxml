@@ -8,6 +8,7 @@
     <view class="panel">
       <view class="heading">群发 #{{detail.id}} · {{state}}</view>
       <view>{{detail.content}}</view>
+      <view wx:if="{{detail.audience_changed}}" class="feedback error">待发送名单已有变化，请先在企微核对客户名单。</view>
       <view class="muted field">最近同步 {{sync}}</view>
       <view class="feedback" wx:if="{{detail.status === 'pending'}}">请在企业微信确认发送。这里展示 CRM 最近同步的结果。</view>
       <navigator wx:if="{{detail.material_id}}" class="text-link" url="/pages/material-preview/index?id={{detail.material_id}}">查看素材 ›</navigator>

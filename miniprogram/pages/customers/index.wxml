@@ -25,7 +25,7 @@
   <block wx:else>
     <view class="list-meta"><text>符合条件 {{count}} 位</text><text>按最近更新排序</text></view>
     <view class="customer-rows">
-      <navigator class="row customer-row" wx:for="{{rows}}" wx:key="id" url="/pages/customer/index?id={{item.id}}">
+      <navigator class="row customer-row" wx:for="{{rows}}" wx:key="id" url="/pages/customer/index?id={{item.id}}" bindtap="markCustomerOpened">
         <view class="row-main">
           <text class="avatar">{{item.initial}}</text>
           <view class="row-grow">
@@ -37,11 +37,10 @@
       </navigator>
     </view>
   </block>
-  <view wx:if="{{!loading && (previous || next)}}" class="pager">
-    <button size="mini" class="button compact pager-button" bindtap="turnPage" data-delta="-1" disabled="{{!previous}}">上一页</button>
-    <text class="muted pager-number">{{page}} / {{pages || page}}</text>
-    <button size="mini" class="button compact pager-button" bindtap="turnPage" data-delta="1" disabled="{{!next}}">下一页</button>
-  </view>
+  <view wx:if="{{loadingMore}}" class="customer-load-footer muted" aria-live="polite">正在加载更多客户…</view>
+  <view wx:elif="{{moreError}}" class="customer-load-footer text-link" role="button" bindtap="loadMore">加载失败，点击重试</view>
+  <view wx:elif="{{!loading && next}}" class="customer-load-footer muted" role="button" bindtap="loadMore">上滑加载更多</view>
+  <view wx:elif="{{!loading && rows.length}}" class="customer-load-footer muted">已显示全部客户</view>
 </view>
 </view>
 <view wx:if="{{ssoLocked}}" class="sso-shield">正在验证企业微信身份…</view>

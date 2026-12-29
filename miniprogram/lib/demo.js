@@ -12,7 +12,7 @@ function createDemo() {
     { id: 3, name: '苏女士', status: 'fan', intents: ['钻石'] },
   ].map(row => ({ ...row, phone: '0000000100' + row.id, updated_at: started }));
   const event = {
-    id: 1, name: '珍珠鉴赏会', location: store.name, starts_at: new Date(Date.now() + 1800000).toISOString(),
+    id: 1, name: '珍珠鉴赏会', location: store.name, starts_at: new Date(Math.min(Date.now() + 1800000, Date.parse(eventDate(started).slice(0, 10) + "T23:59:59.999+08:00"))).toISOString(),
     status: 'open', closed: false, companion_limit: 3,
     guests: customers.map(({ id, name }, index) => ({ id, name, status: ['confirmed', 'invited', 'tentative'][index],
       reserved: index === 0 ? 1 : 0, companions: [] })),
@@ -130,12 +130,20 @@ function createDemo() {
         prospects: customers.filter(row => row.status === 'prospect').length,
       };
       if (route === 'campaigns/advisor-events/') return [{
-        ...event, remaining: eventOptions().remaining, guests: event.guests.map(guest => ({ ...guest })),
+        ...event, remaining: eventOptions().remaining, guests: event.guests.map(guest => ({ ...guest, can_walk_in: ['invited','tentative','declined'].includes(guest.status) })),
       }];
       if (route === 'campaigns/events/1/log/') return logs.slice(0, 200).map(row => ({ ...row }));
       if (route === 'customers/') return list(query);
     }
     if (method === 'POST' && route === 'customers/') return create(data);
+    const reply = /^ba\/mini\/customers\/(\d+)\/event-reply\/$/.exec(route);
+    if (method === 'POST' && reply) {
+      const guest = event.guests.find(row => row.id === Number(reply[1]));
+      if (data.event_id !== event.id || !['invited','tentative'].includes(guest?.status) || !['tentative','declined'].includes(data.status)) throw Error('请刷新客户回复');
+      guest.status = data.status;
+      record(data.status, guest, data.reason);
+      return {event:event.id,status:guest.status};
+    }
     const cancel = /^ba\/mini\/customers\/(\d+)\/event-registration\/cancel\/$/.exec(route);
     if (method === 'POST' && cancel) {
       const guest = event.guests.find(item => item.id === Number(cancel[1]));
@@ -217,6 +225,7 @@ function createDemo() {
     const guest = event.guests.find(row => row.id === guestId);
     if (eventId !== event.id || guest?.status !== 'confirmed') throw new Error('请选择已确认且未签到的示例客户。');
     guest.status = 'attended';
+    guest.checked_in_at = now();
     record('checked_in', guest);
     history.get(guestId).unshift({ kind: 'event', at: now(), title: event.name + '签到' });
   }

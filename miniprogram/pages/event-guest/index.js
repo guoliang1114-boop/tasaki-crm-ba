@@ -3,6 +3,9 @@ const { eventDate, recordId } = require('../../lib/presentation');
 const { eventAvailability, eventGuest } = require('../../lib/event-presentation');
 const { eventChangeOptions, registrationOptions, repliesClosed, seatConflict } = require('../../lib/activity-seats');
 
+const { openChat } = require('../../lib/wecom');
+const { storeZone, localDate } = require('../../lib/event-presentation');
+const { schedule, preview, reasons, reminderError } = require('../../lib/event-reminders');
 const registerable = ['invited', 'tentative', 'declined'];
 const defaultForm = { count: 0, reason: '', consent: false };
 
@@ -11,6 +14,7 @@ Page({
     options: null, ...defaultForm },
 
   onLoad(query = {}) {
+    this.quick = query.action;
     this.eventId = recordId(query.eventId);
     this.guestId = recordId(query.guestId);
   },
@@ -43,14 +47,39 @@ Page({
         return;
       }
       const guest = eventGuest(rawGuest, activity);
+      const { guests, ...summary } = activity;
+      activity.zone = await storeZone(this);
       const phase = eventAvailability(activity);
       this.setData({
-        activity: { ...activity, ...phase, date: eventDate(activity.starts_at) },
-        guest: { ...guest, canRegister: !guest.host && phase.canCancel && registerable.includes(guest.status),
+        loading: false,
+        activity: { ...summary, zone: activity.zone, ...phase, date: localDate(activity.starts_at, activity.zone), registrationLabel: '代客报名' },
+        guest: { ...guest, checked: localDate(guest.checked_in_at, activity.zone),
+          canWalk: phase.canCheckIn && guest.can_walk_in === true,
+          canFollow: phase.phase === "ended" && ["attended","no_show"].includes(guest.status),
+          canReply: phase.canCancel && !guest.origin && ["invited","tentative"].includes(guest.status),
+          canRegister: !guest.origin && !guest.host && phase.canCancel && registerable.includes(guest.status),
           canCheckIn: !guest.host && phase.canCheckIn && guest.status === 'confirmed',
           canCancel: phase.canCancel && guest.status === 'confirmed',
-          canEdit: phase.canCancel && guest.canEditCompanions },
+          canEdit: phase.canCancel && !repliesClosed(activity) && guest.canEditCompanions },
       });
+      const quick = this.quick;
+      this.quick = null;
+      if (quick === 'check-in') this.openConfirmation({ currentTarget: { dataset: { action: quick } } });
+      if (quick === 'register') await this.openRegistration();
+      this.setData({ remindInfo: '', followHistory: [], historyError: '' });
+      if (phase.canRemind && guest.status === 'invited') {
+        this.setData({ remindInfo: schedule(activity.reminder, activity.zone) });
+        try {
+          const plan = await preview(this.api, activity.id, [guest]);
+          if (plan.excluded.length) this.setData({ remindInfo: schedule(plan, activity.zone) + ' · ' + (reasons[plan.excluded[0].reason] || '暂不可提醒') });
+        } catch (error) { this.setData({ remindInfo: reminderError(error) }); }
+      }
+      if (this.data.guest.canFollow) {
+        try {
+          const profile = await this.api('customers/' + this.guestId + '/profile/');
+          this.setData({ followHistory: profile.timeline.filter(row => row.kind === 'follow_up').map(row => ({ title: row.title, date: localDate(row.at, activity.zone) })) });
+        } catch { this.setData({ historyError: '客户跟进记录暂不可用，点此刷新' }); }
+      }
     } catch (error) {
       this.setData({ activity: null, guest: null, error: error.message || '加载失败，请重试。' });
     } finally {
@@ -77,6 +106,27 @@ Page({
     this.guardDraft();
   },
 
+  async chat() {
+    if (this.data.busy) return;
+    this.setData({ busy: true });
+    try { await openChat(this.guestId, this.data.guest.name, { selectUnlinked: false }); }
+    catch (e) { this.setData({ error: e.message }); }
+    finally { this.setData({ busy: false }); }
+  },
+  reply(e) {
+    if (this.data.guest.canReply) this.setData({ form: e.currentTarget.dataset.action, ...defaultForm, error: '' });
+  },
+  async saveReply() {
+    const { busy, guest, consent, form, reason } = this.data;
+    if (busy || !guest.canReply || !consent || !['tentative','declined'].includes(form)) return;
+    this.setData({ busy: true, error: '' });
+    try {
+      const result = await this.api('ba/mini/customers/' + this.guestId + '/event-reply/', { data: { event_id: this.eventId, status: form, reason: reason.trim() } });
+      if (result.event !== this.eventId || result.status !== form) throw Error('请刷新核对客户回复');
+      this.finish('已记录回复');
+    } catch (e) { this.setData({ error: e.message }); }
+    finally { this.setData({ busy: false }); }
+  },
   registrationPath() { return 'ba/mini/customers/' + this.guestId + '/event-registration/'; },
 
   async getRegistration() {
@@ -84,7 +134,7 @@ Page({
     const event = rows.find(row => row.id === this.eventId);
     if (!event) throw new Error('当前来宾无法办理本场报名，请核对报名资格或活动时间。');
     if (!(event.remaining > 0)) throw new Error('本场名额已满。');
-    return { ...event, counts: registrationOptions(event), late: repliesClosed(event),
+    return { ...event, counts: repliesClosed(event) ? ['0 位'] : registrationOptions(event), late: repliesClosed(event),
       changedMind: event.status === 'declined' || this.data.guest.status === 'declined' };
   },
 
@@ -148,7 +198,7 @@ Page({
     } catch (error) {
       if (error.code === 'late_reason_required') {
         this.setData({ options: { ...options, late: true }, error: '已过回复截止时间，请填写补报名原因。' });
-      } else if (seatConflict(error)) {
+      } else if (seatConflict(error) || error.code === 'reserve_closed') {
         try {
           this.setData({ options: await this.getRegistration(), consent: false, count: 0,
             error: '席位已变化，请重新核对携伴人数。' });
@@ -214,14 +264,14 @@ Page({
     const { guest, busy, loading, form } = this.data;
     if (form || busy || loading || !guest) return;
     if ((action === 'check-in' && guest.canCheckIn) || (action === 'cancel' && guest.canCancel)) {
-      this.setData({ form: action, error: '' });
+      this.setData({ form: action, ...defaultForm, error: '' });
     }
   },
 
   async submitConfirmation() {
     const { form, guest, activity, busy } = this.data;
     const checkIn = form === 'check-in';
-    if (busy || !guest || !['check-in', 'cancel'].includes(form)) return;
+    if (busy || !guest || !this.data.consent || !['check-in', 'cancel'].includes(form)) return;
     const phase = eventAvailability(activity);
     if (checkIn ? !guest.canCheckIn || !phase.canCheckIn : !guest.canCancel || !phase.canCancel) {
       this.setData({ form: '' });

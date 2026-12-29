@@ -26,6 +26,7 @@
     "pages/contact/index",
     "pages/events/index",
     "pages/event-guest/index",
+    "pages/event-reminder/index",
     "pages/event-assistance/index",
     "pages/event-log/index",
     "pages/member-tools/index",

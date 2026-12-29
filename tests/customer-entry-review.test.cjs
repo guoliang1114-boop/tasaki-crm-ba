@@ -8,7 +8,8 @@ const read = rel => readFileSync(path.join(__dirname, '../miniprogram', rel), 'u
 test('客户列表仅保留客户查询管理，代客注册作为 SA 工作台快捷入口首位', () => {
   const customers = read('pages/customers/index.wxml');
   for (const label of ['代客注册', '注册记录', '新客建档']) assert.ok(!customers.includes(label));
-  for (const fn of ['scanMember', 'search', 'pickFilter', 'turnPage']) assert.ok(customers.includes(fn));
+  for (const fn of ['scanMember', 'search', 'pickFilter', 'loadMore']) assert.ok(customers.includes(fn));
+  assert.doesNotMatch(customers, /上一页|下一页|turnPage/);
   const home = read('pages/workbench/index.wxml');
   assert.match(home, /wx:if="{{!demo && user.role === 'advisor' && user.store}}" class="shortcut registration-shortcut" url="\/pages\/assisted-registration\/index"/);
   const entries = ['代客注册', '扫码签到', '预约管理', '素材库'].map(label => home.indexOf(label));

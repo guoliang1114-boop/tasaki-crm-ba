@@ -10,23 +10,33 @@
       </view>
       <view class="row"><text>活动</text><text class="row-side">{{activity.name}}</text></view>
       <view class="row"><text>时间</text><text class="row-side">{{activity.date}}</text></view>
+      <view class="row" wx:if="{{activity.location}}">地点<text class="row-side">{{activity.location}}</text></view>
+      <view class="row" wx:if="{{guest.status === 'attended'}}">签到时间<text>{{guest.checked}}</text></view>
+      <view class="row" wx:if="{{guest.walk_in_count}}">现场携伴<text>{{guest.walk_in_count}} 位</text></view>
+      <view class="row" wx:if="{{guest.status === 'waitlist'}}">登记方式<text>{{guest.review ? '分享页独立报名 · 待审核' : guest.origin === 'companion' ? '好友携伴' : '门店邀约'}}</text></view>
+      <view class="feedback" wx:if="{{remindInfo}}">{{remindInfo}}</view>
       <view class="row" wx:if="{{guest.host}}"><text>邀请人</text><text class="row-side">{{guest.host}}</text></view>
       <view class="row" wx:if="{{guest.reserved}}"><text>预留携伴</text><text class="row-side">{{guest.reserved}} 位</text></view>
       <view class="row" wx:for="{{guest.companions}}" wx:key="index"><text>{{item.name}}</text><text class="row-side">{{item.label}}</text></view>
-      <navigator wx:if="{{!form && !guest.host}}" class="text-link field guest-profile" url="/pages/customer/index?id={{guest.id}}">查看客户档案 ›</navigator>
+      <view wx:if="{{!form && (!guest.host || guest.canFollow || guest.canReply || guest.canCancel || guest.canCheckIn || (activity.phase !== 'ended' && guest.status === 'waitlist'))}}" class="field guest-links">
+        <navigator wx:if="{{!guest.host}}" class="text-link guest-profile" url="/pages/customer/index?id={{guest.id}}">查看客户档案 ›</navigator>
+        <button wx:if="{{guest.canFollow || guest.canReply || guest.canCancel || guest.canCheckIn || (activity.phase !== 'ended' && guest.status === 'waitlist')}}" class="text-link guest-contact" bindtap="chat" disabled="{{busy}}">联系客户</button>
+      </view>
     </view>
-    <view class="panel" wx:if="{{form || guest.canRegister || guest.canEdit || guest.canCancel || guest.canCheckIn || error}}">
+    <view class="panel" wx:if="{{form || guest.canRegister || guest.canEdit || guest.canCancel || guest.canCheckIn || guest.canReply || guest.canFollow || guest.canWalk || error}}">
       <block wx:if="{{form === 'register'}}">
-        <view class="heading">{{options.changedMind || guest.status === 'declined' ? '客户改意后报名' : options.late ? '补报名' : '代客报名'}}</view>
+        <view class="heading">{{options.changedMind || guest.status === 'declined' ? '客户改意后报名' : '代客报名'}}</view>
         <view wx:if="{{busy && !options}}" class="feedback neutral field">正在加载报名信息…</view>
         <block wx:elif="{{options}}">
           <view class="muted field">本人 1 席 · 当前余 {{options.remaining}} 席</view>
-          <view wx:if="{{options.companion_limit}}" class="field">
+          <view wx:if="{{options.companion_limit && !options.late}}" class="field">
             <view class="label">携伴人数</view>
             <picker range="{{options.counts}}" value="{{count}}" bindchange="pickCount" disabled="{{busy}}">
               <view class="picker form-picker">{{options.counts[count]}}<text class="muted">▾</text></view>
             </picker>
           </view>
+          <view class="feedback field">{{options.late ? '回执已截止，仅可为本人报名。' : '本人 1 席 · 预留 ' + count + ' 位 · 共 ' + (1 + count) + ' 席'}}</view>
+          <view wx:if="{{count}}" class="muted">请客户在小程序邀请函中邀请好友。截止后释放未认领的席位。</view>
           <view wx:if="{{options.changedMind || options.late}}" class="field">
             <view class="label">{{options.changedMind ? '客户改意原因' : '补报名原因'}}（必填，最多 200 字）</view>
             <textarea class="textarea" value="{{reason}}" bindinput="editReason" maxlength="200" placeholder="填写客户确认的情况" disabled="{{busy}}"/>
@@ -34,7 +44,7 @@
           <checkbox-group class="field" bindchange="confirmConsent">
             <label><checkbox color="#323232" checked="{{consent}}" value="yes" disabled="{{busy}}"/>{{options.changedMind ? '客户本人已重新确认出席' : '客户已确认参加及携伴人数'}}</label>
           </checkbox-group>
-          <button class="button primary field" loading="{{busy}}" disabled="{{busy || !consent || ((options.changedMind || options.late) && !reason)}}" bindtap="saveRegistration">{{options.late ? '确认补报名' : '确认报名'}}</button>
+          <button class="button primary field" loading="{{busy}}" disabled="{{busy || !consent || ((options.changedMind || options.late) && !reason)}}" bindtap="saveRegistration">确认报名</button>
         </block>
         <button wx:else class="button field" bindtap="openRegistration">重新加载报名信息</button>
         <button class="button field" disabled="{{busy}}" bindtap="closeForm">返回来宾详情</button>
@@ -62,14 +72,32 @@
       <block wx:elif="{{form === 'check-in' || form === 'cancel'}}">
         <view class="heading">{{form === 'check-in' ? '确认签到' : '取消报名'}}</view>
         <view class="muted field">{{form === 'check-in' ? '请确认来宾已到场。' : '请确认客户已同意取消本场报名。'}}</view>
-        <button class="button primary field" loading="{{busy}}" disabled="{{busy}}" bindtap="submitConfirmation">{{form === 'check-in' ? '确认签到' : '确认取消'}}</button>
+        <checkbox-group class="field" bindchange="confirmConsent"><label><checkbox checked="{{consent}}" value="yes"/>{{form === 'check-in' ? '已核对客户本人到场并同意签到' : '客户已同意取消本场报名'}}</label></checkbox-group>
+        <view wx:if="{{form === 'cancel' && guest.joined}}" class="muted field">已独立报名的好友保留席位。</view>
+        <button class="button primary field" loading="{{busy}}" disabled="{{busy || !consent}}" bindtap="submitConfirmation">{{form === 'check-in' ? '确认签到' : '确认取消'}}</button>
         <button class="button field" disabled="{{busy}}" bindtap="closeForm">返回来宾详情</button>
       </block>
+      <block wx:elif="{{form === 'tentative' || form === 'declined'}}">
+        <view class="heading">{{form === 'tentative' ? '标记待定' : '标记婉拒'}}</view>
+        <textarea class="textarea field" maxlength="200" value="{{reason}}" placeholder="客户反馈（选填）" bindinput="editReason"/>
+        <checkbox-group class="field" bindchange="confirmConsent"><label><checkbox checked="{{consent}}" value="yes"/>客户已明确表示{{form === 'tentative' ? '暂时无法确定' : '不参加本次活动'}}</label></checkbox-group>
+        <button class="button primary field" disabled="{{!consent || busy}}" bindtap="saveReply">确认记录</button>
+        <button class="button field" bindtap="closeForm">返回来宾详情</button>
+      </block>
       <block wx:else>
+        <navigator wx:if="{{guest.canFollow}}" class="button primary" url="/pages/contact/index?id={{guest.id}}&mode=record&activity={{activity.id}}">记录跟进</navigator>
         <button wx:if="{{guest.canRegister}}" class="button primary" bindtap="openRegistration" disabled="{{loading}}">{{guest.status === 'declined' ? '客户改意后报名' : activity.registrationLabel}}</button>
         <button wx:if="{{guest.canCheckIn}}" class="button primary" data-action="check-in" bindtap="openConfirmation" disabled="{{loading}}">代客签到</button>
         <button wx:if="{{guest.canEdit}}" class="button field" bindtap="openCompanions" disabled="{{loading}}">修改携伴</button>
         <button wx:if="{{guest.canCancel}}" class="button field" data-action="cancel" bindtap="openConfirmation" disabled="{{loading}}">取消报名</button>
+        <navigator wx:if="{{guest.canWalk}}" class="button field" url="/pages/event-assistance/index?mode=walk&eventId={{activity.id}}&customerId={{guest.id}}">现场登记</navigator>
+        <view wx:if="{{guest.canReply}}" class="field"><view class="muted">记录客户回复</view><view class="actions">
+          <button wx:if="{{guest.status === 'invited'}}" class="button" data-action="tentative" bindtap="reply">标记待定</button>
+          <button class="button" data-action="declined" bindtap="reply">标记婉拒</button>
+        </view></view>
+        <view wx:if="{{followHistory.length}}" class="field">客户跟进记录</view>
+        <view wx:for="{{followHistory}}" wx:key="index" class="field">{{item.title}}<view class="muted">{{item.date}}</view></view>
+        <view wx:if="{{historyError}}" bindtap="load">{{historyError}}</view>
       </block>
       <view wx:if="{{error}}" class="feedback error field" role="alert">{{error}}</view>
     </view>

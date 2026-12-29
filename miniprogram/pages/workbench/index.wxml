@@ -49,8 +49,10 @@
               <view class="row-title">{{item.action}}</view>
               <view class="muted row-meta">{{item.meta}}</view>
             </view>
-            <text class="badge">{{item.state}}</text>
-            <text class="text-link today-chevron">›</text>
+            <view class="row-side today-row-side">
+              <text class="badge">{{item.state}}</text>
+              <text class="text-link today-chevron" aria-hidden="true">›</text>
+            </view>
           </navigator>
         </view>
       </view>

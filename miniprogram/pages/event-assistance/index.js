@@ -25,7 +25,16 @@ Page({
     try { eventName = decodeURIComponent(eventName); } catch {}
     this.setData({ activityMode: walk ? 'walk' : 'register', eventName });
     wx.setNavigationBarTitle({ title: walk ? '现场登记签到' : '代客报名' });
+    const customerId = recordId(query.customerId);
+    if (customerId && this.eventId && walk) return this.loadNamedCustomer(customerId);
     return this.loadCustomers();
+  },
+  async loadNamedCustomer(id) {
+    try {
+      const customer = await this.api('customers/' + id + '/');
+      this.setData({ customer: customerRow(customer), loading: false, fixed: true });
+      await this.loadActivityOptions();
+    } catch (e) { this.setData({ searchError: e.message, loading: false }); }
   },
 
   onUnload() {
@@ -126,8 +135,8 @@ Page({
       reserved: activities.find(activity => activity.id === row.id)?.guests
         .find(guest => guest.id === this.data.customer.id)?.reserved ?? null,
       statusLabel: walk ? inviteLabels[row.status] || '' : '',
-      disabled: row.status === 'attended' || (!row.remaining && row.status !== 'confirmed'),
-      countOptions: registrationOptions(row),
+      disabled: (walk && row.status !== 'confirmed' && row.can_walk_in !== true && !this.demoSession) || row.status === 'attended' || (!row.remaining && row.status !== 'confirmed'),
+      countOptions: !walk && repliesClosed(row) ? ['0 位'] : registrationOptions(row),
     }));
     const chosen = events.find(row => row.id === (this.data.chosenEvent?.id || this.eventId));
     this.setData({ events });
@@ -210,10 +219,10 @@ Page({
           eventError: '当前客户或活动已不可见，请重新选择客户核对。' });
       } else if (error.code === 'late_reason_required') {
         this.setData({ chosenEvent: { ...event, late: true }, eventError: '已过回复截止时间，请填写补报名原因。' });
-      } else if (seatConflict(error) || ['already_checked_in', 'registration_closed', 'walk_in_unavailable', 'rsvp_locked'].includes(error.code)) {
+      } else if (seatConflict(error) || ['reserve_closed','already_checked_in', 'registration_closed', 'walk_in_unavailable', 'rsvp_locked'].includes(error.code)) {
         try {
           await this.refreshActivityOptions();
-          this.setData({ eventError: seatConflict(error) ? '席位已变化，已刷新可用名额。请核对人数后重试。' : error.message });
+          this.setData({ eventConsent: false, eventError: seatConflict(error) ? '席位已变化，已刷新可用名额。请核对人数后重试。' : error.message });
         } catch {
           this.setData({ eventError: error.message + ' 暂时无法刷新场次，请重新加载。', events: null, chosenEvent: null });
         }

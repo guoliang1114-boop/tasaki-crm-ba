@@ -14,8 +14,9 @@
 
 .today-panel .section-head { align-items: center; }
 .today-list > view:not(:last-child) { border-bottom: 2rpx solid var(--line); }
-.today-row .row-grow { flex: 0 1 auto; }
+.today-row .row-grow { flex: 1; min-width: 0; }
+.today-row .today-row-side { display: flex; align-items: center; gap: 14rpx; flex: none; max-width: none; }
 .today-row .badge { flex-shrink: 0; }
-.today-chevron { flex: 0 0 auto; font-size: 36rpx; line-height: 1; color: var(--muted); }
+.today-chevron { flex: none; }
 .today-more { display: block; margin-top: 12rpx; padding: 8rpx 0; white-space: normal; }
 .today-feedback { margin-bottom: 0; }

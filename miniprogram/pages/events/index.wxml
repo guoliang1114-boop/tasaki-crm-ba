@@ -1,71 +1,97 @@
 <view wx:if="{{demo}}" class="demo-banner">体验活动 · 使用示例来宾签到，无需扫码</view>
 <view wx:if="{{selected}}" class="event-hero">
   <view class="event-condition">
-    <picker class="event-picker" range="{{activityChoices}}" range-key="pickerLabel" value="{{index}}" disabled="{{scanning || loading}}" bindchange="selectEvent">
-      <view class="event-switch">切换活动<text wx:if="{{activities.length > 1}}">（{{activities.length}} 场）</text> ▾</view>
+    <picker class="event-picker" range="{{activityChoices}}" value="{{index}}" disabled="{{scanning || loading}}" bindchange="selectEvent">
+      <view class="event-switch">切换活动<text wx:if="{{activityChoices.length > 1}}">（{{activityChoices.length}} 场）</text> ﹀</view>
     </picker>
-    <text class="event-status">{{selected.statusLabel}}</text>
+    <text class="event-status">●　{{selected.statusLabel}}</text>
   </view>
   <view class="title event-title">{{selected.name}}</view>
-  <view class="event-meta">{{selected.date}}<text wx:if="{{selected.location}}"> · {{selected.location}}</text></view>
+  <view class="event-meta">{{selected.date}}<text wx:if="{{selected.location}}">　·　{{selected.location}}</text></view>
   <view class="stats event-stats">
-    <view class="stat"><view class="metric">{{selected.guests.length}}</view><text class="stat-label">我的邀约</text></view>
-    <view class="stat"><view class="metric">{{selected.counts.confirmed || 0}}</view><text class="stat-label">已确认</text></view>
-    <view class="stat"><view class="metric">{{selected.counts.tentative || 0}}</view><text class="stat-label">待定</text></view>
-    <view class="stat"><view class="metric">{{selected.counts.invited || 0}}</view><text class="stat-label">未回执</text></view>
+    <view wx:for="{{selected.stats}}" wx:key="id" class="stat" role="button" data-id="{{item.id}}" bindtap="selectTab">
+      <view class="metric">{{item.value}}</view><text class="stat-label">{{item.label}}</text>
+    </view>
   </view>
 </view>
 <view class="page">
-  <view wx:if="{{error}}" class="feedback error">{{error}} <text wx:if="{{!selected}}" bindtap="load">点此重试</text></view>
+  <view wx:if="{{error}}" class="feedback error" bindtap="load">{{error}} 点此刷新</view>
   <view wx:if="{{notice}}" class="feedback">{{notice}}</view>
   <view wx:if="{{loading && !selected}}" class="feedback neutral">正在加载活动…</view>
-  <view wx:if="{{!loading && !selected && !error}}" class="feedback neutral">暂无分配到您的活动。</view>
   <view wx:if="{{!loading && !selected}}" class="panel">
-    <button class="button" bindtap="openOtherOperations">按客户查找活动</button>
+    <picker wx:if="{{activityChoices.length > 0}}" range="{{activityChoices}}" bindchange="selectEvent"><view class="button">切换活动<text wx:if="{{activityChoices.length > 1}}">（{{activityChoices.length}} 场）</text> ﹀</view></picker>
+    <view wx:elif="{{!error && !notice}}" class="muted">暂无分配到您的活动。</view>
+    <button class="button field" bindtap="openOtherOperations">按客户查找活动</button>
   </view>
   <block wx:if="{{selected}}">
-    <view class="panel event-entry" wx:if="{{selected.canCheckIn}}">
-      <button class="button compact" size="mini" bindtap="openOperations" disabled="{{scanning || loading}}">现场签到<text class="text-link" aria-hidden="true">›</text></button>
+    <view class="panel scan-buttons" wx:if="{{selected.canCheckIn}}">
+      <button class="button primary" bindtap="scanAndRedeem" disabled="{{scanning || loading}}">
+        <image src="/assets/navigation/scan-white.png" mode="aspectFit" class="dock-icon"/>{{demo ? '体验签到' : '扫码签到'}}
+      </button>
+      <button class="button" bindtap="openWalk" disabled="{{scanning || loading}}">现场登记</button>
     </view>
+    <view wx:elif="{{selected.phase === 'invite' && selected.remaining === 0}}" class="feedback neutral">本场席位已满，暂时无法新增报名。</view>
     <view class="panel event-rows">
       <view class="event-list-heading">
-        <text class="heading">我的邀约名单</text>
-        <button size="mini" class="button compact" bindtap="openEventLog" disabled="{{scanning || loading}}">操作日志<text class="text-link"> ›</text></button>
+        <text class="heading">{{selected.title}}</text>
+        <button class="muted log text-link" bindtap="openEventLog" disabled="{{scanning || loading}}">操作日志　›</button>
       </view>
-      <view class="muted" wx:if="{{selected.cutoff}}">回复截止 {{selected.cutoff}}</view>
-      <view class="choices">
+      <view class="muted" wx:if="{{selected.canCancel && selected.cutoff}}">回执截止　{{selected.cutoff}}</view>
+      <view class="search-field">
+        <view class="search-icon" aria-hidden="true"></view>
+        <input class="search-input" placeholder="搜索客户姓名" value="{{term}}" disabled="{{scanning || loading}}" bindinput="search" maxlength="120" confirm-type="search"/>
+        <button wx:if="{{term}}" class="muted" aria-label="清空搜索" bindtap="clearSearch">清空</button>
+      </view>
+      <view class="choices {{tabs.length > 5 ? 'dense' : ''}}">
         <button size="mini" wx:for="{{tabs}}" wx:key="id" id="status-{{item.id}}" disabled="{{scanning || loading}}" data-id="{{item.id}}" bindtap="selectTab" class="tab {{item.id === tab ? 'active' : ''}}" aria-pressed="{{item.id === tab}}">{{item.label}}</button>
       </view>
-      <view wx:if="{{!visible.length}}" class="muted event-empty">当前状态暂无客户。</view>
-      <view class="row guest-row" wx:for="{{visible}}" wx:key="id" role="button" aria-disabled="{{scanning || loading}}" data-id="{{item.id}}" bindtap="openGuest">
+      <view class="reminders" wx:if="{{remind || (tab === 'invited' && taskText)}}">
+        <block wx:if="{{remind}}">
+          <view class="event-list-heading">
+            <view class="row-grow">
+              <view class="rem-title">{{term ? '搜索结果' : '未回执'}} {{total}} 人<text wx:if="{{planReady}}"> · 可提醒 {{eligible}} 人</text></view>
+              <view class="muted row-meta">{{nextTime}}</view>
+            </view>
+            <button class="text-link rem-entry" wx:if="{{planReady}}" bindtap="openReminder" disabled="{{loading}}">批量提醒 ›</button>
+            <text class="muted" wx:elif="{{!planError}}">核对中…</text>
+          </view>
+          <view class="muted" wx:if="{{quiet}}">{{quiet}}</view>
+          <view class="muted" wx:if="{{planError}}" bindtap="loadPlan">{{planError}} 点此重试</view>
+        </block>
+        <view wx:if="{{taskText}}" class="event-list-heading task-status" bindtap="openTask" role="button">
+          <text>{{taskText}}</text><text class="text-link">查看任务 ›</text>
+        </view>
+      </view>
+      <view wx:if="{{!total}}" class="muted event-empty">{{term ? '未找到匹配的客户' : '当前状态暂无客户'}}</view>
+      <view class="row guest-row" wx:for="{{visible}}" wx:key="id" role="button" data-id="{{item.id}}" bindtap="openGuest">
         <text class="avatar" aria-hidden="true">{{item.initial}}</text>
         <view class="row-grow">
           <view class="row-title">{{item.name}}</view>
-          <view class="muted row-meta">{{item.label}}<text wx:if="{{item.host}}"> · {{item.host}} 的同行好友</text><text wx:elif="{{item.reserved}}"> · 预留 {{item.reserved}} 位</text></view>
+          <view class="muted row-meta"><text class="{{item.status === 'attended' ? 'arrived' : ''}}">{{item.label}}</text><text wx:if="{{item.host}}"> · {{item.host}} 的同行好友</text><text wx:elif="{{item.reserved}}"> · 预留 {{item.reserved}} 位</text></view>
         </view>
-        <text class="text-link guest-entry-arrow" aria-hidden="true">›</text>
+        <button wx:if="{{item.quick}}" size="mini" class="button compact" data-id="{{item.id}}" data-quick="{{item.quick}}" catchtap="openGuest" disabled="{{scanning || loading}}">{{item.quick === 'register' ? '代客报名' : '代客签到'}}</button>
+        <text class="text-link guest-entry-arrow" wx:else aria-hidden="true">›</text>
       </view>
     </view>
+    <view class="muted total" bindtap="onReachBottom">共 {{total}} 位来宾{{visible.length < total ? '　加载更多' : ''}}</view>
   </block>
 </view>
-<view wx:if="{{operations}}" class="dialog-cover event-operations-cover" role="dialog" aria-label="活动操作">
+<view wx:if="{{operations === 'lookup' || operations === 'rate'}}" class="dialog-cover event-operations-cover" role="dialog">
   <view class="event-operations-backdrop" bindtap="closeOperations" catchtouchmove="ignoreOperationsTouch"></view>
-  <scroll-view scroll-y class="panel prompt event-operations-sheet">
+  <view class="panel prompt event-operations-sheet">
     <view class="section-head event-operations-heading">
-      <view class="heading">{{operations === 'current' ? selected.name : '按客户查找活动'}}</view>
-      <button class="event-operations-close" bindtap="closeOperations" aria-label="关闭活动操作">×</button>
+      <view class="heading">{{operations === 'rate' ? '到场率' : '按客户查找活动'}}</view>
+      <button class="event-operations-close" bindtap="closeOperations" aria-label="关闭">×</button>
     </view>
-    <block wx:if="{{operations === 'current'}}">
-      <view class="muted">{{selected.statusLabel}} · {{selected.date}}<text wx:if="{{selected.location}}"> · {{selected.location}}</text></view>
-      <view class="muted row-meta" wx:if="{{selected.canCancel && selected.cutoff}}">回复截止 {{selected.cutoff}}</view>
-      <view class="feedback neutral field" wx:if="{{!selected.canCancel && !selected.canCheckIn}}">本场已结束，可在名单查看报名和签到结果。</view>
+    <block wx:if="{{operations === 'rate'}}">
+      <view class="row">我的邀约<text>{{selected.counts.all}} 人</text></view>
+      <view class="row">已签到<text>{{selected.counts.attended || 0}} 人</text></view>
+      <view class="feedback">到场率 = 已签到人数 ÷ 本场邀约人数。按客户去重，预留席位不计入人数。</view>
     </block>
-    <button wx:if="{{operations === 'lookup'}}" class="button field" data-mode="register" bindtap="openAssistance">代客报名</button>
-    <button wx:if="{{operations === 'lookup' || selected.canCheckIn}}" class="button field" data-mode="walk" bindtap="openAssistance">现场登记签到</button>
-    <button wx:if="{{operations === 'current' && selected.canCheckIn}}" class="button primary field" bindtap="scanAndRedeem" disabled="{{scanning || loading}}">
-      <image src="/assets/navigation/scan-white.png" mode="aspectFit" class="dock-icon" />
-      {{demo ? '体验签到' : '扫客户签到码'}}
-    </button>
-  </scroll-view>
+    <block wx:else>
+      <button class="button field" data-mode="register" bindtap="openAssistance">代客报名</button>
+      <button class="button field" data-mode="walk" bindtap="openAssistance">现场登记签到</button>
+    </block>
+  </view>
 </view>
 <view wx:if="{{ssoLocked}}" class="sso-shield">正在验证企业微信身份…</view>

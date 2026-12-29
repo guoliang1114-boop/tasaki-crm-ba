@@ -1,7 +1,7 @@
 const { openWorkspace } = require('../../lib/crm');
 const { eventDate, recordId } = require('../../lib/presentation');
 const { readTaskApi } = require('../../lib/tasks');
-const states = { sent: '已发送', pending: '待发送', cancelled: '已取消', failed: '发送失败', not_friend: '未加好友', limited: '已达限额' };
+const states = { creating: '正在创建', unknown: '结果待核实', partial: '部分送达', sent: '已发送', pending: '待发送', cancelled: '已取消', failed: '发送失败', not_friend: '未加好友', limited: '已达限额' };
 
 Page({
   data: { page: 1, index: 0, ids: [] },

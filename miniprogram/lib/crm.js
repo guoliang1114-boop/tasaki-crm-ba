@@ -24,6 +24,9 @@ const messages = {
   follow_up_conflict: '这条跟进已经保存，请返回客户档案查看。',
   booking_slot_unavailable: '时段已满或已关闭，请重新选择。',
   booking_duplicate_time: '客户在该时间已有预约。',
+  reserve_closed: '回执已截止，无法新增预留席位。',
+  already_registered: '客户已报名，请刷新名单核对。',
+  reminder_closed: '当前活动已停止提醒。',
   registration_closed: '活动已开始或已关闭报名。',
   late_reason_required: '已过回复截止时间，请重新选择活动并填写补报名原因。',
   rsvp_locked: '该客户已婉拒、候补或正在审核，请联系活动负责人。',
@@ -192,6 +195,8 @@ function request(path, options, token, { anonymous = false } = {}) {
         error.code = code;
         error.status = status;
         error.requestId = body?.request_id;
+        if (code === 'selection_changed') error.remainingIds = body.remaining_ids;
+        if (code === 'quiet_hours') error.until = body.until;
         reject(error);
       },
       fail() { reject(new Error('无法连接 CRM，请检查网络后重试。')); },
