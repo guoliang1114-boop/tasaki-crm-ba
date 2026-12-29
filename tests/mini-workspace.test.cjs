@@ -1492,7 +1492,8 @@ test('工作台铃铛显示全量未读，刷新通知不影响原待办', async
   const events = [{ id: 3, status: 'open', starts_at: '2026-12-18T09:00:00Z',
     guests: [{ id: 1, name: '林女士', status: 'invited' }, { id: 2, name: '陈女士', status: 'confirmed' }] }];
   wx.request = ({ url, success }) => {
-    const data = url.endsWith('campaigns/advisor-events/?summary=1') ? { responded: 1, total: events[0].guests.length }
+    const data = url.endsWith('campaigns/advisor-events/?roster=summary') ? [{ status: 'open', guest_count: events[0].guests.length, counts: { invited: 1, tentative: 1 } },
+      { status: 'closed', guest_count: 10, counts: { invited: 5 } }]
       : url.endsWith('ba/mini/notices/?page=1') ? { notices, unread: 5 } : {};
     success({ statusCode: 200, data });
   };
@@ -1512,6 +1513,75 @@ test('工作台铃铛显示全量未读，刷新通知不影响原待办', async
   assert.equal(inbox.data.result.notices.length, 5);
 });
 
+test('活动摘要只加载单场首屏，未回执跨页预览，翻页失败重试和单人查询不拉全量', async () => {
+  const { page, wx } = await advisorRuntime();
+  const event = { id: 18, name: '鉴赏会', status: 'open', starts_at: '2099-01-01T10:00:00Z',
+    guest_count: 52, counts: { invited: 52 }, reminder: { enabled: true } };
+  const guests = Array.from({ length: 52 }, (_, i) => ({ id: i + 1, name: '陈' + i, status: 'invited' }));
+  const hits = [];
+  let failNext = true;
+  wx.request = ({ url, data, success }) => {
+    const route = url.split('/api/')[1];
+    hits.push(route);
+    const ok = value => success({ statusCode: 200, data: value });
+    if (route === 'ba/mini/auth/session/') return ok({ user: {} });
+    if (route === 'campaigns/advisor-events/?roster=summary') return ok([event]);
+    if (route === 'ba/mini/events/18/reminders/plan/') {
+      assert.deepEqual(data, { scope: 'invited', q: '陈' });
+      return ok({ event_id: 18, candidates: guests, candidate_count: 52, eligible_count: 52,
+        eligible_ids: guests.map(g => g.id), excluded: [], plan_id: 'preview', interval_hours: 24, content: '邀请' });
+    }
+    if (route === 'campaigns/advisor-events/?event_id=18&customer_id=52') {
+      return ok({ ...event, event_id: 18, results: [{ ...guests[51], status: 'confirmed' }] });
+    }
+    assert.match(route, /^campaigns\/advisor-events\/\?event_id=18&page=[12]&page_size=50&/);
+    const next = route.includes('page=2');
+    if (next && failNext) {
+      failNext = false;
+      return success({ statusCode: 503, data: {} });
+    }
+    ok({ count: 52, remaining: 2, has_next: !next, results: next ? guests.slice(50) : guests.slice(0, 50) });
+  };
+  const p = await page('events');
+  assert.equal(p.data.visible.length, 50);
+  assert.equal(p.data.selected.counts.all, 52);
+  assert.equal(hits.some(path => path.includes('page=2')), false);
+  p.setData({ term: '陈' });
+  await p.selectTab({ currentTarget: { dataset: { id: 'invited' } } });
+  assert.ok(hits.some(path => path.endsWith('q=%E9%99%88&status=invited')));
+  assert.equal(p.data.reminderCount, 52);
+  assert.equal(p.plan.candidates[51].id, 52);
+  await p.onReachBottom();
+  assert.ok(p.data.rosterError);
+  await p.retryRoster();
+  assert.equal(p.remoteMatches.length, 52);
+  assert.equal(p.data['visible[51]'].id, 52);
+  assert.equal(p.data.rosterError, '');
+  const detail = await page('event-guest', { eventId: '18', guestId: '52' });
+  assert.equal(detail.data.guest.id, 52);
+  assert.ok(!hits.includes('campaigns/advisor-events/'));
+});
+
+test('新版携伴继续使用参与人接口，迟到的报名响应不覆盖临时到场', async () => {
+  const { page, wx } = await advisorRuntime();
+  const event = { id: 5, name: '现场', status: 'open', starts_at: new Date().toISOString(),
+    companion_mode: 'named', guest_count: 1, counts: { confirmed: 1 } };
+  wx.request = ({ url, success }) => success({ statusCode: 200, data:
+    url.endsWith('?roster=summary') ? [event] : url.includes('participants/?kind=registration')
+      ? { count: 1, results: [{ id: 90, customer_id: 12, name: '林', status: 'confirmed' }] } : {} });
+  const p = await page('events');
+  assert.equal(p.data.visible[0].id, 12);
+  let finish;
+  p.api = path => path.includes('kind=walk_in') ? Promise.resolve({ count: 1, results: [{ id: 14, count: 2 }] })
+    : new Promise(resolve => { finish = resolve; });
+  const old = p.loadRoster();
+  await p.changeRosterKind({ currentTarget: { dataset: { kind: 'walk_in' } } });
+  finish({ count: 0, results: [] });
+  await old;
+  assert.equal(p.data.visible[0].id, 14);
+  assert.equal(p.data.rosterKind, 'walk_in');
+});
+
 test('活动导航切到对应活动并显示全部回执，活动已不可见时提示', async () => {
   const { page, wx, routes, events: navigation } = await advisorRuntime();
   const events = [
@@ -1522,7 +1592,7 @@ test('活动导航切到对应活动并显示全部回执，活动已不可见�
   ];
   let visibleEvents = events;
   wx.request = ({ url, success }) => {
-    const data = url.endsWith('campaigns/advisor-events/') ? visibleEvents : {};
+    const data = url.endsWith('campaigns/advisor-events/?roster=summary') ? visibleEvents : {};
     success({ statusCode: 200, data });
   };
   const activities = await page('events');
@@ -2230,7 +2300,7 @@ test('到期联系直达同一客户企微，记录结果按需打开', async ()
     calls.push({ path, method, data });
     if (path === 'ba/mini/auth/wecom/') return { external_user_id: 'linked_9' };
     if (path.startsWith('tasks/')) return taskResponse([duty]);
-    if (path === 'campaigns/advisor-events/?summary=1') return { total: 1, responded: 0 };
+    if (path === 'campaigns/advisor-events/?roster=summary') return { total: 1, responded: 0 };
     if (path === 'customers/9/') return { id: 9, name: '周女士' };
     if (path === 'customers/9/profile/') return { timeline: [] };
     return { user: { role: 'advisor' } };

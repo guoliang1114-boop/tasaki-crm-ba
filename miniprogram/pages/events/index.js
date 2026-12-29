@@ -22,7 +22,7 @@ Page({
     else this.load().finally(() => wx.stopPullDownRefresh());
   },
   onReachBottom() {
-    if (this.data.selected?.managedRoster) {
+    if (this.data.selected?.paged) {
       if (this.rosterNext && !this.data.rosterLoading) return this.loadRoster(this.rosterPage + 1);
       return;
     }
@@ -46,7 +46,7 @@ Page({
     if (tab === this.data.tab || this.data.scanning || this.data.loading) return;
     if (tab === 'rate') return this.showOperations('rate');
     this.setData({ tab });
-    this.showEvent(this.data.index);
+    return this.showEvent(this.data.index);
   },
   search(e) {
     this.setData({ term: e.detail.value });
@@ -65,74 +65,98 @@ Page({
     }
     const { matches, tab, tabs, ...state } = roster(event, this.data.tab, this.data.term);
     this.matches = matches;
-    // Keep full rosters in JS. Only transfer the visible rows to the view.
     const { guests, ...info } = event;
     const managedRoster = Boolean(event.companion_mode && event.companion_mode !== 'legacy');
-    const selected = { ...info, ...state, managedRoster };
+    const paged = !Array.isArray(guests);
+    const selected = { ...info, ...state, managedRoster, paged };
     const task = event.reminder?.latest_task;
     const remind = tab === 'invited' && state.canRemind && matches.length > 0 && !this.demoSession;
     const limit = preserve ? Math.max(pageSize, this.data.visible.length) : pageSize;
     this.setData({ index, selected, tab, tabs, total: matches.length, remind, planError: '', planReady: false,
       taskText: task ? (taskLabels[task.status] || '待核实') + ' · ' + task.total + ' 人' : '',
       nextTime: schedule(event.reminder, event.zone), quiet: '', eligible: 0 });
-    if (managedRoster) {
+    if (paged) {
       this.remoteMatches = [];
       this.rosterNext = false;
-      this.setData({ visible: [], total: 0, rosterLoading: true, rosterError: '', ...(!preserve && { rosterKind: 'registration' }) });
+      this.setData({ visible: [], total: 0, rosterLoading: true, rosterError: '', ...(!preserve && !typing && { rosterKind: 'registration' }) });
       if (typing) this.rosterTimer = setTimeout(() => this.loadRoster(), 250);
-      else this.loadRoster();
+      else return this.loadRoster();
     } else this.renderRows(limit);
     if (remind) this.timer = setTimeout(() => this.loadPlan(), typing ? 320 : 0);
   },
   changeRosterKind(event) {
-    this.setData({ rosterKind: event.currentTarget.dataset.kind, visible: [], total: 0, rosterLoading: true });
+    clearTimeout(this.rosterTimer);
+    this.cancelPreview();
+    this.rosterNext = false;
+    this.remoteMatches = [];
+    this.setData({ rosterKind: event.currentTarget.dataset.kind, visible: [], total: 0, rosterLoading: true,
+      remind: false, planReady: false });
     return this.loadRoster();
   },
   async loadRoster(page = 1) {
     const { selected, rosterKind, tab, term } = this.data;
-    if (!selected?.managedRoster) return;
-    const kind = rosterKind || 'registration';
+    if (!selected?.paged) return;
+    const kind = selected.managedRoster && rosterKind === 'walk_in' ? 'walk_in' : 'registration';
     const key = this.rosterKey = Symbol();
-    const status = tab === 'waiting' ? 'confirmed' : tab;
+    const status = ({ waiting: 'confirmed', confirmed: 'confirmed_or_attended' })[tab] || tab;
     const filter = kind === 'registration' && status !== 'all' ? '&status=' + encodeURIComponent(status) : '';
     this.setData({ rosterLoading: true, rosterError: '' });
     try {
-      const result = await this.api('ba/mini/events/' + selected.id + '/participants/?kind=' + kind +
-        '&page=' + page + '&page_size=' + pageSize + '&q=' + encodeURIComponent(term.trim()) + filter);
+      const path = selected.managedRoster
+        ? 'ba/mini/events/' + selected.id + '/participants/?kind=' + kind
+        : 'campaigns/advisor-events/?event_id=' + selected.id;
+      const result = await this.api(path + '&page=' + page + '&page_size=' + pageSize +
+        '&q=' + encodeURIComponent(term.trim()) + filter);
       if (key !== this.rosterKey) return;
-      const rows = result.results.map(row => kind === 'walk_in' ? { ...row,
-        name: row.name || (row.host ? '临时携伴' : '现场访客'),
-        label: (row.origin === 'exception' ? '例外到场' : '临时到场') + ' · ' + row.count + ' 人',
-        initial: '到', quick: '',
-      } : { ...row, id: row.customer_id, brought_by: row.host, reserved: row.remaining_reserved });
+      let rows = result.results;
+      if (kind === 'walk_in') {
+        rows = rows.map(row => ({ ...row, name: row.name || (row.host ? '临时携伴' : '现场访客'),
+          label: (row.origin === 'exception' ? '例外到场' : '临时到场') + ' · ' + row.count + ' 人',
+          initial: '到', quick: '' }));
+      } else if (selected.managedRoster) {
+        rows = rows.map(row => ({ ...row, id: row.customer_id, brought_by: row.host, reserved: row.remaining_reserved }));
+      }
+      const offset = page === 1 ? 0 : this.remoteMatches.length;
       this.remoteMatches = page === 1 ? rows : this.remoteMatches.concat(rows);
       this.rosterPage = page;
-      this.rosterNext = Boolean(result.next);
-      this.setData({ total: result.count, visible: this.remoteMatches.map(row =>
-        kind === 'walk_in' ? row : guestRow(row, selected.phase)), 'selected.attended': result.attended,
-        'selected.remaining': result.remaining, 'selected.can_walk_in': result.can_walk_in });
+      this.rosterNext = result.has_next ?? Boolean(result.next);
+      const changes = { total: result.count, 'selected.remaining': result.remaining };
+      if (selected.managedRoster) {
+        changes['selected.attended'] = result.attended;
+        changes['selected.can_walk_in'] = result.can_walk_in;
+      }
+      const visible = kind === 'walk_in' ? rows : rows.map(row => guestRow(row, selected.phase));
+      if (page === 1) changes.visible = visible;
+      else visible.forEach((row, index) => { changes['visible[' + (offset + index) + ']'] = row; });
+      this.setData(changes);
+      if (page === 1 && kind === 'registration' && tab === 'invited' && selected.canRemind &&
+          result.count > 0 && !this.demoSession) {
+        this.setData({ remind: true });
+        return this.loadPlan();
+      }
     } catch (error) {
       if (key === this.rosterKey) this.setData({ rosterError: error.message || '加载名单失败，请重试。' });
     } finally {
       if (key === this.rosterKey) this.setData({ rosterLoading: false });
     }
   },
-  retryRoster() { return this.loadRoster(); },
+  retryRoster() { return this.loadRoster(this.rosterNext ? this.rosterPage + 1 : 1); },
   cancelPreview() {
     clearTimeout(this.timer);
     this.previewKey = null;
     this.plan = null;
   },
   async loadPlan() {
-    if (!this.data.remind || this.data.loading || !this.data.selected) return;
+    if (!this.data.remind || !this.data.selected) return;
     this.cancelPreview();
     const key = this.previewKey = Symbol();
     this.setData({ planError: '', planReady: false });
     try {
-      const plan = await preview(this.api, this.data.selected.id, this.matches);
+      const { selected, term } = this.data;
+      const plan = await preview(this.api, selected.id, selected.paged ? null : this.matches, term);
       if (this.previewKey !== key) return;
       this.plan = plan;
-      this.setData({ planReady: true, eligible: plan.eligible_count, nextTime: schedule(plan, this.zone),
+      this.setData({ planReady: true, reminderCount: plan.candidate_count, eligible: plan.eligible_count, nextTime: schedule(plan, this.zone),
         quiet: plan.quiet_until ? '免打扰时段至 ' + localDate(plan.quiet_until, this.zone) : '' });
     } catch (e) {
       if (this.previewKey === key) this.setData({ planError: reminderError(e) });
@@ -143,7 +167,7 @@ Page({
     if (loading || !remind || !this.plan) return;
     if (!eventAvailability(selected).canRemind) return this.load();
     const payload = { eventId: selected.id, name: selected.name, term, zone: this.zone, plan: this.plan,
-      candidates: this.matches.map(({ id, name }) => ({ id, name })) };
+      filtered: selected.paged, candidates: this.plan.candidates || this.matches.map(({ id, name }) => ({ id, name })) };
     wx.navigateTo({ url: '/pages/event-reminder/index',
       success: ({ eventChannel }) => eventChannel.emit('selection', payload),
       fail: () => this.setData({ error: '暂时无法打开批量提醒。' }) });
@@ -157,11 +181,13 @@ Page({
     if (requested) this.requestedId = requested;
     if (this.loadingRequest) return;
     this.loadingRequest = true;
+    clearTimeout(this.rosterTimer);
+    this.rosterKey = null;
     this.cancelPreview();
     const selectedId = this.data.selected?.id;
     this.setData({ loading: true, error: '' });
     try {
-      const [rows, zone] = await Promise.all([this.api('campaigns/advisor-events/'), storeZone(this)]);
+      const [rows, zone] = await Promise.all([this.api(this.demoSession ? 'campaigns/advisor-events/' : 'campaigns/advisor-events/?roster=summary'), storeZone(this)]);
       this.activities = rows.map(event => ({ ...event, zone, date: localDate(event.starts_at, zone),
         cutoff: event.reply_by ? localDate(event.reply_by, zone) : '' }));
       const activityChoices = this.activities.map(event => event.name + ' · ' + event.date.slice(5));
@@ -172,7 +198,7 @@ Page({
       this.requestedId = null;
       this.setData({ activityChoices, ...(preserve ? {} : { tab: 'all', term: '', operations: '',
         notice: id && index < 0 ? '该活动当前不可查看。请重新选择活动。' : '' }) });
-      this.showEvent(index, preserve);
+      await this.showEvent(index, preserve);
     } catch (error) {
       this.setData({ error: error.message, ...(this.requestedId || [403,404].includes(error.status)
         ? { selected: null, activityChoices: [], visible: [], operations: '' } : {}) });
@@ -185,7 +211,7 @@ Page({
   openGuest(event) {
     const { selected, loading, scanning } = this.data;
     if (selected?.managedRoster && this.data.rosterKind === 'walk_in') return;
-    const found = selected?.managedRoster ? this.remoteMatches : this.matches;
+    const found = selected?.paged ? this.remoteMatches : this.matches;
     const guest = found?.find(row => row.id === Number(event.currentTarget.dataset.id));
     if (!guest || !selected || loading || scanning) return;
     const quick = event.currentTarget.dataset.quick;
@@ -199,7 +225,7 @@ Page({
   showOperations(mode) {
     if (this.data.scanning || this.data.loading) return;
     if (mode === 'current' && (!this.data.selected || !eventAvailability(this.data.selected).canCheckIn)) return;
-    if (this.activities) this.showEvent(this.data.index);
+    if (this.activities && !this.data.selected?.paged) this.showEvent(this.data.index);
     this.setData({ operations: mode });
   },
 

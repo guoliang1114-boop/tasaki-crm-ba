@@ -15,9 +15,10 @@ function schedule(info, zone) {
 function endpoint(eventId) {
   return 'ba/mini/events/' + eventId + '/reminders/';
 }
-async function preview(api, eventId, candidates) {
-  const ids = candidates.map(g => g.id);
-  const p = await api(endpoint(eventId) + 'plan/', { data: { customer_ids: ids } });
+async function preview(api, eventId, candidates, term = '') {
+  const data = candidates ? { customer_ids: candidates.map(g => g.id) } : { scope: 'invited', q: term.trim() };
+  const p = await api(endpoint(eventId) + 'plan/', { data });
+  const ids = data.customer_ids || p.candidates.map(row => row.id);
   const covered = new Set([...p.eligible_ids, ...p.excluded.map(r => r.customer_id)]);
   if (p.event_id !== eventId || p.candidate_count !== ids.length || p.eligible_count !== p.eligible_ids.length ||
       p.eligible_count + p.excluded.length !== ids.length || covered.size !== ids.length || !ids.every(id => covered.has(id)) ||

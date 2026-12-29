@@ -8,7 +8,8 @@ import { crm, CrmError, useCrm } from './crm';
 import { QrScanner } from './qr-scanner';
 
 type Guest = { id: number; name: string; status: InviteStatus };
-type Activity = { id: number; name: string; location: string; status: 'open' | 'closed'; guests: Guest[] };
+type Activity = { id: number; name: string; location: string; status: 'open' | 'closed'; guests?: Guest[]; guest_count?: number; counts?: Record<InviteStatus, number> };
+type RosterPage = { results: Guest[]; count: number; has_next: boolean };
 type ActivityCard = Activity & { date: string; time: string; local?: DemoActivity };
 type CrmActivity = Activity & { starts_at: string };
 const activityLabels = { open: '进行中', closed: '已结束' } as const;
@@ -21,7 +22,7 @@ const eventTabs = [
 
 export function Coordination({ demo, update }: { demo?: DemoState; update: (data: DemoState) => void }) {
   const [params, setParams] = useSearchParams();
-  const remote = useCrm<CrmActivity[]>(demo ? null : 'campaigns/advisor-events/');
+  const remote = useCrm<CrmActivity[]>(demo ? null : 'campaigns/advisor-events/?roster=summary');
   const localActivities: ActivityCard[] | undefined = demo?.activities.map((activity) => ({
     ...activity,
     local: activity,
@@ -79,8 +80,13 @@ function ActivityDetails({ activity, scanning, setScanning, saveActivity, refres
   const [error, setError] = useState('');
   const [checking, setChecking] = useState(false);
   const data = activity.local;
-  const waiting = activity.guests.filter(({ id, status }) => status === 'invited' && !data?.reminded.includes(id));
-  const visible = activity.guests.filter(({ status }) => tab === 'all' || tab === status);
+  const [page, setPage] = useState(1);
+  const filter = tab === 'all' ? '' : '&status=' + encodeURIComponent(tab);
+  const roster = useCrm<RosterPage>(activity.guests ? null :
+    `campaigns/advisor-events/?event_id=${activity.id}&page=${page}&page_size=50${filter}`);
+  const guests = activity.guests ?? [];
+  const waiting = guests.filter(({ id, status }) => status === 'invited' && !data?.reminded.includes(id));
+  const visible = roster.data?.results ?? guests.filter(({ status }) => tab === 'all' || tab === status);
   const active = activity.status === 'open';
 
   function remind(ids: number[]) {
@@ -113,6 +119,8 @@ function ActivityDetails({ activity, scanning, setScanning, saveActivity, refres
       const result = await crm<{ status: string; event: number }>('customer/check-in/redeem/', undefined, { token, event_id: activity.id });
       if (result.status !== 'attended' || result.event !== activity.id) throw new Error('Invalid check-in response');
       refresh();
+      if (tab === 'attended' && page === 1) roster.refresh();
+      setPage(1);
       setTab('attended');
       setNotice('签到成功。');
     } catch (failure) {
@@ -136,7 +144,7 @@ function ActivityDetails({ activity, scanning, setScanning, saveActivity, refres
   return <>
     <Section title={activity.name} action={<span className={active ? 'badge tint' : 'badge'}>{activityLabels[activity.status]}</span>}>
       <p className="muted">{activity.date} {activity.time} · {activity.location}</p>
-      <EventProgress invites={activity.guests.map(({ status }) => status)} />
+      <EventProgress counts={activity.counts} invites={guests.map(({ status }) => status)} />
       {active && <div className="button-row">
         {data && <button className="button" disabled={!waiting.length} onClick={() => remind(waiting.map(({ id }) => id))}>
           {waiting.length ? `记录提醒 ${waiting.length} 位` : '暂无待提醒客户'}
@@ -151,9 +159,10 @@ function ActivityDetails({ activity, scanning, setScanning, saveActivity, refres
     {checking && <Feedback>正在核销签到码…</Feedback>}
     {error && <Feedback error>{error}</Feedback>}
     {notice && <Feedback>{notice}</Feedback>}
-    <Section title="我的邀约名单" action={<span className="muted">{activity.guests.length} 位</span>}>
+    <Section title="我的邀约名单" action={<span className="muted">{activity.guest_count ?? guests.length} 位</span>}>
       <Selectors values={eventTabs.filter(([key]) => (key !== 'waitlist' && key !== 'no_show') ||
-        activity.guests.some(({ status }) => status === key))} active={tab} onSelect={setTab} label="邀约状态" />
+        activity.counts?.[key] || guests.some(({ status }) => status === key))} active={tab}
+        onSelect={key => { setTab(key); setPage(1); }} label="邀约状态" />
       {visible.map((customer) => {
         const wasReminded = data?.reminded.includes(customer.id);
         return <div className="list-row" key={customer.id}>
@@ -166,7 +175,14 @@ function ActivityDetails({ activity, scanning, setScanning, saveActivity, refres
             aria-label={`联系${customer.name}`} to={`/customers/${customer.id}/contact?activity=${activity.id}`}>联系客户</Link>}
         </div>;
       })}
-      {!visible.length && <p className="muted empty-inline">当前状态暂无客户。</p>}
+      {roster.error ? <Feedback error>{roster.error} <button className="text-button" onClick={roster.retry}>重试</button></Feedback>
+        : !activity.guests && !roster.data ? <Feedback>正在加载名单…</Feedback>
+        : !visible.length && <p className="muted empty-inline">当前状态暂无客户。</p>}
+      {roster.data && (page > 1 || roster.data.has_next) && <div className="button-row">
+        <button className="button compact" disabled={page === 1} onClick={() => setPage(page - 1)}>上一页</button>
+        <span className="muted">第 {page} 页 · 共 {roster.data.count} 位</span>
+        <button className="button compact" disabled={!roster.data.has_next} onClick={() => setPage(page + 1)}>下一页</button>
+      </div>}
     </Section>
   </>;
 }

@@ -1,6 +1,6 @@
 const { openWorkspace } = require('../../lib/crm');
 const { eventDate, recordId } = require('../../lib/presentation');
-const { eventAvailability, eventGuest } = require('../../lib/event-presentation');
+const { eventAvailability, eventGuest, guestActivity } = require('../../lib/event-presentation');
 const { eventChangeOptions, registrationOptions, repliesClosed, seatConflict } = require('../../lib/activity-seats');
 
 const { openChat } = require('../../lib/wecom');
@@ -39,8 +39,7 @@ Page({
     this.loadingGuest = true;
     this.setData({ loading: true, error: '' });
     try {
-      const rows = await this.api('campaigns/advisor-events/');
-      const activity = rows.find(row => row.id === this.eventId);
+      const activity = await guestActivity(this, this.eventId, this.guestId);
       const rawGuest = activity?.guests.find(row => row.id === this.guestId);
       if (!rawGuest) {
         this.setData({ activity: null, guest: null, error: '该场次或来宾已不可查看。' });

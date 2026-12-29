@@ -53,7 +53,7 @@
         <block wx:if="{{remind}}">
           <view class="event-list-heading">
             <view class="row-grow">
-              <view class="rem-title">{{term ? '搜索结果' : '未回执'}} {{total}} 人<text wx:if="{{planReady}}"> · 可提醒 {{eligible}} 人</text></view>
+              <view class="rem-title">{{term ? '搜索结果' : '未回执'}} {{planReady ? reminderCount : total}} 人<text wx:if="{{planReady}}"> · 可提醒 {{eligible}} 人</text></view>
               <view class="muted row-meta">{{nextTime}}</view>
             </view>
             <button class="text-link rem-entry" wx:if="{{planReady}}" bindtap="openReminder" disabled="{{loading}}">批量提醒 ›</button>

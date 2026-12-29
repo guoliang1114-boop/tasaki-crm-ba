@@ -48,7 +48,7 @@ Page({
     const [session, counts, activities] = await Promise.allSettled([
       staffSession,
       this.api('dashboard/?include=created_this_month'),
-      this.api('campaigns/advisor-events/?summary=1'),
+      this.api('campaigns/advisor-events/?roster=summary'),
     ]);
     const changes = { loading: false };
     if (counts.status === 'fulfilled') changes.stats = counts.value;
@@ -57,8 +57,8 @@ Page({
     } else if (activities.status === 'fulfilled') {
       // Demo and older CRM versions return event details.
       const active = activities.value.filter(({ status }) => status === 'open');
-      const invited = active.reduce((count, event) => count + event.guests.length, 0);
-      const waiting = active.reduce((count, event) => count + event.guests.filter(guest => guest.status === 'invited').length, 0);
+      const invited = active.reduce((count, event) => count + (event.guest_count ?? event.guests.length), 0);
+      const waiting = active.reduce((count, event) => count + (event.counts?.invited ?? event.guests.filter(guest => guest.status === 'invited').length), 0);
       changes.invitationSummary = { responded: invited - waiting, total: invited };
     }
     const failed = [session, counts, activities].find((result) => result.status === 'rejected');

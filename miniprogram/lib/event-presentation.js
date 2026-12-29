@@ -76,8 +76,11 @@ const phases = {
 function roster(event, requested, term) {
   const phase = eventAvailability(event);
   const config = phases[phase.phase];
-  const counts = { all: event.guests.length };
-  for (const { status } of event.guests) counts[status] = (counts[status] || 0) + 1;
+  const guests = event.guests || [];
+  const counts = { ...event.counts, all: event.guest_count ?? guests.length };
+  if (!event.counts) {
+    for (const { status } of guests) counts[status] = (counts[status] || 0) + 1;
+  }
   counts.waiting = counts.confirmed || 0;
   counts.confirmed = counts.waiting + (counts.attended || 0);
   counts.rate = counts.all ? (100 * (counts.attended || 0) / counts.all).toFixed(1) + '%' : '—';
@@ -86,7 +89,7 @@ function roster(event, requested, term) {
   if (phase.canCheckIn && requested === 'confirmed') filters.push('confirmed');
   const tab = filters.includes(requested) ? requested : 'all';
   const keyword = term.trim().toLowerCase();
-  const matches = event.guests.filter(({ status, name }) =>
+  const matches = guests.filter(({ status, name }) =>
     (tab === 'all' || tab === status || (tab === 'confirmed' && status === 'attended') ||
       (tab === 'waiting' && status === 'confirmed')) && name.toLowerCase().includes(keyword));
   const stats = ['all', ...config.stats].map(id => ({ id, value: counts[id] || 0, label: id === 'all' ? '我的邀约' : labels[id] }));
@@ -103,4 +106,13 @@ function guestRow(guest, phase) {
     quick: host && !attendance ? '' : book ? 'register' : check ? 'check-in' : '' };
 }
 
-module.exports = { eventAvailability, eventGuest, defaultIndex, roster, guestRow, storeZone, localDate };
+async function guestActivity(page, eventId, customerId) {
+  const path = 'campaigns/advisor-events/';
+  const result = await page.api(page.demoSession ? path : path + '?event_id=' + eventId + '&customer_id=' + customerId);
+  if (Array.isArray(result)) return result.find(row => row.id === eventId);
+  if (result.event_id !== eventId) return null;
+  const { results, ...activity } = result;
+  return { ...activity, guests: results };
+}
+
+module.exports = { guestActivity, eventAvailability, eventGuest, defaultIndex, roster, guestRow, storeZone, localDate };

@@ -23,10 +23,11 @@ export function AccountStats({ data }: { data?: Dashboard }) {
     <div><strong>{data?.prospects ?? '—'}</strong><small>潜客</small></div></div>;
 }
 
-export function EventProgress({ invites }: { invites: InviteStatus[] }) {
+export function EventProgress({ invites, counts }: { invites: InviteStatus[]; counts?: Record<InviteStatus, number> }) {
   const statuses = ['confirmed', 'tentative', 'declined', 'invited', 'waitlist', 'attended', 'no_show'] as const;
-  const summary = statuses.map((status) => ({ status, count: invites.filter((state) => state === status).length }));
-  const width = (count: number) => `${count / (invites.length || 1) * 100}%`;
+  const summary = statuses.map((status) => ({ status, count: counts?.[status] ?? invites.filter((state) => state === status).length }));
+  const total = summary.reduce((sum, row) => sum + row.count, 0);
+  const width = (count: number) => `${count / (total || 1) * 100}%`;
   return <>
     <div className="progress" aria-hidden="true">{summary.filter(({ status }) => status !== 'invited').map(({ status, count }) =>
       <span key={status} className={status} style={{ width: width(count) }} />)}</div>

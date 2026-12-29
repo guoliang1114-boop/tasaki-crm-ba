@@ -6,7 +6,7 @@ import type { Customer } from './demo';
 import { Avatar, Feedback, PageHeader, Section } from './ui';
 import { inWecom, openCustomerChat, wecomChatError } from './wecom';
 
-type Activity = { id: number; name: string; guests: { id: number }[] };
+type Activity = { id: number; name: string; results: { id: number }[] };
 
 export function CustomerContact() {
   const id = Number(useParams().id);
@@ -14,8 +14,9 @@ export function CustomerContact() {
   const activityId = Number(params.get('activity'));
   const valid = Number.isSafeInteger(id) && id > 0;
   const customer = useCrm<Customer>(valid ? `customers/${id}/` : null);
-  const events = useCrm<Activity[]>(customer.data && activityId > 0 ? 'campaigns/advisor-events/' : null);
-  const activity = events.data?.find((event) => event.id === activityId && event.guests.some((guest) => guest.id === id));
+  const event = useCrm<Activity>(customer.data && Number.isSafeInteger(activityId) && activityId > 0
+    ? `campaigns/advisor-events/?event_id=${activityId}&customer_id=${id}` : null);
+  const activity = event.data?.id === activityId && event.data.results.some(guest => guest.id === id) ? event.data : undefined;
   const back = activityId > 0 && Number.isSafeInteger(activityId) ? `/event?activity=${activityId}` : `/customers/${id}`;
 
   return <>

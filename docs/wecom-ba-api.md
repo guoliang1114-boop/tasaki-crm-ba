@@ -34,9 +34,12 @@
   - 旧后端未返回 `events` 时，从时间线筛选已参加的活动，时间标为「记录更新」。若 `events` 是空数组，直接展示「暂无参与活动记录」。 [客户详情](../miniprogram/pages/customer/index.js) · [后端实现](../../tasaki-crm/backend/crm/profile.py)
 - **`POST /api/customers/{id}/follow-ups/`** 发送 `{channel, note, request_id}`，把 BA 填写的沟通结果写入客户互动时间线。`channel` 可为 `wecom`、`phone`、`in_store` 或 `other`，`note` 最长 500 字符，`request_id` 使用 UUID 去重。新建返回 `201` 和 `{id}`，同一请求重试返回 `200`。 [联系客户](../miniprogram/pages/contact/index.js) · [后端实现](../../tasaki-crm/backend/crm/followups.py)
 
-## 活动与签到（2 个）
+## 活动与签到
 
-- **`GET /api/campaigns/advisor-events/`** 读取当前门店内与导购名下客户相关的活动、宾客及邀请回执。工作台、活动页和从活动进入的联系页会调用。响应是含 `guests` 数组的场次列表。 [活动页](../miniprogram/pages/events/index.js) · [后端实现](../../tasaki-crm/backend/campaigns/advisor_events.py)
+- **`GET /api/campaigns/advisor-events/`** 读取当前门店内与导购名下客户相关的活动、宾客及邀请回执。工作台及活动选择器使用 `?roster=summary` 获取场次、`guest_count` 和 `counts`。无参数或仅 `summary=1` 的旧调用仍返回含 `guests` 的场次列表。 [活动页](../miniprogram/pages/events/index.js) · [后端实现](../../tasaki-crm/backend/campaigns/advisor_events.py)
+  - 单场 `?event_id=18&page=1&page_size=50` 返回活动对象及 `results`、`count`、`has_next`。每页默认 50、最多 100。按 `q`（姓名）和 `status` 筛选，筛选后从第 1 页查询。`confirmed_or_attended` 含已签到，`confirmed` 仅已确认未签到。详情和联系页使用 `?event_id=18&customer_id=301`，取 `results[].id` 匹配客户。
+  - 新版携伴活动小程序沿用 `GET /api/ba/mini/events/{id}/participants/?kind=registration&page=1&page_size=50`，按 `next` 翻页，切换 `kind=walk_in` 查看临时到场。报名记录使用 `customer_id` 打开详情。客户现场登记查询直接读取 `reserved`。
+- **`POST /api/ba/mini/events/{id}/reminders/plan/`** 未回执页发送 `{"scope":"invited","q":"陈"}`，按本人名下客户姓名跨页预览。空姓名查询全部未回执。返回 `candidates`（客户 ID 和姓名）、`eligible_ids`、`excluded` 等。单人预览仍传 `customer_ids`，两种方式不能混用。创建任务仍提交确认勾选的 ID，不能直接按筛选条件发送。先发布 CRM 后端再更新 SA。
 - **`POST /api/customer/check-in/redeem/`** 扫描客户出示的签到二维码后提交 `{token, event_id}`。成功返回 `{id, event, status}`。小程序确认场次匹配且 `status` 为 `attended` 后刷新名单。 [活动页](../miniprogram/pages/events/index.js) · [后端实现](../../tasaki-crm/backend/customer_portal/events.py)
 
 ## 小程序原生能力

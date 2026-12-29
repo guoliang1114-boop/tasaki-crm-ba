@@ -28,7 +28,7 @@ function createDemo() {
     const occupied = event.guests.filter(item => ['confirmed', 'attended'].includes(item.status))
       .reduce((seats, item) => seats + 1 + item.reserved, 0);
     return { id: event.id, name: event.name, starts_at: event.starts_at, companion_limit: event.companion_limit,
-      remaining: Math.max(0, 10 - occupied), status: guest?.status || null };
+      remaining: Math.max(0, 10 - occupied), status: guest?.status || null, reserved: guest?.reserved ?? 0 };
   }
   const history = new Map(customers.map(({ id }) => [id, [{ kind: 'created', at: started, title: '建立客户档案' }]]));
   history.get(1).unshift({ kind: 'follow_up', at: started, title: '已确认参加珍珠鉴赏会。', meta: { channel: 'phone' } });

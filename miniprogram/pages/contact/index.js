@@ -9,6 +9,7 @@ const channels = [
   { value: 'in_store', label: '到店' }, { value: 'other', label: '其他' },
 ];
 
+const { guestActivity } = require('../../lib/event-presentation');
 const { requestId } = require('../../lib/request-id');
 
 Page({
@@ -72,8 +73,8 @@ Page({
       const customer = await this.api(`customers/${id}/`);
       let activity = '';
       if (this.activityId) {
-        const events = await this.api('campaigns/advisor-events/').catch(() => []);
-        activity = events.find((row) => row.id === this.activityId && row.guests.some((guest) => guest.id === id))?.name || '';
+        const event = await guestActivity(this, this.activityId, id).catch(() => null);
+        if (event?.guests?.some(guest => guest.id === id)) activity = event.name;
       }
       this.setData({ customer: customerRow(customer), activity, draft: activity
         ? `您好，想和您确认一下「${activity}」的出席安排。您方便时请回复我，谢谢。`

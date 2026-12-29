@@ -217,12 +217,9 @@ Page({
     const walk = this.data.activityMode === 'walk';
     const results = await this.api(this.activityPath());
     const rows = this.eventId ? results.filter(row => row.id === this.eventId) : results;
-    const confirmed = walk && rows.some(row => row.status === 'confirmed');
-    const activities = confirmed ? await this.api('campaigns/advisor-events/').catch(() => []) : [];
     const events = rows.map(row => ({
       ...row, date: eventDate(row.starts_at), late: !walk && repliesClosed(row),
-      reserved: activities.find(activity => activity.id === row.id)?.guests
-        .find(guest => guest.id === this.data.customer.id)?.reserved ?? null,
+      reserved: row.reserved ?? null,
       statusLabel: walk ? inviteLabels[row.status] || '' : '',
       disabled: (walk && row.status !== 'confirmed' && row.can_walk_in !== true && !this.demoSession) || row.status === 'attended' || (!row.remaining && row.status !== 'confirmed'),
       countOptions: !walk && repliesClosed(row) ? ['0 位'] : registrationOptions(row),

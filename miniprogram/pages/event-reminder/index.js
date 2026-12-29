@@ -30,6 +30,7 @@ Page({
   onPullDownRefresh() { return this.refresh().finally(() => wx.stopPullDownRefresh()); },
   applyPlan(plan, keep) {
     this.plan = plan;
+    if (plan.candidates) this.source.candidates = plan.candidates;
     this.submission = null;
     const excluded = new Map(plan.excluded.map(row => [row.customer_id, reasons[row.reason] || '暂不可提醒']));
     this.allowed = this.source.candidates.filter(row => !excluded.has(row.id));
@@ -60,7 +61,7 @@ Page({
     this.setData({ loading: true, confirm: false, stale: true, error: '' });
     try {
       const { eventId, candidates } = this.source;
-      const plan = await preview(this.api, eventId, candidates);
+      const plan = await preview(this.api, eventId, this.source.filtered ? null : candidates, this.source.term);
       if (this.left) return;
       this.applyPlan(plan, keep);
       this.setData({ stale: false, error: typeof message === 'string' ? message : '' });
