@@ -476,17 +476,19 @@ test('礼品名单一键发放，更新进度与客户档案，搜索已发放�
   const tap = (id, action) => ({ currentTarget: { dataset: { id, action } } });
   const filter = id => taskPage.selectFilter(tap(id));
 
-  assert.deepEqual(taskPage.data.filters.map(item => item.title), ['未发放', '已发放', '全部']);
+  assert.deepEqual(taskPage.data.filters.map(item => item.title), ['未发放(3)', '已发放(0)', '全部(3)']);
   assert.equal(taskPage.data.filter, 'pending');
   await taskPage.openGiving(tap(1));
   assert.equal(taskPage.data.contact, null);
   assert.equal(taskPage.data.task.delivered, 0);
   await Promise.all([taskPage.issue(tap(1)), taskPage.issue(tap(1))]);
   assert.deepEqual(taskPage.data.rows.map(row => row.id), [2, 3]);
+  assert.deepEqual(taskPage.data.filters.map(item => item.title), ['未发放(2)', '已发放(1)', '全部(3)']);
   taskPage.editQuery({ detail: { value: '00000001001' } });
   await taskPage.search();
   assert.match(taskPage.data.issued, /该客户已发放（林女士）/);
   assert.equal(taskPage.data.rows.length, 0);
+  assert.deepEqual(taskPage.data.filters.map(item => item.title), ['未发放(0)', '已发放(1)', '全部(1)']);
   await profile.onShow();
   assert.equal(profile.data.profile.gifts[0].gift, '珠宝收纳袋');
   assert.equal(profile.data.profile.gifts[0].staff, '体验顾问');
@@ -763,10 +765,13 @@ test('历史按 SA 自选从通知和切换器进入均可代发，跨页筛选�
   };
   home.onLoad({ id: '8' });
   await home.load();
+  await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(home.data.rows.map(r => r.id), [1, 2, 3, 4]);
+  assert.deepEqual(home.data.filters.map(item => item.title), ['未发放(21)', '已发放(0)', '全部(21)']);
   assert.equal(home.data.task.available, 3);
   await home.selectStaff({ detail: { value: 2 } });
   assert.deepEqual(home.data.rows.map(r => r.id), [21]);
+  assert.deepEqual(home.data.filters.map(item => item.title), ['未发放(1)', '已发放(0)', '全部(1)']);
   await home.issue(tapData({ id: 21 }));
   assert.equal(writes.length, 1);
   assert.equal(writes[0][0], 'ba/mini/gifts/8/issue/');
@@ -898,7 +903,7 @@ test('店长交付已有记录，筛选和凭证区分所属顾问和操作人',
   await home.run(() => home.load());
   assert.equal(home.data.task.available, 1);
   assert.equal(home.data.filter, 'pending');
-  assert.deepEqual(home.data.rows.map(r=>r.status), ['未发放','未发放 · 待到货','未发放 · 处理中']);
+  assert.deepEqual(home.data.rows.map(row => row.status), ['未发放', '未发放 · 待到货', '未发放 · 处理中']);
   await home.issue(tapData({ id: 2 }));
   await home.issue(tapData({ id: 3 }));
   await home.selectStaff({ detail: { value: 1 } });
@@ -1175,6 +1180,7 @@ test('礼品任务切换后不保留旧候选，候选分页失败后重试且�
   await taskPage.nextPage();
   assert.equal(taskPage.data.visibleCandidateError, '');
   assert.deepEqual(taskPage.data.rows.map(row => row.id), [10, 11, 12]);
+  assert.deepEqual(taskPage.data.filters.map(item => item.title), ['未发放(2)', '已发放(1)', '全部(3)']);
 
   await taskPage.selectTask({ detail: { value: '1' } });
   assert.equal(taskPage.data.task.id, 2);
@@ -1207,7 +1213,7 @@ test('礼品任务首页展示任务类型和四条名单，加载更多优先�
   assert.equal(taskPage.data.task.canSelect, true);
   assert.equal(taskPage.data.task.endsLabel, '12 月 24 日');
   assert.equal(taskPage.data.task.progress, 40);
-  assert.equal(taskPage.data.filters[0].title, '未发放');
+  assert.equal(taskPage.data.filters[0].title, '未发放(8)');
   assert.equal(taskPage.data.rows.length, 4);
   assert.equal(taskPage.data.more, true);
   await taskPage.nextPage();
@@ -1762,7 +1768,10 @@ test('活动摘要只加载单场首屏，未回执跨页预览，翻页失败�
     if (route === 'campaigns/advisor-events/?event_id=18&customer_id=52') {
       return ok({ ...event, event_id: 18, results: [{ ...guests[51], status: 'confirmed' }] });
     }
-    assert.match(route, /^campaigns\/advisor-events\/\?event_id=18&page=[12]&page_size=50&/);
+    assert.match(route, /^campaigns\/advisor-events\/\?event_id=18&page=[12]&page_size=(?:50|1)&/);
+    if (route.includes('&page_size=1&')) {
+      return ok({ count: route.includes('&status=') ? 0 : 52, results: [] });
+    }
     const next = route.includes('page=2');
     if (next && failNext) {
       failNext = false;
@@ -1773,10 +1782,14 @@ test('活动摘要只加载单场首屏，未回执跨页预览，翻页失败�
   const p = await page('events');
   assert.equal(p.data.visible.length, 50);
   assert.equal(p.data.selected.counts.all, 52);
+  assert.deepEqual(p.data.tabCounts, { all: 52, invited: 52, confirmed: 0, tentative: 0, declined: 0 });
+  assert.ok(hits.every(path => !path.includes('&page_size=1&')));
   assert.equal(hits.some(path => path.includes('page=2')), false);
   p.setData({ term: '陈' });
   await p.selectTab({ currentTarget: { dataset: { id: 'invited' } } });
   assert.ok(hits.some(path => path.endsWith('q=%E9%99%88&status=invited')));
+  assert.ok(hits.some(path => path.includes('&page_size=1&q=%E9%99%88&status=confirmed_or_attended')));
+  assert.deepEqual(p.data.tabCounts, { all: 52, invited: 52, confirmed: 0, tentative: 0, declined: 0 });
   assert.equal(p.data.reminderCount, 52);
   assert.equal(p.plan.candidates[51].id, 52);
   await p.onReachBottom();
@@ -1788,6 +1801,37 @@ test('活动摘要只加载单场首屏，未回执跨页预览，翻页失败�
   const detail = await page('event-guest', { eventId: '18', guestId: '52' });
   assert.equal(detail.data.guest.id, 52);
   assert.ok(!hits.includes('campaigns/advisor-events/'));
+});
+
+test('携伴活动筛选人数使用报名名单的跨页总数，失败后可独立重试', async () => {
+  const { page, wx } = await advisorRuntime();
+  const event = { id: 8, name: '鉴赏会', status: 'open', starts_at: '2099-01-01T10:00:00Z',
+    companion_mode: 'named', guest_count: 4, counts: { confirmed: 4 } };
+  const totals = { all: 61, invited: 51, confirmed_or_attended: 10, tentative: 0, declined: 0 };
+  let failOnce = true;
+  wx.request = ({ url, success }) => {
+    const request = new URL(url);
+    const ok = data => success({ statusCode: 200, data });
+    if (request.searchParams.get('roster') === 'summary') return ok([event]);
+    if (!request.pathname.endsWith('/participants/')) return ok({ user: {} });
+    assert.equal(request.searchParams.get('kind'), 'registration');
+    const status = request.searchParams.get('status') || 'all';
+    if (status === 'declined' && failOnce) {
+      failOnce = false;
+      return success({ statusCode: 503, data: {} });
+    }
+    const count = totals[status];
+    return ok({ count, results: status === 'all'
+      ? [{ id: 90, customer_id: 12, name: '林', status: 'confirmed' }] : [] });
+  };
+  const p = await page('events');
+  assert.equal(p.data.visible[0].id, 12);
+  assert.equal(p.data.total, 61);
+  assert.equal(p.data.tabCountError, true);
+  assert.deepEqual(p.data.tabCounts, {});
+  await p.loadInviteCounts();
+  assert.equal(p.data.tabCountError, false);
+  assert.deepEqual(p.data.tabCounts, { all: 61, invited: 51, confirmed: 10, tentative: 0, declined: 0 });
 });
 
 test('新版携伴继续使用参与人接口，迟到的报名响应不覆盖临时到场', async () => {

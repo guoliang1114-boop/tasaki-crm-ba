@@ -10,8 +10,11 @@
       <text>和</text>
       <navigator url="/pages/privacy-policy/index">《隐私政策》</navigator>
     </checkbox-group>
-    <button class="button primary welcome-action" disabled="{{wecom && !agreed}}" bindtap="retry">员工登录</button>
-    <button class="button demo-entry" bindtap="startDemo">免登录体验工作台</button>
+    <view class="welcome-actions">
+      <button class="button {{wecom ? 'primary' : ''}}" disabled="{{!wecom || !agreed}}" bindtap="retry">企业微信单点登录</button>
+      <button class="button {{!wecom ? 'primary' : ''}}" disabled="{{wecom}}" bindtap="openPasswordLogin">账号密码登录</button>
+      <button class="button" bindtap="startDemo">体验账号</button>
+    </view>
   </view>
   <view class="page welcome-content">
     <view wx:if="{{error}}" class="feedback error">{{error}}</view>

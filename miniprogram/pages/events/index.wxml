@@ -46,9 +46,10 @@
         <button size="mini" class="tab {{rosterKind!=='walk_in'?'active':''}}" data-kind="registration" bindtap="changeRosterKind">报名名单</button>
         <button size="mini" class="tab {{rosterKind==='walk_in'?'active':''}}" data-kind="walk_in" bindtap="changeRosterKind">临时到场</button>
       </view>
-      <view wx:if="{{rosterKind!=='walk_in' || !selected.managedRoster}}" class="choices {{tabs.length > 5 ? 'dense' : ''}}">
-        <button size="mini" wx:for="{{tabs}}" wx:key="id" id="status-{{item.id}}" disabled="{{scanning || loading}}" data-id="{{item.id}}" bindtap="selectTab" class="tab {{item.id === tab ? 'active' : ''}}" aria-pressed="{{item.id === tab}}">{{item.label}}</button>
+      <view wx:if="{{rosterKind!=='walk_in' || !selected.managedRoster}}" class="choices {{tabs.length > 5 ? 'dense' : ''}} {{selected.phase === 'invite' ? 'invite-filters' : ''}}">
+        <button size="mini" wx:for="{{tabs}}" wx:key="id" id="status-{{item.id}}" disabled="{{scanning || loading}}" data-id="{{item.id}}" bindtap="selectTab" class="tab {{item.id === tab ? 'active' : ''}}" aria-pressed="{{item.id === tab}}">{{item.label}}<text wx:if="{{selected.phase === 'invite' && tabCounts[item.id] >= 0}}">({{tabCounts[item.id]}})</text></button>
       </view>
+      <button wx:if="{{tabCountError && rosterKind !== 'walk_in'}}" class="muted" bindtap="loadInviteCounts">状态人数加载失败，点此重试</button>
       <view class="reminders" wx:if="{{remind || (tab === 'invited' && taskText)}}">
         <block wx:if="{{remind}}">
           <view class="event-list-heading">

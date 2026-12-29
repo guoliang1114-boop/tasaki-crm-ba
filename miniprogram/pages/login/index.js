@@ -10,13 +10,14 @@ Page({
     this.setData({ agreed: event.detail.value.includes('accepted') });
   },
 
+  openPasswordLogin() {
+    if (this.data.checking || sso.isWeCom()) return;
+    const target = '/pages/employee-login/index';
+    wx.navigateTo({ url: target + (this.fromMaterials ? '?from=material-toolbar' : '') });
+  },
+
   async retry() {
-    if (this.data.checking) return;
-    if (!sso.isWeCom()) {
-      const target = '/pages/employee-login/index';
-      return wx.navigateTo({ url: target + (this.fromMaterials ? '?from=material-toolbar' : '') });
-    }
-    if (!this.data.agreed) return;
+    if (this.data.checking || !sso.isWeCom() || !this.data.agreed) return;
     this.setData({ checking: true, error: '' });
     await sso.verify();
     if (!this.enterWorkspace()) {

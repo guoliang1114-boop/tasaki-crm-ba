@@ -1,7 +1,7 @@
 <view class="page login-page">
   <view class="panel login-panel">
     <view class="wordmark">TASAKI</view>
-    <view class="title">员工登录</view>
+    <view class="title">账号密码登录</view>
     <view class="muted login-audience">仅限内部员工使用</view>
     <form bindsubmit="login">
       <label class="field">

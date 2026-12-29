@@ -5,17 +5,19 @@ const { eventAvailability, localDate, storeZone, defaultIndex, roster, guestRow 
 const { preview, schedule, taskLabels, reminderError, taskUrl } = require('../../lib/event-reminders');
 
 const pageSize = 50;
+const rosterStatus = tab => ({ waiting: 'confirmed', confirmed: 'confirmed_or_attended' })[tab] || tab;
+const statusParam = tab => tab === 'all' ? '' : '&status=' + encodeURIComponent(rosterStatus(tab));
 function scan() {
   return new Promise((resolve, reject) => wx.scanCode({ onlyFromCamera: true, scanType: ['qrCode'], success: resolve, fail: reject }));
 }
 
 Page({
-  data: { activityChoices: [], selected: null, operations: '', index: 0, tabs: [], tab: 'all', term: '',
+  data: { activityChoices: [], selected: null, operations: '', index: 0, tabs: [], tabCounts: {}, tab: 'all', term: '',
     visible: [], scanning: false, loading: true, error: '', notice: '' },
 
   onLoad(query = {}) { this.requestedId = query.eventId ? recordId(query.eventId) || -1 : null; },
   onHide() { this.cancelPreview(); },
-  onUnload() { this.cancelPreview(); this.rosterKey = null; clearTimeout(this.rosterTimer); },
+  onUnload() { this.cancelPreview(); this.rosterKey = null; this.inviteCounts = null; clearTimeout(this.rosterTimer); },
   onShow() { if (openWorkspace(this) && !this.data.scanning) return this.load(); },
   onPullDownRefresh() {
     if (this.data.scanning) wx.stopPullDownRefresh();
@@ -60,6 +62,7 @@ Page({
     const event = this.activities[index];
     if (!event) {
       this.matches = [];
+      this.inviteCounts = null;
       this.setData({ index: -1, selected: null, total: 0, visible: [], operations: '' });
       return;
     }
@@ -69,10 +72,19 @@ Page({
     const managedRoster = Boolean(event.companion_mode && event.companion_mode !== 'legacy');
     const paged = !Array.isArray(guests);
     const selected = { ...info, ...state, managedRoster, paged };
+    const query = this.data.term.trim();
+    const remoteCounts = state.phase === 'invite' && paged &&
+      (managedRoster || query || !event.counts || event.guest_count == null);
+    if (!remoteCounts) this.inviteCounts = null;
+    else if (this.inviteCounts?.event !== event || this.inviteCounts.query !== query) {
+      this.inviteCounts = { event, query };
+    }
     const task = event.reminder?.latest_task;
     const remind = tab === 'invited' && state.canRemind && matches.length > 0 && !this.demoSession;
     const limit = preserve ? Math.max(pageSize, this.data.visible.length) : pageSize;
     this.setData({ index, selected, tab, tabs, total: matches.length, remind, planError: '', planReady: false,
+      tabCounts: remoteCounts ? this.inviteCounts.values || {} : Object.fromEntries(tabs.map(item => [item.id, item.count])),
+      tabCountError: Boolean(this.inviteCounts?.error),
       taskText: task ? (taskLabels[task.status] || '待核实') + ' · ' + task.total + ' 人' : '',
       nextTime: schedule(event.reminder, event.zone), quiet: '', eligible: 0 });
     if (paged) {
@@ -98,8 +110,7 @@ Page({
     if (!selected?.paged) return;
     const kind = selected.managedRoster && rosterKind === 'walk_in' ? 'walk_in' : 'registration';
     const key = this.rosterKey = Symbol();
-    const status = ({ waiting: 'confirmed', confirmed: 'confirmed_or_attended' })[tab] || tab;
-    const filter = kind === 'registration' && status !== 'all' ? '&status=' + encodeURIComponent(status) : '';
+    const filter = kind === 'registration' ? statusParam(tab) : '';
     this.setData({ rosterLoading: true, rosterError: '' });
     try {
       const path = selected.managedRoster
@@ -129,6 +140,12 @@ Page({
       if (page === 1) changes.visible = visible;
       else visible.forEach((row, index) => { changes['visible[' + (offset + index) + ']'] = row; });
       this.setData(changes);
+      if (page === 1 && kind === 'registration' && this.inviteCounts) {
+        const counts = this.inviteCounts;
+        counts.path = path;
+        counts.current = { tab, count: result.count };
+        this.loadInviteCounts();
+      }
       if (page === 1 && kind === 'registration' && tab === 'invited' && selected.canRemind &&
           result.count > 0 && !this.demoSession) {
         this.setData({ remind: true });
@@ -141,6 +158,31 @@ Page({
     }
   },
   retryRoster() { return this.loadRoster(this.rosterNext ? this.rosterPage + 1 : 1); },
+  async loadInviteCounts() {
+    const scope = this.inviteCounts;
+    if (!scope?.path || scope.loading || scope.values) return;
+    scope.loading = true;
+    scope.error = false;
+    this.setData({ tabCountError: false });
+    const { tab, count } = scope.current;
+    const path = scope.path + '&page=1&page_size=1&q=' + encodeURIComponent(scope.query);
+    try {
+      const totals = await Promise.all(this.data.tabs.map(async ({ id }) => {
+        const total = id === tab ? count : (await this.api(path + statusParam(id))).count;
+        if (!Number.isSafeInteger(total) || total < 0) throw new Error('Invalid roster count');
+        return [id, total];
+      }));
+      if (this.inviteCounts !== scope) return;
+      scope.values = Object.fromEntries(totals);
+      this.setData({ tabCounts: scope.values });
+    } catch {
+      if (this.inviteCounts !== scope) return;
+      scope.error = true;
+      this.setData({ tabCountError: true });
+    } finally {
+      scope.loading = false;
+    }
+  },
   cancelPreview() {
     clearTimeout(this.timer);
     this.previewKey = null;
@@ -183,6 +225,7 @@ Page({
     this.loadingRequest = true;
     clearTimeout(this.rosterTimer);
     this.rosterKey = null;
+    this.inviteCounts = null;
     this.cancelPreview();
     const selectedId = this.data.selected?.id;
     this.setData({ loading: true, error: '' });

@@ -30,6 +30,7 @@
 .event-rows .choices { gap: 10rpx; margin: 20rpx 0 10rpx; }
 .event-rows .tab { padding: 8rpx 17rpx; }
 .event-rows .dense .tab { padding: 8rpx 12rpx; font-size: 24rpx; }
+.event-rows .invite-filters .tab { padding-inline: 13rpx; white-space: nowrap; }
 .event-rows .button.compact { border-radius: 0; border-color: #c9d6d0; }
 .log, .rem-entry { font-size: 25rpx; line-height: 1.6; }
 .event-list-heading > button.log, .event-list-heading > button.rem-entry { width: auto; flex: none; margin: 0 0 0 auto; padding: 0; text-align: right; font-weight: 400; }

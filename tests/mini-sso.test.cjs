@@ -66,6 +66,7 @@ test('首次打开默认不勾选，旧密码会话无法登录，阅读协议�
   const env = runtime(new Map([['tasaki.ba.session', 'old-password']]));
   const login = env.page('login');
   await Promise.all([env.app.onShow(), login.onLoad()]);
+  login.openPasswordLogin();
   await login.retry();
   login.changeConsent({ detail: { value: ['accepted'] } });
   login.changeConsent({ detail: { value: [] } });
@@ -96,6 +97,8 @@ test('普通微信员工登录跳转账号密码页，主动同意后才发送�
   const home = env.page('login');
   await home.onLoad();
   await home.retry();
+  assert.deepEqual(env.routes, []);
+  home.openPasswordLogin();
   assert.equal(env.routes.at(-1), '/pages/employee-login/index');
   assert.equal(env.crm.getToken(), '');
   const employee = env.page('employee-login');

@@ -112,6 +112,9 @@ module.exports = {
   onLoad(query = {}) {
     this.requestedTaskId = Number(query.id) || 0;
   },
+  onUnload() {
+    this.candidateLoad = null;
+  },
   onShow() {
     if (this.data.manager) this.setData({ contact: null, fixing: false });
     if (this.returningFromLog) {
@@ -148,6 +151,7 @@ module.exports = {
     return this.loadTask(this.data.taskIndex, this.visible);
   },
   async loadTask(taskIndex, visible = pageSize) {
+    this.candidateLoad = null;
     const task = this.data.tasks[taskIndex];
     const manager = task?.unshared != null;
     const same = task && this.data.task?.id === task.id && this.data.task.history === task.history &&
@@ -213,6 +217,7 @@ module.exports = {
     await this.resetRoster(visible);
   },
   async resetRoster(visible = pageSize) {
+    const load = this.candidateLoad = {};
     this.visible = visible;
     this.candidates = [];
     this.candidateTotal = null;
@@ -223,24 +228,49 @@ module.exports = {
     this.nextCandidatePage = lookup || direct || canPick(task) ? 1 : 0;
     this.setData({ candidateError: '' });
     if (this.data.query) await this.loadCandidates();
-    await this.fillRoster();
+    if (this.candidateLoad === load) await this.fillRoster();
   },
   async fillRoster() {
+    const load = this.candidateLoad;
     this.renderRoster();
     // A full API page may contain only other advisors or customers with existing orders.
     while (this.data.more && !this.data.candidateError && this.matchingCount < this.visible && this.nextCandidatePage) {
       await this.loadCandidates();
+      if (this.candidateLoad !== load) return;
       this.renderRoster();
     }
+    if (!this.data.candidateError) this.loadCounts();
   },
-  async loadCandidates() {
-    if (!this.nextCandidatePage) return;
+  loadCandidates() {
+    const load = this.candidateLoad;
+    if (!load || !this.nextCandidatePage) return;
+    if (!load.request) {
+      load.request = this.fetchCandidates(load, this.nextCandidatePage).finally(() => { load.request = null; });
+    }
+    return load.request;
+  },
+  async loadCounts() {
+    const load = this.candidateLoad;
+    if (!load || load.counting || !this.nextCandidatePage || this.data.task.history) return;
+    load.counting = true;
+    try {
+      do {
+        await this.loadCandidates();
+        if (this.candidateLoad !== load) return;
+      } while (this.nextCandidatePage && !this.data.candidateError);
+      this.renderRoster();
+    } finally {
+      load.counting = false;
+    }
+  },
+  async fetchCandidates(load, page) {
     const { task, query } = this.data;
     this.setData({ candidateError: '' });
     try {
-      if (this.nextCandidatePage > 10000) throw new Error('候选客户过多，请缩小搜索范围。');
-      const path = base + task.id + '/customers/?page=' + this.nextCandidatePage;
+      if (page > 10000) throw new Error('候选客户过多，请缩小搜索范围。');
+      const path = base + task.id + '/customers/?page=' + page;
       const { customers, has_more, total } = await this.api(path + (query ? '&q=' + encodeURIComponent(query) : ''));
+      if (this.candidateLoad !== load) return;
       if (total != null) this.candidateTotal = total;
       const used = new Map(this.givings.map(row => [row.record.id, row.id]));
       const customersWithRecords = new Set(this.givings.map(row => row.id));
@@ -256,9 +286,9 @@ module.exports = {
           this.candidates.push(customerRow(row));
         }
       }
-      this.nextCandidatePage = has_more ? this.nextCandidatePage + 1 : 0;
+      this.nextCandidatePage = has_more ? page + 1 : 0;
     } catch (error) {
-      this.setData({ candidateError: error.message || '候选客户加载失败。' });
+      if (this.candidateLoad === load) this.setData({ candidateError: error.message || '候选客户加载失败。' });
     }
   },
   renderRoster() {
@@ -291,12 +321,16 @@ module.exports = {
     }
     this.setData({
       emptyMessage,
-      filters: task.history ? endedFilters : filters,
+      filters: task.history ? endedFilters : filters.map(item => ({
+        ...item, title: this.nextCandidatePage ? item.title : item.title + '(' + groups[item.id].length + ')',
+      })),
+      countError: !task.history && !moreCandidates && Boolean(this.nextCandidatePage && this.data.candidateError),
       rows: matching.slice(0, this.visible).map(row => {
         if (task.history) return { ...row, status: outcomes[row.record.state] || '已发放' };
         const reason = row.sent ? '' : blocked(task, row.record, row.candidate);
         const failure = !row.sent && this.failure?.id === row.id ? this.failure.message : '';
-        return { ...row, reason, failure, publicQuota: (row.record || row.candidate)?.quota_source === 'store', status: row.sent ? '已发放' : '未发放' + (reason ? ' · ' + reason : '') };
+        const status = row.sent ? '已发放' : '未发放' + (reason ? ' · ' + reason : '');
+        return { ...row, reason, failure, publicQuota: (row.record || row.candidate)?.quota_source === 'store', status };
       }),
       issued, more: matching.length > this.visible || moreCandidates,
       visibleCandidateError: moreCandidates ? this.data.candidateError : '',

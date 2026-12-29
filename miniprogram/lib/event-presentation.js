@@ -89,11 +89,17 @@ function roster(event, requested, term) {
   if (phase.canCheckIn && requested === 'confirmed') filters.push('confirmed');
   const tab = filters.includes(requested) ? requested : 'all';
   const keyword = term.trim().toLowerCase();
-  const matches = guests.filter(({ status, name }) =>
-    (tab === 'all' || tab === status || (tab === 'confirmed' && status === 'attended') ||
-      (tab === 'waiting' && status === 'confirmed')) && name.toLowerCase().includes(keyword));
+  const searched = guests.filter(({ name }) => name.toLowerCase().includes(keyword));
+  const matchesStatus = (id, status) => id === 'all' || id === status ||
+    (id === 'confirmed' && status === 'attended') || (id === 'waiting' && status === 'confirmed');
+  const matches = searched.filter(({ status }) => matchesStatus(tab, status));
   const stats = ['all', ...config.stats].map(id => ({ id, value: counts[id] || 0, label: id === 'all' ? '我的邀约' : labels[id] }));
-  const tabs = filters.map(id => ({ id, label: labels[id] }));
+  const tabs = filters.map(id => ({
+    id, label: labels[id],
+    count: Array.isArray(event.guests) && keyword
+      ? searched.filter(({ status }) => matchesStatus(id, status)).length
+      : counts[id] ?? 0,
+  }));
   return { ...phase, counts, matches, tabs, tab, stats, title: config.title };
 }
 

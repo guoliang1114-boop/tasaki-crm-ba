@@ -2,7 +2,8 @@
 .welcome-hero .wordmark { font-size: 48rpx; }
 .welcome-hero .title { margin-top: 36rpx; font-size: 56rpx; }
 .welcome-audience { margin-top: 14rpx; }
-.welcome-action { margin-top: 24rpx; min-height: 90rpx; width: 100%; }
+.welcome-actions { display: flex; flex-direction: column; gap: 18rpx; margin-top: 24rpx; }
+.welcome-actions .button { margin: 0; min-height: 90rpx; }
 .welcome-consent { display: flex; flex-wrap: wrap; align-items: center; gap: 6rpx; margin-top: 36rpx; font-size: 24rpx; }
 .welcome-consent label { display: flex; align-items: center; }
 .welcome-consent navigator { color: #365446; text-decoration: underline; }
