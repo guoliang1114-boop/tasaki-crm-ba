@@ -21,13 +21,6 @@
       <view class="stat"><view class="metric">{{stats.prospects}}</view><text class="muted stat-label">潜客</text></view>
     </view>
   </view>
-  <navigator class="panel row-main" wx:if="{{!demo && user}}" url="/pages/member-tools/index?view=performance">
-    <view class="row-grow">
-      <view class="heading">{{user.role==='manager'?'门店业绩':'我的业绩'}}</view>
-      <view class="muted row-meta" wx:if="{{sales}}">本月销售 {{sales}}</view>
-    </view>
-    <text class="row-side text-link">›</text>
-  </navigator>
   <view wx:if="{{store}}" class="panel">
     <view class="heading">我的门店</view>
     <view class="row"><text>门店</text><text class="row-side muted">{{store.name}}</text></view>

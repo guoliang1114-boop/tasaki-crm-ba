@@ -81,8 +81,9 @@ test('免登录体验可建档、筛选、跟进、签到，退出即重置，�
   (await page('login')).startDemo();
   assert.equal(routes.pop(), '/pages/workbench/index');
   const home = await page('workbench');
-  assert.equal(home.data.stats.customers, 3);
-  assert.equal(home.data.invitationSummary.total - home.data.invitationSummary.responded, 1);
+  assert.equal(home.data.stats, null);
+  home.openPerformance();
+  assert.deepEqual(routes, []);
   const member = await page('customer', { id: '1' });
   assert.deepEqual(member.data.tabs.map(tab => tab.label), ['概览', '消费', '服务', '活动', '礼物']);
   assert.deepEqual(member.data.profile.events, []);
@@ -1587,20 +1588,146 @@ test('话术延迟加载保留手写内容，切换后仍可再次选用总部�
   assert.equal(p.data.scriptIndex, 0);
 });
 
+const monthlyFigures = { sales: { amount: '136180700.00', orders: 7 }, created: { count: 12 } };
+
+test('业绩入口移至工作台，眼睛独立显隐，返回刷新保留隐藏状态', async () => {
+  const read = (file) => readFileSync(path.resolve(__dirname, '../miniprogram/pages', file), 'utf8');
+  const markup = read('workbench/index.wxml');
+  assert.match(markup, /wx:if="{{!demo}}" class="panel workbench-stats"/);
+  assert.match(markup, /class="section-head performance-head" bindtap="openPerformance"[^]*class="heading"[^]*门店业绩[^]*我的业绩[^]*catchtap="toggleAmount"[^]*class="text-link"[^]*查看详情 ›/);
+  assert.match(markup, /<\/view>\s*<\/view>\s*<view class="panel shortcuts">[^]*扫码签到[^]*预约管理[^]*素材库[^]*<view class="panel today-panel"/);
+  assert.doesNotMatch(read('workbench/index.wxss'), /performance-title|\.workbench-stats\s*{[^}]*margin-bottom:\s*0/);
+  assert.match(markup, /aria-label="[^"]*amountHidden \? '已隐藏' : \(stats \? stats.fullAmount/);
+  assert.match(markup, /amountHidden \? '\*\*\*\*' : stats.amount/);
+  assert.doesNotMatch(read('account/index.wxml'), /performance|我的业绩|门店业绩|本月销售/);
+  for (const role of ['advisor', 'manager']) {
+    const paths = [];
+    const { page, routes, wx } = await taskRuntime(path => {
+      paths.push(path);
+      if (path === 'ba/mini/auth/session/') return { user: { role, store: '上海' } };
+      if (path === 'ba/mini/performance/?period=month') return monthlyFigures;
+      if (path.startsWith('tasks/')) return taskResponse([]);
+      if (path.startsWith('ba/mini/notices/')) return { unread: 2 };
+      if (path === 'dashboard/') return { customers: 4 };
+      if (path === 'my-store/') return { store: { name: '上海' } };
+    });
+    const account = await page('account');
+    assert.equal(account.data.stats.customers, 4);
+    assert.equal(account.data.store.name, '上海');
+    assert.ok(!paths.some(path => path.includes('performance/')));
+    const home = await page('workbench');
+    assert.equal(home.data.amountHidden, false);
+    const before = structuredClone(home.data.stats);
+    home.toggleAmount();
+    assert.equal(home.data.amountHidden, true);
+    assert.deepEqual(home.data.stats, before);
+    assert.deepEqual(routes, []);
+    home.openPerformance();
+    assert.equal(routes.pop(), '/pages/member-tools/index?view=performance');
+    const detail = await page('member-tools', { view: 'performance' });
+    assert.equal(detail.data.title, role === 'manager' ? '门店业绩' : '我的业绩');
+    assert.equal(detail.data.result.amount, before.fullAmount);
+    wx.navigateBack();
+    assert.equal(routes.pop(), 'back');
+    await home.onShow();
+    assert.equal(home.data.amountHidden, true);
+    assert.equal(paths.filter(path => path.includes('performance/')).length, 3);
+    home.toggleAmount();
+    assert.equal(home.data.amountHidden, false);
+    assert.deepEqual(routes, []);
+  }
+});
+
+test('首页两种身份与业绩详情共用月数据，刷新处理零值和失败，不再请求旧统计', async () => {
+  const markup = readFileSync(path.resolve(__dirname, '../miniprogram/pages/workbench/index.wxml'), 'utf8');
+  const panel = markup.slice(markup.indexOf('class="stats '), markup.indexOf('panel shortcuts'));
+  assert.match(panel, /^class="stats {{!amountHidden && stats && stats.amount.length > 7 \? 'compact' : ''}}"/);
+  assert.equal(panel.match(/class="metric"/g).length, 3);
+  assert.match(panel, /本月销售额<[^]*订单数<[^]*新增建档</);
+  assert.doesNotMatch(panel, /navigator|bindtap|邀约已回执/);
+  let role = 'manager';
+  let figures = monthlyFigures;
+  const paths = [];
+  const { page, wx } = await taskRuntime(path => {
+    paths.push(path);
+    if (path === 'ba/mini/auth/session/') return { user: { role, store: '上海' } };
+    if (path === 'ba/mini/performance/?period=month') return figures;
+    if (path.startsWith('tasks/')) return taskResponse([]);
+    if (path.startsWith('ba/mini/notices/')) return { unread: 2 };
+  });
+  const home = await page('workbench');
+  assert.equal(home.data.stats.amount, '¥13618.07万');
+  let stopped = 0;
+  wx.stopPullDownRefresh = () => stopped++;
+  for (role of ['manager', 'advisor']) {
+    if (role === 'advisor') {
+      figures = { sales: { amount: '0.00', orders: 0 }, created: { count: 0 } };
+      await home.onShow();
+      assert.deepEqual(home.data.stats, { amount: '¥0', fullAmount: '¥0', orders: 0, created: 0 });
+    }
+    const detail = await page('member-tools', { view: 'performance' });
+    assert.equal(home.data.user.role, role);
+    assert.equal(detail.data.result.scope, role === 'manager' ? '本店客户' : '名下客户');
+    assert.equal(home.data.stats.fullAmount, detail.data.result.amount);
+    assert.equal(home.data.stats.orders, detail.data.result.sales.orders);
+    assert.equal(home.data.stats.created, detail.data.result.created.count);
+  }
+  assert.equal(paths.filter(path => path === 'ba/mini/performance/?period=month').length, 4);
+  assert.ok(!paths.some(path => /^(dashboard|campaigns)\//.test(path)));
+  for (figures of [{ statusCode: 500 }, { sales: { amount: null } }]) {
+    await home.onPullDownRefresh();
+    assert.ok(home.data.error);
+    assert.equal(home.data.stats, null);
+    assert.equal(home.data.unread, 2);
+    assert.equal(home.data.summary.total, 2);
+  }
+  assert.equal(stopped, 2);
+  for (const [amount, display] of [[0, '¥0'], ['-12.50', '¥-12.5']]) {
+    figures = { ...monthlyFigures, sales: { ...monthlyFigures.sales, amount: '   ' } };
+    await home.load();
+    assert.equal(home.data.error, '本月业绩数据不完整');
+    assert.equal(home.data.stats, null);
+    figures.sales.amount = amount;
+    await home.load();
+    assert.equal(home.data.error, '');
+    assert.equal(home.data.stats.amount, display);
+  }
+  figures = monthlyFigures;
+  await home.load();
+  assert.equal(home.data.error, '');
+  assert.equal(home.data.stats.created, 12);
+});
+
+test('切换身份后迟到的工作台响应不能覆盖新身份业绩', async () => {
+  const { page } = await taskRuntime(path => {
+    if (path.startsWith('tasks/')) return taskResponse([]);
+    if (path.includes('performance/')) return monthlyFigures;
+    return { user: { role: 'advisor' } };
+  });
+  const home = await page('workbench');
+  let resolveOld;
+  home.api = async path => path.includes('performance/') ? new Promise(resolve => { resolveOld = resolve; })
+    : { user: { role: 'manager' } };
+  const old = home.load();
+  assert.equal(home.data.stats, null);
+  await home.onShow();
+  resolveOld({ sales: { amount: 50, orders: 1 }, created: { count: 1 } });
+  await old;
+  assert.equal(home.data.user.role, 'advisor');
+  assert.equal(home.data.stats.orders, 7);
+});
+
 test('工作台铃铛显示全量未读，刷新通知不影响原待办', async () => {
   const { page, wx } = await advisorRuntime();
   const notices = [5, 4, 3, 2, 1].map(id => ({ id, kind: 'system', read: false }));
-  const events = [{ id: 3, status: 'open', starts_at: '2026-12-18T09:00:00Z',
-    guests: [{ id: 1, name: '林女士', status: 'invited' }, { id: 2, name: '陈女士', status: 'confirmed' }] }];
   wx.request = ({ url, success }) => {
-    const data = url.endsWith('campaigns/advisor-events/?roster=summary') ? [{ status: 'open', guest_count: events[0].guests.length, counts: { invited: 1, tentative: 1 } },
-      { status: 'closed', guest_count: 10, counts: { invited: 5 } }]
+    const data = url.endsWith('ba/mini/performance/?period=month') ? monthlyFigures
       : url.endsWith('ba/mini/notices/?page=1') ? { notices, unread: 5 } : {};
     success({ statusCode: 200, data });
   };
   const home = await page('workbench');
   assert.equal(home.data.unread, 5);
-  assert.equal(home.data.invitationSummary.total - home.data.invitationSummary.responded, 1);
+  assert.equal(home.data.stats.orders, 7);
   home.api = async () => { throw Error('暂时离线'); };
   await home.loadNotices();
   assert.equal(home.data.noticeError, '暂时离线');
@@ -1608,7 +1735,7 @@ test('工作台铃铛显示全量未读，刷新通知不影响原待办', async
   await home.loadNotices();
   assert.equal(home.data.noticeError, '');
   assert.equal(home.data.unread, 0);
-  assert.equal(home.data.invitationSummary.responded, 1);
+  assert.equal(home.data.stats.orders, 7);
   const inbox = await page('notices');
   assert.equal(inbox.data.tabs[inbox.data.index], '全部');
   assert.equal(inbox.data.result.notices.length, 5);
@@ -2401,7 +2528,7 @@ test('到期联系直达同一客户企微，记录结果按需打开', async ()
     calls.push({ path, method, data });
     if (path === 'ba/mini/auth/wecom/') return { external_user_id: 'linked_9' };
     if (path.startsWith('tasks/')) return taskResponse([duty]);
-    if (path === 'campaigns/advisor-events/?roster=summary') return { total: 1, responded: 0 };
+    if (path === 'ba/mini/performance/?period=month') return monthlyFigures;
     if (path === 'customers/9/') return { id: 9, name: '周女士' };
     if (path === 'customers/9/profile/') return { timeline: [] };
     return { user: { role: 'advisor' } };
@@ -2434,18 +2561,17 @@ test('到期联系直达同一客户企微，记录结果按需打开', async ()
   assert.equal(calls.find(({ path }) => path === 'customers/9/follow-ups/').data.note, '已联系客户');
 });
 
-test('任务路径未开放时独立提示，工作台仍显示活动、通知和客户统计', async () => {
+test('任务路径未开放时独立提示，工作台仍显示通知和月业绩', async () => {
   const { page } = await taskRuntime(path => {
     if (path.startsWith('tasks/')) return { statusCode: 403, code: 'ba_path_not_allowed' };
     if (path.startsWith('ba/mini/tasks/')) return { statusCode: 404, body: 'missing' };
-    if (path.startsWith('dashboard/')) return { customers: 12 };
+    if (path === 'ba/mini/performance/?period=month') return monthlyFigures;
     if (path.startsWith('ba/mini/notices/')) return { unread: 3 };
-    if (path.startsWith('campaigns/')) return [{ id: 5, status: 'open', guests: [{ id: 1, name: '陈', status: 'invited' }] }];
     return { user: { role: 'advisor' } };
   });
   const home = await page('workbench');
-  assert.equal(home.data.stats.customers, 12);
-  assert.equal(home.data.invitationSummary.total - home.data.invitationSummary.responded, 1);
+  assert.equal(home.data.stats.created, 12);
+  assert.equal(home.data.stats.orders, 7);
   assert.equal(home.data.unread, 3);
   assert.equal(home.data.summary, null);
   assert.match(home.data.boardError, /尚未开放/);
@@ -2456,7 +2582,7 @@ test('首页显示今日任务明细并定位预约确认，重试和返回时�
   let response;
   const { page } = await taskRuntime(path => {
     if (!path.startsWith('tasks/')) {
-      if (path.startsWith('campaigns/')) return [];
+      if (path === 'ba/mini/performance/?period=month') return monthlyFigures;
       return { user: { role: 'advisor' } };
     }
     paths.push(path);

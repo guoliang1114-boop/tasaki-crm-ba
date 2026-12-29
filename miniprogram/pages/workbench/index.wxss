@@ -1,5 +1,13 @@
 .workbench-hero .title { margin-top: 22rpx; }
-.workbench-stats { padding: 34rpx 12rpx 16rpx; margin-bottom: 0; }
+.workbench-stats .stats { margin: 0 -18rpx; }
+.performance-head { align-items: center; }
+button.amount-toggle { display: flex; align-items: center; justify-content: center; width: 80rpx; height: 84rpx; margin: -21rpx 0 -21rpx -16rpx; padding: 0; }
+.eye { position: relative; width: 28rpx; height: 28rpx; border: 3rpx solid currentColor; border-radius: 75% 12%; transform: rotate(45deg); }
+.eye::before { content: ''; position: absolute; inset: 6rpx; border: 3rpx solid currentColor; border-radius: 50%; }
+.eye-hidden::after { content: ''; position: absolute; top: -11rpx; left: 10rpx; width: 3rpx; height: 44rpx; background: currentColor; box-shadow: 0 0 0 2rpx #fff; }
+.performance-head .text-link { margin-left: auto; }
+.workbench-stats .metric { white-space: nowrap; line-height: 55rpx; }
+.workbench-stats .stats.compact .metric { font-size: 28rpx; }
 .shortcuts { display: flex; padding: 26rpx 8rpx; }
 .shortcut { display: flex; flex: 1; min-height: 86rpx; flex-direction: column; align-items: center; justify-content: center; gap: 10rpx; font-size: 24rpx; }
 .shortcut-icon { width: 50rpx; height: 50rpx; }

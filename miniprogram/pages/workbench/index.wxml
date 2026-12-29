@@ -14,10 +14,21 @@
 <view class="page">
   <view wx:if="{{error}}" class="feedback error" bindtap="load">{{error}} 点此重试。</view>
   <view wx:if="{{loading && !stats}}" class="feedback neutral">正在加载工作台…</view>
-  <view wx:if="{{stats || invitationSummary}}" class="panel stats workbench-stats">
-    <view class="stat"><view class="metric">{{!stats || stats.created_this_month == null ? '—' : stats.created_this_month}}</view><text class="muted stat-label">本月建档</text></view>
-    <view class="stat"><view class="metric">{{stats ? stats.customers : '—'}}</view><text class="muted stat-label">{{user.role === 'manager' ? '本店客户' : '名下客户'}}</text></view>
-    <view class="stat"><view class="metric">{{invitationSummary ? invitationSummary.responded + '/' + invitationSummary.total : '—'}}</view><text class="muted stat-label">邀约已回执</text></view>
+  <view wx:if="{{!demo}}" class="panel workbench-stats">
+    <view wx:if="{{user}}" class="section-head performance-head" bindtap="openPerformance">
+      <text class="heading">{{user.role === 'manager' ? '门店业绩' : '我的业绩'}}</text>
+      <button size="mini" class="amount-toggle" catchtap="toggleAmount" aria-label="{{amountHidden ? '显示本月销售额' : '隐藏本月销售额'}}">
+        <view class="eye {{amountHidden ? 'eye-hidden' : ''}}" aria-hidden="true"></view>
+      </button>
+      <text class="text-link" aria-role="link">查看详情 ›</text>
+    </view>
+    <view class="stats {{!amountHidden && stats && stats.amount.length > 7 ? 'compact' : ''}}">
+      <view class="stat" aria-label="{{user.role === 'manager' ? '本店客户' : '名下客户'}}本月销售额 {{amountHidden ? '已隐藏' : (stats ? stats.fullAmount : '—')}}">
+        <view class="metric">{{stats ? (amountHidden ? '****' : stats.amount) : '—'}}</view><text class="muted stat-label">本月销售额</text>
+      </view>
+      <view class="stat"><view class="metric">{{stats ? stats.orders : '—'}}</view><text class="muted stat-label">订单数</text></view>
+      <view class="stat"><view class="metric">{{stats ? stats.created : '—'}}</view><text class="muted stat-label">新增建档</text></view>
+    </view>
   </view>
   <view class="panel shortcuts">
     <navigator wx:if="{{!demo && user.role === 'advisor' && user.store}}" class="shortcut" url="/pages/assisted-registration/index">

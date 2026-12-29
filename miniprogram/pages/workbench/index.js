@@ -1,6 +1,20 @@
 const { board, statuses } = require('../../lib/tasks');
 const { openWorkspace } = require('../../lib/crm');
-const { eventDate } = require('../../lib/presentation');
+const { eventDate, money } = require('../../lib/presentation');
+
+function monthlyStats({ sales, created }) {
+  const rawAmount = sales?.amount;
+  const amount = typeof rawAmount === 'string' && rawAmount.trim() ? Number(rawAmount) : rawAmount;
+  if (!Number.isFinite(amount)
+      || !Number.isInteger(sales.orders) || !Number.isInteger(created?.count)) {
+    throw new Error('本月业绩数据不完整');
+  }
+  const fullAmount = money(amount);
+  const divisor = Math.abs(amount) >= 1e9 ? 1e8 : 1e4;
+  const display = fullAmount.length <= 9 || Math.abs(amount) < 1e4 ? fullAmount
+    : '¥' + Number((amount / divisor).toFixed(2)) + (divisor === 1e8 ? '亿' : '万');
+  return { amount: display, fullAmount, orders: sales.orders, created: created.count };
+}
 
 Page({
   async loadBoard() {
@@ -26,44 +40,49 @@ Page({
   },
   async loadNotices() {
     if (this.demoSession) return;
+    const request = this.noticeRequest = Symbol();
     this.setData({ noticeError: '' });
     try {
       const result = await this.api('ba/mini/notices/?page=1');
-      this.setData({ unread: result.unread });
+      if (request === this.noticeRequest) this.setData({ unread: result.unread });
     } catch (error) {
-      this.setData({ noticeError: error.message });
+      if (request === this.noticeRequest) this.setData({ noticeError: error.message });
     }
   },
-  data: { loading: true, stats: null, user: null, invitationSummary: null, error: '', date: '' },
+  data: { loading: true, stats: null, amountHidden: false, user: null, error: '', date: '' },
+
+  openPerformance() {
+    if (this.demoSession || !this.data.user) return;
+    wx.navigateTo({ url: '/pages/member-tools/index?view=performance' });
+  },
+  toggleAmount() {
+    this.setData({ amountHidden: !this.data.amountHidden });
+  },
 
   onShow() { if (openWorkspace(this)) return this.load(); },
-  onPullDownRefresh() { this.load().finally(() => wx.stopPullDownRefresh()); },
+  onPullDownRefresh() { return this.load().finally(() => wx.stopPullDownRefresh()); },
 
   async load() {
-    this.setData({ loading: true, error: '', date: eventDate(new Date().toISOString()).slice(0, 10) });
+    const request = this.loadRequest = Symbol();
+    this.boardRequest = this.noticeRequest = null;
+    this.setData({
+      loading: true, error: '', stats: null, user: null, unread: 0, summary: null, boardError: '',
+      date: eventDate(new Date().toISOString()).slice(0, 10),
+    });
     const notices = this.loadNotices();
     const staffSession = this.api('ba/mini/auth/session/');
-    const tasksReady = staffSession.then(({ user }) => this.setData({ user }), () => {})
-      .then(() => this.loadBoard());
-    const [session, counts, activities] = await Promise.allSettled([
-      staffSession,
-      this.api('dashboard/?include=created_this_month'),
-      this.api('campaigns/advisor-events/?roster=summary'),
-    ]);
-    const changes = { loading: false };
-    if (counts.status === 'fulfilled') changes.stats = counts.value;
-    if (activities.status === 'fulfilled' && !Array.isArray(activities.value)) {
-      changes.invitationSummary = activities.value;
-    } else if (activities.status === 'fulfilled') {
-      // Demo and older CRM versions return event details.
-      const active = activities.value.filter(({ status }) => status === 'open');
-      const invited = active.reduce((count, event) => count + (event.guest_count ?? event.guests.length), 0);
-      const waiting = active.reduce((count, event) => count + (event.counts?.invited ?? event.guests.filter(guest => guest.status === 'invited').length), 0);
-      changes.invitationSummary = { responded: invited - waiting, total: invited };
+    const tasksReady = staffSession.then(({ user }) => {
+      if (request === this.loadRequest) this.setData({ user });
+    }, () => {}).then(() => request === this.loadRequest && this.loadBoard());
+    try {
+      const [, stats] = await Promise.all([
+        staffSession,
+        this.demoSession ? null : this.api('ba/mini/performance/?period=month').then(monthlyStats),
+      ]);
+      if (request === this.loadRequest) this.setData({ loading: false, stats });
+    } catch (error) {
+      if (request === this.loadRequest) this.setData({ loading: false, error: error.message || '本月业绩加载失败' });
     }
-    const failed = [session, counts, activities].find((result) => result.status === 'rejected');
-    if (failed) changes.error = failed.reason.message;
-    this.setData(changes);
     await Promise.all([notices, tasksReady]);
   },
 });
