@@ -46,7 +46,9 @@
 
 以下路径相对 `/api/ba/mini/gifts/{id}/`。未发放名单包含可交付原单和无单候选。客户须归属本店在职 SA，人群包仍按发布名单筛选。
 
-- GET `customers/?page=1&q=` 按 `has_more` 翻页。只有 `can_issue=true` 且有有效 `staff_id` 才能直发。保留不可发客户并展示原因。`store_quota_unavailable` 表示所属 SA 及本店公共额度均已用完，`insufficient_stock` 表示实物不足。
+- GET `customers/?page=1&staff_id=7&q=张` 每页 20 位。店长选指定 SA 时传 `allocations/` 返回的 `staff[].id`，全部 SA 和普通 SA 省略该参数。切换 SA 或搜索词从第 1 页开始。`staff_id` 只缩小可见范围，格式错误返回 400，超出可见范围返回空名单。`total` 是归属筛选后、关键词过滤前的人数。
+- 首屏不自动补页。上滑或点击加载更多优先展开已有客户，按 `has_more` 最多再请求一页。名单全部读完后显示准确的页签人数。续页不锁定已有客户的代发，刷新后忽略旧响应。
+- 只有 `can_issue=true` 且有有效 `staff_id` 才能直发。保留不可发客户并展示原因。`store_quota_unavailable` 表示所属 SA 及本店公共额度均已用完，`insufficient_stock` 表示实物不足。
 - POST `issue/` 只传 `customer_id`、`expected_staff_id`、`request_id`。超时复用 UUID。店长优先使用客户所属 SA 额度，只有按门店分配的直发任务可在个人不足时动用公共额度。候选的 `quota_source` 是预估值，回执及明细返回实际来源 `staff` 或 `store`。原单仍用 `givings/{gid}/delivered/`。
 - 详情及 GET `allocations/` 返回店长的 `direct_quota_remaining`、可再分配的 `unshared` 与公共占用 `store_quota_used`。全店可发上限为可交付原单数加直发额度与可用库存的较小值。历史任务不限制库存。旧接口缺少新字段时仅汇总有效个人余额。
 - PUT `allocations/` 的变更行附带 `expected_quantity` 防止覆盖并发修改。保存冲突后刷新基准、保留草稿，需人工核对后重试。

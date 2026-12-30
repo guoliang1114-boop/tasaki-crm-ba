@@ -108,7 +108,7 @@ module.exports = {
   ignoreSheetTouch: givingSheet.ignoreSheetTouch,
   data: {
     tasks: [], task: null, taskIndex: 0, filter: 'pending', filters, query: '', draft: '', issuing: null,
-    rows: [], more: false, candidateError: '', busy: false, error: '', message: '',
+    rows: [], more: false, loadingMore: false, candidateError: '', busy: false, error: '', message: '',
     giftSheet: null, staffIndex: 0, people: [], corrections, fixing: false,
   },
   onLoad(query = {}) {
@@ -167,7 +167,7 @@ module.exports = {
     this.setData({
       staffIndex: same ? this.data.staffIndex : 0, task: task || null, taskIndex, filter, manager, rows: [], more: false, issued: '',
       query: same ? this.data.query : '', draft: same ? this.data.draft : '',
-      candidateError: '', detailReady: false,
+      candidateError: '', loadingMore: false, detailReady: false,
     });
     if (!task) return;
     await this.applyDetail(await this.api(base + task.id + '/'), visible);
@@ -223,7 +223,7 @@ module.exports = {
     await this.resetRoster(visible);
   },
   async resetRoster(visible = pageSize) {
-    const load = this.candidateLoad = {};
+    const load = this.candidateLoad = Symbol();
     this.visible = visible;
     this.candidates = [];
     this.candidateTotal = null;
@@ -232,49 +232,17 @@ module.exports = {
     const lookup = query && (!manager || /^\d+$/.test(query));
     const direct = supportsDirectIssue(task) && task.state === 'active';
     this.nextCandidatePage = lookup || direct || canPick(task) ? 1 : 0;
-    this.setData({ candidateError: '' });
-    if (this.data.query) await this.loadCandidates();
-    if (this.candidateLoad === load) await this.fillRoster();
-  },
-  async fillRoster() {
-    const load = this.candidateLoad;
-    this.renderRoster();
-    // A full API page may contain only other advisors or customers with existing orders.
-    while (this.data.more && !this.data.candidateError && this.matchingCount < this.visible && this.nextCandidatePage) {
-      await this.loadCandidates();
-      if (this.candidateLoad !== load) return;
-      this.renderRoster();
-    }
-    if (!this.data.candidateError) this.loadCounts();
-  },
-  loadCandidates() {
-    const load = this.candidateLoad;
-    if (!load || !this.nextCandidatePage) return;
-    if (!load.request) {
-      load.request = this.fetchCandidates(load, this.nextCandidatePage).finally(() => { load.request = null; });
-    }
-    return load.request;
-  },
-  async loadCounts() {
-    const load = this.candidateLoad;
-    if (!load || load.counting || !this.nextCandidatePage || this.data.task.history) return;
-    load.counting = true;
-    try {
-      do {
-        await this.loadCandidates();
-        if (this.candidateLoad !== load) return;
-      } while (this.nextCandidatePage && !this.data.candidateError);
-      this.renderRoster();
-    } finally {
-      load.counting = false;
-    }
+    this.setData({ rows: [], issued: '', more: false, loadingMore: false, candidateError: '', visibleCandidateError: '' });
+    if (this.nextCandidatePage) await this.fetchCandidates(load, 1);
+    if (this.candidateLoad === load) this.renderRoster();
   },
   async fetchCandidates(load, page) {
     const { task, query } = this.data;
     this.setData({ candidateError: '' });
     try {
       if (page > 10000) throw new Error('候选客户过多，请缩小搜索范围。');
-      const path = base + task.id + '/customers/?page=' + page;
+      const staff = this.data.manager && this.data.people[this.data.staffIndex]?.id;
+      const path = base + task.id + '/customers/?page=' + page + (staff ? '&staff_id=' + staff : '');
       const { customers, has_more, total } = await this.api(path + (query ? '&q=' + encodeURIComponent(query) : ''));
       if (this.candidateLoad !== load) return;
       if (total != null) this.candidateTotal = total;
@@ -330,7 +298,6 @@ module.exports = {
       filters: task.history ? endedFilters : filters.map(item => ({
         ...item, title: this.nextCandidatePage ? item.title : item.title + '(' + groups[item.id].length + ')',
       })),
-      countError: !task.history && !moreCandidates && Boolean(this.nextCandidatePage && this.data.candidateError),
       rows: matching.slice(0, this.visible).map(row => {
         if (task.history) return { ...row, status: outcomes[row.record.state] || '已发放' };
         const reason = row.sent ? '' : blocked(task, row.record, row.candidate);
@@ -345,8 +312,7 @@ module.exports = {
   selectStaff(event) {
     return this.run(async () => {
       this.setData({ staffIndex: Number(event.detail.value) });
-      this.visible = pageSize;
-      await this.fillRoster();
+      await this.resetRoster();
     });
   },
   editQuery(event) { this.setData({ draft: event.detail.value }); },
@@ -369,25 +335,37 @@ module.exports = {
   selectFilter(event) {
     const filter = event.currentTarget.dataset.id;
     if (filter === this.data.filter || !this.data.filters.some(item => item.id === filter)) return;
-    return this.run(async () => {
+    return this.run(() => {
       this.visible = pageSize;
       this.setData({ filter });
-      await this.fillRoster();
+      this.renderRoster();
     });
   },
   onReachBottom() {
     if (!this.data.visibleCandidateError) return this.loadMore();
   },
   loadMore() {
-    const { detailReady, more, contact, giftSheet, busy } = this.data;
-    if (detailReady && more && !busy && !contact && !giftSheet) return this.nextPage();
+    return this.nextPage();
   },
-  nextPage() {
-    return this.run(async () => {
-      if (this.data.visibleCandidateError) await this.loadCandidates();
+  async nextPage() {
+    const { detailReady, more, contact, giftSheet, busy, loadingMore } = this.data;
+    const load = this.candidateLoad;
+    if (!load || !detailReady || !more || busy || loadingMore || contact || giftSheet) return;
+    // Reveal cached rows first. One gesture fetches at most one page, even if all rows are already issued.
+    if (this.matchingCount > this.visible) {
+      this.visible += pageSize;
+      this.renderRoster();
+      return;
+    }
+    this.setData({ loadingMore: true });
+    try {
+      await this.fetchCandidates(load, this.nextCandidatePage);
+      if (this.candidateLoad !== load) return;
       if (!this.data.candidateError) this.visible += pageSize;
-      await this.fillRoster();
-    });
+      this.renderRoster();
+    } finally {
+      if (this.candidateLoad === load) this.setData({ loadingMore: false });
+    }
   },
   issue(event) {
     const id = Number(event.currentTarget.dataset.id);
@@ -395,7 +373,9 @@ module.exports = {
     const row = rows.find(item => item.id === id);
     if (!detailReady || task.state !== 'active' || !row || row.sent || row.reason || openingGivingChat) return;
     return this.run(async () => {
-      this.setData({ issuing: id });
+      // A page requested before this write carries the previous quota and inventory snapshot.
+      this.candidateLoad = null;
+      this.setData({ issuing: id, loadingMore: false });
       try {
         await this.issueOne(task, row);
       } finally {

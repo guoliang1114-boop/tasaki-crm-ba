@@ -758,6 +758,7 @@ test('历史按 SA 自选从通知和切换器进入均可代发，跨页筛选�
     if (url === 'ba/mini/gifts/') return { tasks: [{ ...task, id: 6, selection: 'named' }, task] };
     if (url.endsWith('/allocations/')) return { staff };
     if (url.includes('/customers/')) {
+      if (url.includes('staff_id=9')) return { customers: customers.slice(20), has_more: false };
       if (url.includes('page=1')) return { customers: customers.slice(0, 20), has_more: true };
       return { customers: customers.slice(19), has_more: false };
     }
@@ -767,7 +768,7 @@ test('历史按 SA 自选从通知和切换器进入均可代发，跨页筛选�
   await home.load();
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(home.data.rows.map(r => r.id), [1, 2, 3, 4]);
-  assert.deepEqual(home.data.filters.map(item => item.title), ['未发放(21)', '已发放(0)', '全部(21)']);
+  assert.deepEqual(home.data.filters.map(item => item.title), ['未发放', '已发放', '全部']);
   assert.equal(home.data.task.available, 3);
   await home.selectStaff({ detail: { value: 2 } });
   assert.deepEqual(home.data.rows.map(r => r.id), [21]);
@@ -781,6 +782,110 @@ test('历史按 SA 自选从通知和切换器进入均可代发，跨页筛选�
   await home.selectTask({ detail: { value: 1 } });
   for (let i = 0; i < 5; i++) await home.nextPage();
   assert.deepEqual(home.data.rows.map(r => r.id), customers.map(r => r.id));
+  assert.deepEqual(home.data.filters.map(item => item.title), ['未发放(21)', '已发放(0)', '全部(21)']);
+});
+
+test('测试5：店长筛选仅一位客户的 SA，未满四条也不补页或后台扫描，切换和搜索重置第一页', async () => {
+  const { page, crm } = runtime();
+  crm.startDemo();
+  const home = await page('gift-tasks');
+  const task = { id: 5, selection: 'open', mode: 'store', state: 'active', unshared: 0,
+    quantity: 3, delivered: 0, stock: { available: 3 }, givings: [] };
+  const calls = [];
+  home.api = async url => {
+    if (url === 'ba/mini/gifts/') return { tasks: [task] };
+    if (url.endsWith('/allocations/')) return { staff: [{ id: 7, name: '甲', remaining: 3, working: true }] };
+    if (!url.includes('/customers/')) return task;
+    const params = new URL(url, 'https://example.test/').searchParams;
+    calls.push(Object.fromEntries(params));
+    if (params.get('page') !== '1') throw Error('不应自动翻页');
+    return { customers: [{ id: 31, name: '客户', staff_id: 7, can_issue: true }],
+      total: params.has('staff_id') ? 1 : 24606, has_more: !params.has('staff_id') };
+  };
+  await home.run(() => home.load());
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(calls, [{ page: '1' }]);
+  await home.selectStaff({ detail: { value: 1 } });
+  assert.deepEqual(calls.at(-1), { page: '1', staff_id: '7' });
+  assert.equal(home.data.more, false);
+  assert.equal(home.data.busy, false);
+  assert.equal(home.data.rows[0].reason, '');
+  home.editQuery({ detail: { value: '客户' } });
+  await home.search();
+  await home.selectStaff({ detail: { value: 0 } });
+  assert.deepEqual(calls.slice(2), [{ page: '1', staff_id: '7', q: '客户' }, { page: '1', q: '客户' }]);
+});
+
+test('店长名单整页已发放时保留加载入口，换 SA 后忽略旧页，后续分页仍限定当前 SA', async () => {
+  const { page, crm } = runtime();
+  crm.startDemo();
+  const home = await page('gift-tasks');
+  const task = { id: 5, selection: 'open', mode: 'store', state: 'active', unshared: 0,
+    quantity: 3, delivered: 1, stock: { available: 2 }, givings: [] };
+  const calls = [];
+  let finish;
+  home.api = async url => {
+    if (url === 'ba/mini/gifts/') return { tasks: [task] };
+    if (url.endsWith('/allocations/')) return { staff: [{ id: 7, name: '甲' }] };
+    if (!url.includes('/customers/')) return task;
+    const query = url.split('?')[1];
+    calls.push(query);
+    if (query === 'page=2') return new Promise(resolve => { finish = resolve; });
+    if (query === 'page=2&staff_id=7') return {
+      customers: [{ id: 4, name: '客户', staff_id: 7, can_issue: true }], has_more: false,
+    };
+    return { customers: [{ id: 1, staff_id: 7, chosen: 'delivered' }], has_more: true };
+  };
+  await home.run(() => home.load());
+  assert.equal(home.data.more, true);
+  assert.deepEqual(home.data.rows, []);
+  const pending = home.onReachBottom();
+  await home.selectStaff({ detail: { value: 1 } });
+  finish({ customers: [{ id: 3, name: '旧客户', staff_id: 7, can_issue: true }], has_more: false });
+  await pending;
+  assert.equal(home.data.loadingMore, false);
+  assert.equal(home.data.more, true);
+  await home.loadMore();
+  assert.deepEqual(calls, ['page=1', 'page=2', 'page=1&staff_id=7', 'page=2&staff_id=7']);
+  assert.deepEqual(home.data.rows.map(row => row.id), [4]);
+});
+
+test('礼品续页不锁代发，重复上滑与代发均去重，刷新后丢弃迟到的旧候选', async () => {
+  const { page, crm } = runtime();
+  crm.startDemo();
+  const home = await page('gift-tasks');
+  const task = { id: 5, selection: 'open', mode: 'store', state: 'active', unshared: 0,
+    quantity: 3, delivered: 0, stock: { available: 3 }, givings: [] };
+  const customer = { id: 31, name: '客户', staff_id: 7, can_issue: true };
+  const writes = [];
+  let resolvePage, pages = 0;
+  home.api = async (url, options) => {
+    if (url === 'ba/mini/gifts/') return { tasks: [task] };
+    if (url.endsWith('/allocations/')) return { staff: [{ id: 7, name: '甲' }] };
+    if (url.endsWith('/issue/')) {
+      writes.push(options.data);
+      task.givings = [{ id: 1, customer_id: 31, customer_name: '客户', staff_id: 7, state: 'observing' }];
+      return {};
+    }
+    if (!url.includes('/customers/')) return task;
+    if (url.includes('page=1')) return { customers: [customer], has_more: !writes.length };
+    pages++;
+    return new Promise(resolve => { resolvePage = resolve; });
+  };
+  await home.run(() => home.load());
+  const pending = home.onReachBottom();
+  home.onReachBottom();
+  assert.equal(pages, 1);
+  assert.equal(home.data.loadingMore, true);
+  assert.equal(home.data.busy, false);
+  await Promise.all([home.issue(tapData({ id: 31 })), home.issue(tapData({ id: 31 }))]);
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].expected_staff_id, 7);
+  resolvePage({ customers: [{ ...customer, id: 32 }], has_more: true });
+  await pending;
+  assert.equal(home.data.loadingMore, false);
+  assert.equal(home.data.more, false);
+  assert.deepEqual(home.data.rows, []);
 });
 
 test('零库存仍可筛选 SA，待送出单与候选合并且不重复', async () => {
