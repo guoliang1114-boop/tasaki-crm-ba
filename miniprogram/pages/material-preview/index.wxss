@@ -1,3 +1,4 @@
+@import "../../styles/list-footer.wxss";
 @import "../../styles/review-controls.wxss";
 @import "../../styles/pager.wxss";
 @import "../../styles/material.wxss";

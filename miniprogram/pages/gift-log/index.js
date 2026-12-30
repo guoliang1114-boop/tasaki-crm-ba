@@ -42,7 +42,7 @@ Page({
             : '向' + row.customer_name + '发放' + task.gift + ' 1 份',
           operator: row.actor_name?.trim() || '未记录',
         }));
-      this.setData({ manager, name: task.name, rows: this.entries.slice(0, pageSize) });
+      this.setData({ manager, name: task.name, rows: this.entries.slice(0, pageSize), more: this.entries.length > pageSize });
     } catch (error) {
       const unavailable = [403, 404].includes(error.status);
       this.setData({ unavailable, error: unavailable ? '礼品已不可见。' : '暂时无法读取操作日志。' });
@@ -52,10 +52,12 @@ Page({
     }
   },
 
-  onReachBottom() {
+  onReachBottom() { this.loadMore(); },
+  loadMore() {
     const { rows, loading, error } = this.data;
     if (loading || error || rows.length >= (this.entries?.length ?? 0)) return;
-    this.setData({ rows: this.entries.slice(0, rows.length + pageSize) });
+    const limit = rows.length + pageSize;
+    this.setData({ rows: this.entries.slice(0, limit), more: limit < this.entries.length });
   },
 
   backToTasks() {

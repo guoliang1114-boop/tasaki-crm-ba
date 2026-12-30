@@ -132,17 +132,51 @@ test('记录列表撤销后仍可分页、刷新；分页失败保留当前页',
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(p.data.record,null);
   assert.equal(p.data.rows[0].label,'已撤销');
-  const next = {currentTarget:{dataset:{step:1}}};
-  await p.turn(next);
+  await p.onReachBottom();
   assert.equal(p.data.page,1);
   assert.equal(p.data.rows[0].id,'123');
-  assert.equal(p.data.error,'暂不可用');
+  assert.equal(p.data.moreError,'暂不可用');
   fail = false;
-  await p.retry();
+  await p.loadMore();
   assert.equal(p.data.page,2);
-  assert.equal(p.data.rows[0].id,'456');
+  assert.deepEqual(p.data.rows.map(item => item.id), ['123', '456']);
+  await p.onReachBottom();
   await p.reload();
-  assert.equal(calls.at(-1),base+'?page=2');
-  await p.turn(next);
+  assert.equal(calls.at(-1),base+'?page=1');
   assert.equal(calls.filter(path=>path===base+'?page=3').length,0);
+});
+
+test('查看隐私政策不等于授权，撤回授权后清空手机号', async () => {
+  const page = pageFor(async () => ({ notice_version: 'v1', body: '协议正文' }));
+  await page.onShow();
+  const editPhone = () => page.edit({ currentTarget: { dataset: { field: 'phone' } }, detail: { value: '13800000000' } });
+  page.showPolicy();
+  assert.equal(page.data.policyOpen, true);
+  page.closePolicy();
+  assert.equal(page.data.policyOpen, false);
+  assert.equal(page.data.confirmed, false);
+  editPhone();
+  assert.equal(page.data.phone, '');
+  page.agree({ detail: { value: ['yes'] } });
+  editPhone();
+  page.showPolicy();
+  page.closePolicy();
+  assert.equal(page.data.phone, '13800000000');
+  page.agree({ detail: { value: [] } });
+  assert.equal(page.data.phone, '');
+  const markup = readFileSync(__dirname + '/../miniprogram/pages/assisted-registration/index.wxml', 'utf8');
+  const input = markup.match(/<input [^>]*data-field="phone"[^>]*>/)[0];
+  assert.ok(input.includes('wx:if="{{confirmed}}"'));
+  assert.match(input, /disabled="{{busy \|\| !confirmed}}"/);
+});
+
+test('隐私政策链接在告知末尾，原始告知和版本保持不变', async () => {
+  const notice = { notice: '处理主体、联系方式和权利行使途径详见下方隐私政策。', notice_version: '1.2:v1' };
+  const page = pageFor(async () => notice);
+  await page.onShow();
+  assert.equal(page.data.noticeLead, '处理主体、联系方式和权利行使途径详见');
+  assert.equal(page.data.notice.notice, '处理主体、联系方式和权利行使途径详见下方隐私政策。');
+  assert.equal(page.data.notice.notice_version, '1.2:v1');
+  const markup = readFileSync(__dirname + '/../miniprogram/pages/assisted-registration/index.wxml', 'utf8');
+  assert.match(markup, /{{noticeLead}}<text [^>]*bindtap="showPolicy">《隐私政策》<\/text>。<\/view>/);
 });

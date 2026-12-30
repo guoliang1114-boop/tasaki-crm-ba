@@ -116,13 +116,6 @@
         <view wx:for="{{profile.anniversaries}}" wx:key="index" class="row">{{item.title || item.name || '纪念日'}}<text class="muted">{{item.date}}</text></view>
         <view wx:if="{{!profile.anniversaries.length}}" class="muted">暂无纪念日。</view>
       </view>
-      <view class="panel" id="customer-booking">
-        <view class="row">
-          <view class="heading row-grow">到店服务</view>
-        </view>
-        <view class="muted field" wx:for="{{profile.appointments}}" wx:key="id">{{item.title}}</view>
-        <view class="muted field" wx:if="{{!demo && !profile.appointments.length}}">暂无已确认的预约</view>
-      </view>
       <view class="panel">
         <view class="section-head">
           <view class="heading">客户备注</view>

@@ -69,7 +69,7 @@ function eventGuest(guest, event) {
 const labels = { ...inviteLabels, all: '全部', waiting: '已确认未签到', rate: '到场率' };
 const phases = {
   invite: { title: '我的邀约名单', stats: ['confirmed', 'tentative', 'invited'], filters: ['invited', 'confirmed', 'tentative', 'declined'] },
-  today: { title: '现场来宾', stats: ['confirmed', 'attended', 'waiting'], filters: ['attended', 'waiting'] },
+  today: { title: '客户名单', stats: ['confirmed', 'attended', 'waiting'], filters: ['attended', 'waiting'] },
   ended: { title: '出席名单', stats: ['attended', 'no_show', 'rate'], filters: ['attended', 'no_show'] },
 };
 

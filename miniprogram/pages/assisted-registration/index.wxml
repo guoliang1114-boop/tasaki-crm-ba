@@ -1,19 +1,16 @@
+<import src="../../templates/list-footer.wxml"/>
 <view class="page">
-  <view wx:if="{{stage === 'lookup'}}" class="panel registration-header">
-    <view class="heading">代客注册</view>
-    <button size="mini" class="text-link registration-records" bindtap="openRecords" disabled="{{busy}}">注册记录 ›</button>
-  </view>
   <view class="feedback error" wx:if="{{error}}">{{error}}<button wx:if="{{stage === 'records' || (stage === 'lookup' && !notice)}}" class="button compact field" size="mini" bindtap="retry" disabled="{{busy}}">重试</button></view>
-  <view class="muted" wx:if="{{busy}}">正在处理…</view>
-  <view class="panel" wx:if="{{stage === 'lookup' && notice}}">
+  <view class="muted" wx:if="{{busy && !loadingMore}}">正在处理…</view>
+  <view class="panel registration-panel" wx:if="{{stage === 'lookup' && notice}}">
     <view class="heading">请先向顾客展示并说明</view>
-    <view class="field">{{notice.notice}}</view>
-    <scroll-view class="notice field" scroll-y><text>{{notice.title}} · {{notice.version}}</text><view>{{notice.body}}</view></scroll-view>
-    <checkbox-group class="field" bindchange="agree"><label><checkbox value="yes" checked="{{confirmed}}" disabled="{{busy}}" color="#35755e"/>我已向顾客完成告知，并取得顾客本人明确同意，允许为本次注册查询会员状态、录入及临时保存必要资料。</label></checkbox-group>
-    <input class="input field" wx:if="{{confirmed}}" value="{{phone}}" bindinput="edit" data-field="phone" disabled="{{busy}}" placeholder="手机号，境外号码含国际区号"/>
-    <button class="button primary field" disabled="{{busy || !confirmed || !phone}}" bindtap="lookup">查询会员状态</button>
-    <view class="muted field">顾客拒绝时请结束流程，不录入手机号。</view>
+    <view class="notice-copy">{{noticeLead}}<text class="policy-link" role="link" bindtap="showPolicy">《隐私政策》</text>。</view>
+    <checkbox-group class="registration-consent" bindchange="agree"><label><checkbox value="yes" checked="{{confirmed}}" disabled="{{busy}}" color="#35755e"/>我已向顾客完成告知，并取得顾客本人明确同意，允许为本次注册查询会员状态、录入及临时保存必要资料。</label></checkbox-group>
+    <input wx:if="{{confirmed}}" class="input field phone" value="{{phone}}" bindinput="edit" data-field="phone" disabled="{{busy || !confirmed}}" aria-label="顾客手机号" placeholder="手机号，境外号码含国际区号"/>
+    <button class="button primary lookup-button" disabled="{{busy || !confirmed || !phone}}" bindtap="lookup">查询会员状态</button>
+    <view class="muted refusal-note">顾客拒绝时请结束流程，不录入手机号。</view>
   </view>
+  <button wx:if="{{stage === 'lookup'}}" size="mini" class="text-link registration-records" bindtap="openRecords" disabled="{{busy}}">注册记录 ›</button>
   <view class="panel" wx:if="{{stage === 'form'}}">
     <view class="heading">{{message}}</view>
     <block wx:if="{{editable}}">
@@ -46,18 +43,22 @@
     <view wx:if="{{!busy && !error && !rows.length}}" class="panel">暂无注册记录</view>
     <view class="panel" wx:for="{{rows}}" wx:key="id">
       <view class="section-head"><text>{{item.date}}</text><text>{{item.label}}</text></view>
-      <view class="muted ref">{{item.id}}</view>
       <view class="actions field" wx:if="{{item.status === 'pending'}}">
         <button class="button" data-id="{{item.id}}" bindtap="showCode">查看邀请</button>
         <button class="button" data-id="{{item.id}}" bindtap="revoke">撤销</button>
       </view>
-      <navigator class="button primary detail-link" wx:elif="{{item.customer_id}}" url="/pages/customer/index?id={{item.customer_id}}">查看客户详情</navigator>
+      <navigator class="button primary detail-link" wx:elif="{{item.customer_id}}" bindtap="markCustomerOpened" url="/pages/customer/index?id={{item.customer_id}}">查看客户详情</navigator>
       <button wx:elif="{{item.status !== 'completed'}}" class="button field" bindtap="restart">重新发起</button>
     </view>
-    <view class="actions" wx:if="{{pages > 1}}">
-      <button class="button" data-step="-1" bindtap="turn" disabled="{{busy || page <= 1}}">上一页</button>
-      <button class="button" data-step="1" bindtap="turn" disabled="{{busy || page >= pages}}">下一页</button>
-    </view>
+    <template is="list-footer" data="{{more, loadingMore, moreError, shown: rows.length}}"/>
   </block>
+</view>
+<view wx:if="{{policyOpen}}" class="policy-layer">
+  <view class="policy-mask" bindtap="closePolicy" catchtouchmove="true"></view>
+  <view class="policy-sheet">
+    <view class="heading">{{notice.title || '隐私政策'}}</view>
+    <scroll-view scroll-y class="policy-body"><text selectable>{{notice.body}}</text></scroll-view>
+    <button class="button primary" bindtap="closePolicy">知道了</button>
+  </view>
 </view>
 <view wx:if="{{ssoLocked}}" class="sso-shield">正在验证企业微信身份…</view>

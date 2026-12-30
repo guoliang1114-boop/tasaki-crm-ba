@@ -33,7 +33,7 @@ Page({
   async load() {
     if (this.loadingGuest) return;
     if (!this.eventId || !this.guestId) {
-      this.setData({ loading: false, error: '找不到该活动来宾。' });
+      this.setData({ loading: false, error: '找不到这条参与记录。' });
       return;
     }
     this.loadingGuest = true;
@@ -42,7 +42,7 @@ Page({
       const activity = await guestActivity(this, this.eventId, this.guestId);
       const rawGuest = activity?.guests.find(row => row.id === this.guestId);
       if (!rawGuest) {
-        this.setData({ activity: null, guest: null, error: '该场次或来宾已不可查看。' });
+        this.setData({ activity: null, guest: null, error: '该场次或参与记录已无法查看。' });
         return;
       }
       const guest = eventGuest(rawGuest, activity);
@@ -140,7 +140,7 @@ Page({
   async getRegistration() {
     const rows = await this.api(this.registrationPath());
     const event = rows.find(row => row.id === this.eventId);
-    if (!event) throw new Error('当前来宾无法办理本场报名，请核对报名资格或活动时间。');
+    if (!event) throw new Error('暂时无法为该客户报名，请核对报名资格或活动时间。');
     if (!(event.remaining > 0)) throw new Error('本场名额已满。');
     return { ...event, counts: repliesClosed(event) ? ['0 位'] : registrationOptions(event), late: repliesClosed(event),
       changedMind: event.status === 'declined' || this.data.guest.status === 'declined' };
@@ -237,7 +237,7 @@ Page({
       const current = await this.getRegistration();
       if ((current.changedMind && !options.changedMind) || !current.counts[count]) {
         this.setData({ options: current, consent: false, count: current.counts[count] ? count : 0,
-          error: current.changedMind && !options.changedMind ? '来宾已婉拒，请重新确认客户意愿。' : '席位已变化，请重新核对携伴人数。' });
+          error: current.changedMind && !options.changedMind ? '客户此前已婉拒，请重新确认是否参加。' : '席位已变化，请重新核对携伴人数。' });
         return;
       }
       if (current.late && !note) {

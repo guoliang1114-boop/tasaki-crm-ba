@@ -1,10 +1,11 @@
+<import src="../../templates/list-footer.wxml"/>
 <import src="../../templates/material.wxml"/>
 <view wx:if="{{demo}}" class="demo-banner">体验模式 · 模拟发送，不复制内容或联系客户</view>
 <view class="page">
   <block wx:if="{{history}}">
     <view wx:if="{{item}}" class="panel"><template is="material-card" data="{{item}}"/></view>
     <view wx:if="{{recordsError}}" class="feedback error" bindtap="refreshBroadcast">{{recordsError}} 点此重试。</view>
-    <view wx:if="{{recordsBusy && !task && !tasks.length}}" class="feedback neutral">正在加载群发记录…</view>
+    <view wx:if="{{recordsBusy && !task && (!tasks.length || viewingBatch)}}" class="feedback neutral">正在加载群发记录…</view>
     <view wx:elif="{{task}}" class="panel">
       <view class="heading">{{task.label}}</view>
       <view wx:if="{{task.status === 'pending'}}" class="muted row-meta">请在企业微信的群发任务中确认发送。返回后可刷新结果。</view>
@@ -20,16 +21,12 @@
         <button class="button primary" bindtap="refreshBroadcast" loading="{{recordsBusy}}" disabled="{{recordsBusy}}">刷新结果</button>
       </view>
     </view>
-    <view wx:elif="{{tasks.length}}" class="panel">
+    <view wx:elif="{{tasks.length && !viewingBatch}}" class="panel">
       <view wx:for="{{tasks}}" wx:key="batch" class="row" role="button" data-batch="{{item.batch}}" bindtap="showBroadcast">
         <view class="row-grow">{{item.date}}<view class="muted row-meta">{{item.label}} · 成功 {{item.sent}} 位</view></view>
         <text class="text-link">查看 ›</text>
       </view>
-      <view wx:if="{{recordPages > 1}}" class="pager">
-        <button size="mini" class="button compact pager-button" data-delta="-1" bindtap="turnRecords" disabled="{{recordsBusy || recordPage <= 1}}">上一页</button>
-        <text class="muted pager-number">{{recordPage}} / {{recordPages}}</text>
-        <button size="mini" class="button compact pager-button" data-delta="1" bindtap="turnRecords" disabled="{{recordsBusy || recordPage >= recordPages}}">下一页</button>
-      </view>
+      <template is="list-footer" data="{{more, loadingMore, moreError, shown: tasks.length}}"/>
     </view>
     <view wx:elif="{{!recordsError}}" class="feedback neutral">暂无该素材的群发记录。</view>
   </block>

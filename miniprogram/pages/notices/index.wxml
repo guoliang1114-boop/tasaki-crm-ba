@@ -1,3 +1,4 @@
+<import src="../../templates/list-footer.wxml"/>
 <view class="notice-header" style="padding-top: {{top}}px">
   <view class="notice-titlebar">
     <button class="notice-back" bindtap="back" aria-label="返回"><view class="notice-arrow"></view></button>
@@ -26,11 +27,7 @@
       <view class="notice-copy" wx:if="{{item.body}}">{{item.body}}</view>
     </view>
     <view wx:if="{{!result.notices.length}}" class="feedback neutral">暂无通知</view>
-    <view class="pager" wx:if="{{page > 1 || result.has_more}}">
-      <button size="mini" class="button compact pager-button" disabled="{{page <= 1}}" bindtap="flip" data-step="-1">上一页</button>
-      <text class="muted pager-number">{{page}} / {{result.pages}} · 共 {{result.count}} 条</text>
-      <button size="mini" class="button compact pager-button" disabled="{{!result.has_more}}" bindtap="flip" data-step="1">下一页</button>
-    </view>
+    <template is="list-footer" data="{{more, loadingMore, moreError, shown: result.notices.length}}"/>
   </block>
 </view>
 <view wx:if="{{ssoLocked}}" class="sso-shield">正在验证企业微信身份…</view>

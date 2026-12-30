@@ -1,4 +1,5 @@
-<view class="page">
+<import src="../../templates/list-footer.wxml"/>
+<view bindtouchstart="startListSwipe" bindtouchend="endListSwipe" class="page">
   <view class="feedback" wx:if="{{message}}">{{message}}</view>
   <view class="feedback error" wx:if="{{error && !editing}}" bindtap="onShow">{{error}} 点此刷新</view>
   <view class="feedback neutral" wx:if="{{busy && !editing}}">正在处理…</view>
@@ -74,11 +75,7 @@
             </view>
           </view>
         </block>
-        <view class="pager" wx:if="{{more || page > 1}}">
-          <button size="mini" class="button compact pager-button" disabled="{{page === 1}}" data-step="-1" bindtap="turn">上一页</button>
-          <text class="pager-number">第 {{page}} 页</text>
-          <button size="mini" class="button compact pager-button" disabled="{{!more}}" data-step="1" bindtap="turn">下一页</button>
-        </view>
+        <template is="list-footer" wx:if="{{!busy}}" data="{{more, loadingMore, moreError, shown: rows.length}}"/>
       </block>
     </block>
   </block>

@@ -1,1 +1,1 @@
-{"navigationBarTitleText":"任务中心","enablePullDownRefresh":true}
+{"navigationBarTitleText":"我的待办","enablePullDownRefresh":true, "onReachBottomDistance": 500}

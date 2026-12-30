@@ -1,4 +1,4 @@
-const statuses = { member: '会员', prospect: '潜客', fan: '关注' };
+const statuses = { member: '会员', prospect: '待注册', fan: '粉丝' };
 const inviteLabels = { invited: '未回执', confirmed: '已确认', tentative: '待定', declined: '已婉拒', waitlist: '候补', attended: '已签到', no_show: '未到场' };
 
 function labelDate(value) {

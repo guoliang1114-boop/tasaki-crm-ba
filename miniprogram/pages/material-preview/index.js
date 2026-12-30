@@ -1,3 +1,4 @@
+const { paging, resetPaging, appendRows } = require('../../lib/paging');
 const { openWorkspace, getToken, isDemo } = require('../../lib/crm');
 const sso = require('../../lib/sso');
 const { recordId } = require('../../lib/presentation');
@@ -14,10 +15,11 @@ function copy(value) {
 }
 
 Page({
+  ...paging,
   data: {
     loading: true, error: '', item: null, customer: null, toolbar: false, fixed: false,
     index: 0, confirm: false, busy: false, warning: '', state: '',
-    history: false, tasks: [], task: null, recordPage: 1, recordPages: 1, recordsBusy: false, recordsError: '',
+    history: false, tasks: [], task: null, recordPage: 1, recordsBusy: false, recordsError: '',
   },
 
   onLoad(query) {
@@ -42,7 +44,7 @@ Page({
   onShow() {
     if (this.data.history && this.wasHidden) {
       this.wasHidden = false;
-      return this.loadBroadcastRecords(this.data.recordPage, true);
+      return this.loadBroadcastRecords(true);
     }
   },
   onHide() { this.wasHidden = true; },
@@ -59,28 +61,37 @@ Page({
     const batch = event.currentTarget.dataset.batch;
     if (this.data.recordsBusy || !batchId.test(batch)) return;
     this.batch = batch;
-    this.setData({ task: null, tasks: [] });
+    this.setData({ task: null, viewingBatch: true });
     return this.loadBroadcastRecords();
   },
   listBroadcasts() {
     if (this.data.recordsBusy) return;
+    const { tasks, task, recordPage, recordPages } = this.data;
     this.batch = null;
-    this.setData({ task: null });
-    return this.loadBroadcastRecords();
+    this.setData({ task: null, viewingBatch: false, recordsError: '', more: recordPage < recordPages,
+      tasks: tasks.map(row => row.batch === task?.batch ? { ...task, recipients: [] } : row) });
+    if (!tasks.length) return this.loadBroadcastRecords();
   },
-  turnRecords(event) {
-    if (!this.data.recordsBusy) return this.loadBroadcastRecords(this.data.recordPage + Number(event.currentTarget.dataset.delta));
+  canLoadMore() { return this.data.history && !this.batch && !this.data.recordsBusy && this.active(); },
+  reloadList() { return this.loadBroadcastRecords(); },
+  async nextBatch() {
+    const page = this.data.recordPage + 1;
+    const result = await this.api(base + this.id + '/broadcasts/?page=' + page);
+    if (!this.active()) return {};
+    return { tasks: appendRows(this.data.tasks, result.rows.map(broadcast), 'batch'),
+      recordPage: result.page, recordPages: result.pages, more: result.page < result.pages };
   },
-  refreshBroadcast() { return this.loadBroadcastRecords(this.data.recordPage, true); },
-  async loadBroadcastRecords(page = this.data.recordPage, refresh = false) {
+  refreshBroadcast() { return this.loadBroadcastRecords(true); },
+  async loadBroadcastRecords(refresh = false) {
     if (this.data.recordsBusy || !this.active()) return;
+    resetPaging(this);
     this.setData({ recordsBusy: true, recordsError: '' });
     try {
       const path = base + this.id + '/broadcasts/';
-      const result = await this.api(path + (this.batch ? this.batch + '/' + (refresh ? '?refresh=1' : '') : '?page=' + page));
+      const result = await this.api(path + (this.batch ? this.batch + '/' + (refresh ? '?refresh=1' : '') : '?page=1'));
       if (!this.active()) return;
       const next = this.batch ? { task: broadcast(result) }
-        : { tasks: result.rows.map(broadcast), recordPage: result.page, recordPages: result.pages };
+        : { tasks: result.rows.map(broadcast), recordPage: result.page, recordPages: result.pages, more: result.page < result.pages };
       this.setData({ ...next, item: material(result.material), recordsError: result.sync_error ? '暂时无法更新企微发送结果，请重试。' : '' });
     } catch (error) {
       if (this.active()) this.setData({ recordsError: error.message });

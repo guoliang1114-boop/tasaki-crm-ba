@@ -19,8 +19,8 @@ function display(row) {
     until: row.expires_at.slice(0, 16).replace('T', ' ') };
 }
 Page({
-  data: { stage: 'lookup', confirmed: false, phone: '', name: '', birthday: '', busy: false,
-    error: '', page: 1, pages: 1, rows: [], image: '', record: null },
+  data: { stage: 'lookup', policyOpen: false, confirmed: false, phone: '', name: '', birthday: '', busy: false,
+    error: '', page: 1, rows: [], image: '', record: null },
   onLoad(query = {}) {
     this.records = query.records === '1';
     this.fromRegistration = query.from_registration === '1';
@@ -29,8 +29,13 @@ Page({
       wx.setNavigationBarTitle({ title: '注册记录' });
     }
   },
+  markCustomerOpened() { this.returningFromCustomer = true; },
   onShow() {
     if (!openWorkspace(this) || this.demoSession) return;
+    if (this.returningFromCustomer) {
+      this.returningFromCustomer = false;
+      return;
+    }
     return this.reload();
   },
   onPullDownRefresh() { Promise.resolve(this.reload()).finally(() => wx.stopPullDownRefresh()); },
@@ -48,27 +53,52 @@ Page({
     catch (e) { if (!this.closed) this.setData({ error: errors[e.code] || e.message }); }
     finally { if (!this.closed) this.setData({ busy: false }); }
   },
-  reload(requestedPage) {
-    const page = Number.isInteger(requestedPage) ? requestedPage : this.data.page;
+  onReachBottom() {
+    if (!this.data.moreError) return this.loadMore();
+  },
+  loadMore() {
+    if (this.data.stage === 'records' && this.data.more && !this.data.loadingMore) return this.reload(true);
+  },
+  reload(append = false) {
     return this.run(async () => {
       if (this.data.stage === 'records') {
-        this.retryPage = page;
-        const result = await this.api(base + '?page=' + page);
-        this.setData({ rows: result.rows.map(display), page: result.page, pages: result.pages });
-        this.retryPage = null;
+        const page = append === true ? this.data.page + 1 : 1;
+        this.setData({ loadingMore: page > 1, moreError: '' });
+        try {
+          const result = await this.api(base + '?page=' + page);
+          if (this.closed) return;
+          const previous = page > 1 ? this.data.rows : [];
+          const ids = new Set(previous.map(row => row.id));
+          const rows = previous.concat(result.rows.filter(row => !ids.has(row.id)).map(display));
+          this.setData({ rows, page: result.page, more: result.page < result.pages });
+        } catch (error) {
+          if (this.closed) return;
+          if (page === 1 || [401, 403].includes(error.status)) {
+            this.setData({ rows: [], more: false });
+            throw error;
+          }
+          this.setData({ moreError: error.message || '加载失败' });
+        } finally {
+          if (!this.closed) this.setData({ loadingMore: false });
+        }
       } else if (this.data.record) {
         const row = await this.api(base + this.data.record.id + '/');
         if (row.status !== 'pending') this.clearImage();
         this.setData({ record: display(row) });
-      } else if (!this.data.notice) this.setData({ notice: await this.api(base + 'notice/') });
+      } else if (!this.data.notice) {
+        const notice = await this.api(base + 'notice/');
+        if (this.closed) return;
+        // Only replace the trailing policy reference for display. Keep the original notice and version.
+        const noticeLead = (notice.notice || '').replace(/下方隐私政策。$/, '');
+        this.setData({ notice, noticeLead });
+      }
     });
   },
-  retry() { return this.reload(this.retryPage ?? this.data.page); },
-  turn(e) {
-    const page = this.data.page + Number(e.currentTarget.dataset.step);
-    if (this.data.busy || page < 1 || page > this.data.pages) return;
-    return this.reload(page);
+  retry() { return this.reload(); },
+  showPolicy() {
+    if (this.data.notice && !this.data.busy) this.setData({ policyOpen: true });
   },
+  closePolicy() { this.setData({ policyOpen: false }); },
   openRecords() {
     if (this.data.busy || this.demoSession || this.recordsOpening) return;
     this.recordsOpening = true;
@@ -83,12 +113,16 @@ Page({
     this.lookupKey = null;
     this.clearImage();
     this.setData({
-      stage: 'lookup', confirmed: false, phone: '', name: '', birthday: '', notice: null,
+      stage: 'lookup', policyOpen: false, confirmed: false, phone: '', name: '', birthday: '', notice: null,
       record: null, customerId: null, editable: false, message: '', error: '',
     });
   },
   agree(e) { this.setData({ confirmed: !!e.detail.value.length, phone: '' }); },
-  edit(e) { this.setData({ [e.currentTarget.dataset.field]: e.detail.value }); },
+  edit(e) {
+    const { field } = e.currentTarget.dataset;
+    if (field === 'phone' && !this.data.confirmed) return;
+    this.setData({ [field]: e.detail.value });
+  },
   lookup() {
     if (!this.data.confirmed || !this.data.phone.trim() || !this.data.notice) return;
     return this.run(async () => {
@@ -143,7 +177,12 @@ Page({
       });
     } });
   },
-  backList() { this.clearImage(); this.setData({ stage: 'records', record: null }); return this.reload(); },
+  backList() {
+    this.clearImage();
+    const { rows, record } = this.data;
+    this.setData({ stage: 'records', record: null, rows: rows.map(row => row.id === record?.id ? record : row) });
+    if (!rows.length) return this.reload();
+  },
   restart() {
     if (this.data.busy) return;
     if (this.records && this.fromRegistration) {

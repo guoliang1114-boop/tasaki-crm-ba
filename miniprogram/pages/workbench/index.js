@@ -20,20 +20,39 @@ Page({
   async loadBoard() {
     if (this.demoSession) return;
     const request = this.boardRequest = Symbol();
-    this.setData({ boardError: '', summary: null, todayTasks: [], hasTodayTasks: false, remainingTodayTasks: 0 });
+    this.setData({ boardError: '', summary: null, todayTasks: [], hasTodayTasks: false });
     try {
-      const { summary, results, date } = await board(this.api, { scope: 'day', page_size: 3, unfinished: 1 });
-      const todayTasks = results.filter(task => task.status !== 'completed').map(task => {
-        const when = eventDate(task.due_at).slice(11);
+      const limit = 3;
+      const { summary, results: pending } = await board(this.api, { scope: 'open', page_size: limit, status: 'pending' });
+      if (request !== this.boardRequest) return;
+      const results = pending.filter(task => task.status === 'pending').slice(0, limit);
+      const slots = limit - results.length;
+      const fallbackStatus = summary.overdue > 0 ? 'overdue'
+        : !results.length && summary.failed > 0 ? 'failed' : '';
+      if (slots && fallbackStatus) {
+        const fallback = await board(this.api, { scope: 'open', page_size: slots, status: fallbackStatus });
+        results.push(...fallback.results.filter(task => task.status === fallbackStatus).slice(0, slots));
+      }
+      const count = summary.total;
+      if (!Number.isInteger(count) || count < 0) throw new Error('待办总数暂不可用。');
+      const today = this.data.date;
+      const tomorrow = new Date(Date.parse(today + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10);
+      const todayTasks = results.map(task => {
+        const due = eventDate(task.due_at);
+        const day = due.slice(0, 10);
+        const when = day === today ? '今天 ' + due.slice(11)
+          : day === tomorrow ? '明天 ' + due.slice(11) : due;
+        const progress = task.kind === 'give' && Number.isInteger(task.progress?.quantity)
+          && Number.isInteger(task.progress?.delivered)
+          ? '已发 ' + task.progress.delivered + '/' + task.progress.quantity : '';
         return {
           key: task.key, action: task.action, state: statuses[task.status], status: task.status,
-          meta: [task.title, when].filter(Boolean).join(' · '),
+          meta: [task.title, progress, when].filter(Boolean).join(' · '),
           url: '/pages/tasks/index?task_key=' + encodeURIComponent(task.key)
-            + (date ? '&date=' + encodeURIComponent(date) : ''),
+            + '&scope=open&status=' + task.status,
         };
       });
-      const remainingTodayTasks = Math.max(0, summary.total - summary.completed - todayTasks.length);
-      if (request === this.boardRequest) this.setData({ summary, todayTasks, hasTodayTasks: todayTasks.length > 0, remainingTodayTasks });
+      if (request === this.boardRequest) this.setData({ summary, taskCount: count, todayTasks, hasTodayTasks: todayTasks.length > 0 });
     } catch (e) {
       if (request === this.boardRequest) this.setData({ boardError: e.message });
     }

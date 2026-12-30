@@ -1,3 +1,4 @@
+<import src="../../templates/list-footer.wxml"/>
 <view class="page with-dock">
   <view class="panel">
     <view class="heading">{{name}}</view>
@@ -17,14 +18,14 @@
         <text class="avatar">{{item.initial}}</text><view class="row-grow">{{item.name}}<view class="muted">未回执</view></view>
         <checkbox color="#365b4c" checked="{{item.checked}}"/>
       </view>
-      <view class="more muted" wx:if="{{eligible.length < eligibleCount}}" bindtap="onReachBottom">加载更多可提醒客户</view>
+      <template is="list-footer" data="{{more: eligible.length < eligibleCount, shown: eligible.length}}"/>
     </view>
     <view class="panel" wx:if="{{excludedCount}}">
       <view class="heading">已排除 {{excludedCount}} 人</view>
       <view class="row muted" wx:for="{{excluded}}" wx:key="id" bindtap="openGuest" data-id="{{item.id}}">
         <text class="row-grow">{{item.name}}</text><text class="text-link">{{item.reason}}　›</text>
       </view>
-      <view class="more muted" wx:if="{{excluded.length < excludedCount}}" bindtap="onReachBottom">加载更多排除原因</view>
+      <template is="list-footer" data="{{more: excluded.length < excludedCount, shown: excluded.length}}"/>
     </view>
   </block>
 </view>

@@ -1,5 +1,6 @@
+<import src="../../templates/list-footer.wxml"/>
 <import src="../../templates/section-tabs.wxml"/>
-<view class="page">
+<view bindtouchstart="startListSwipe" bindtouchend="endListSwipe" class="page">
   <view class="panel">
     <view class="heading">{{name ? name + ' · ' : ''}}授权笔记</view>
     <view class="muted">仅显示会员已授权给您的内容。</view>
@@ -29,11 +30,7 @@
       <view wx:if="{{failed[item.id]}}" class="feedback error" data-id="{{item.id}}" bindtap="retryPhoto">图片加载失败，点此重试。</view>
     </view>
   </view>
-  <view class="pager" wx:if="{{!loading && !error && pages > 1}}">
-    <button size="mini" class="button compact pager-button" data-step="-1" bindtap="flip" disabled="{{page === 1}}">上一页</button>
-    <text class="muted pager-number">{{page}} / {{pages}} · 共 {{count}} 篇</text>
-    <button size="mini" class="button compact pager-button" data-step="1" bindtap="flip" disabled="{{page === pages}}">下一页</button>
-  </view>
+  <template is="list-footer" wx:if="{{!loading && !error}}" data="{{more, loadingMore, moreError, shown: rows.length}}"/>
 </view>
 <template is="section-tabs" data="{{sections, active: 'customers'}}"/>
 <view wx:if="{{ssoLocked}}" class="sso-shield">正在验证企业微信身份…</view>

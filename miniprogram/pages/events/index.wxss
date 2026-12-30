@@ -1,3 +1,4 @@
+@import "../../styles/list-footer.wxss";
 @import "../../styles/review-controls.wxss";
 @import "../../styles/customer-search.wxss";
 .event-hero { background: var(--night); color: #fff; padding: 32rpx 38rpx 35rpx; }
@@ -34,8 +35,6 @@
 .event-rows .button.compact { border-radius: 0; border-color: #c9d6d0; }
 .log, .rem-entry { font-size: 25rpx; line-height: 1.6; }
 .event-list-heading > button.log, .event-list-heading > button.rem-entry { width: auto; flex: none; margin: 0 0 0 auto; padding: 0; text-align: right; font-weight: 400; }
-.event-rows .search-field > button.muted { width: auto; flex: none; margin: 0; padding: 0; font-weight: 400; }
-.search-field { margin-top: 20rpx; }
 .scan-buttons { display: flex; gap: 18rpx; padding: 24rpx; }
 .scan-buttons .button { flex: 1; gap: 12rpx; }
 .scan-buttons .primary { flex: 1.6; }
@@ -44,5 +43,4 @@
 .reminders .muted { color: #4d6258; font-size: 23rpx; }
 .task-status { font-size: 24rpx; }
 .task-status:not(:first-child) { border-top: 2rpx solid #cadbd4; padding-top: 14rpx; margin-top: 14rpx; }
-.total { text-align: center; padding: 15rpx 0; }
 .event-operations-sheet { padding-bottom: calc(24rpx + env(safe-area-inset-bottom)) !important; }

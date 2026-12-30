@@ -1,1 +1,2 @@
+<import src="../../templates/list-footer.wxml"/>
 <include src="./index.wxml"/>

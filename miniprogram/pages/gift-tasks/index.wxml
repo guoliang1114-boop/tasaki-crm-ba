@@ -1,5 +1,6 @@
+<import src="../../templates/list-footer.wxml"/>
 <view wx:if="{{demo}}" class="demo-banner">体验模式 · 仅本次会话有效</view>
-<view class="page gift-page">
+<view bindtouchstart="startListSwipe" bindtouchend="endListSwipe" class="page gift-page">
   <button class="feedback error gift-retry" wx:if="{{error}}" bindtap="onShow">加载失败，点此刷新<view class="gift-retry-detail">{{error}}</view></button>
   <view class="feedback" wx:if="{{message}}">{{message}}</view>
   <view class="panel muted" wx:if="{{busy && !task}}">正在加载礼品…</view>
@@ -43,23 +44,28 @@
       </navigator>
     </view>
 
-    <view class="panel gift-roster">
+    <view class="panel gift-roster {{manager ? '' : 'sa-gift-roster'}}">
       <view class="gift-roster-header">
-        <view class="gift-heading">{{manager ? '发放名单' : '礼品发放名单'}}</view>
+        <view class="{{manager ? 'gift-heading' : 'heading'}}">{{manager ? '发放名单' : '礼品发放名单'}}</view>
         <button size="mini" class="text-link gift-log-link" disabled="{{busy || !detailReady}}" bindtap="openLog">操作日志<text class="text-link gift-log-arrow" aria-hidden="true">›</text></button>
       </view>
-      <view wx:if="{{detailReady}}" class="gift-search">
-        <label class="input row-grow gift-search-field">
+      <view wx:if="{{detailReady && manager}}" class="gift-search">
+        <label class="input gift-search-field row-grow">
           <input type="text" class="gift-search-input" maxlength="50" confirm-type="search" placeholder="姓名或手机号" value="{{draft}}" disabled="{{busy}}" bindinput="editQuery" bindconfirm="search"/>
         </label>
         <button size="mini" class="button compact" disabled="{{busy}}" bindtap="search">搜索</button>
       </view>
+      <view wx:elif="{{detailReady}}" class="search-field roster-search">
+        <view class="search-icon" aria-hidden="true"></view>
+        <input class="search-input" maxlength="50" confirm-type="search" placeholder="姓名或手机号" value="{{draft}}" disabled="{{busy}}" bindinput="editQuery" bindconfirm="search"/>
+        <button class="text-link search-action" disabled="{{busy}}" bindtap="search">搜索</button>
+      </view>
       <view class="muted" wx:if="{{busy && !detailReady}}">正在加载发放名单…</view>
       <view class="{{manager ? 'store-filters' : ''}}">
       <scroll-view wx:if="{{detailReady}}" class="gift-filters" scroll-x enhanced show-scrollbar="{{false}}" scroll-into-view="gift-filter-{{filter}}">
-        <view class="gift-filter-items">
+        <view class="{{manager ? 'gift-filter-items' : 'choices'}}">
           <button size="mini" wx:for="{{filters}}" wx:key="id" id="gift-filter-{{item.id}}"
-            class="gift-filter {{filter === item.id ? 'is-selected' : ''}}" aria-pressed="{{filter === item.id}}"
+            class="{{manager ? 'gift-filter' : 'tab'}} {{filter === item.id ? (manager ? 'is-selected' : 'active') : ''}}" aria-pressed="{{filter === item.id}}"
             data-id="{{item.id}}" bindtap="selectFilter">{{item.title}}</button>
         </view>
       </scroll-view>
@@ -68,23 +74,23 @@
       </picker>
       </view>
       <block wx:if="{{detailReady}}">
-        <view wx:if="{{issued}}" class="feedback">
         <button wx:if="{{countError && !busy}}" class="gift-outline gift-more" bindtap="loadCounts">名单人数加载失败，点此重试</button>
+        <view wx:if="{{issued}}" class="feedback">
           {{issued}}
           <button class="gift-outline gift-more" disabled="{{busy}}" data-id="sent" bindtap="selectFilter">查看已发放记录</button>
         </view>
         <block wx:for="{{rows}}" wx:key="id">
           <block>
-            <view class="gift-roster-row issue-row">
-              <view class="gift-roster-customer">
-                <text class="avatar gift-roster-avatar">{{item.initial}}</text>
-                <view class="gift-roster-copy">
-                  <view class="gift-roster-name">{{item.name}}<text wx:if="{{manager}}" class="store-id"> #{{item.id}}</text></view>
-                  <view class="gift-roster-meta {{task.history && item.converted ? 'converted' : ''}}"><text wx:if="{{manager}}">SA {{item.record.staff || item.candidate.staff_name}} · </text>{{item.status}}<text wx:if="{{manager && item.publicQuota}}">{{item.candidate ? ' · 预计用公共额度' : ' · 门店公共额度'}}</text>{{manager ? '' : ' · 1 份'}}</view>
+            <view class="{{manager ? 'gift-roster-row' : 'row'}} issue-row">
+              <view class="{{manager ? 'gift-roster-customer' : 'row-main'}}">
+                <text class="avatar {{manager ? 'gift-roster-avatar' : ''}}" aria-hidden="true">{{item.initial}}</text>
+                <view class="{{manager ? 'gift-roster-copy' : 'row-grow'}}">
+                  <view class="{{manager ? 'gift-roster-name' : 'row-title'}}">{{item.name}}<text wx:if="{{manager}}" class="store-id"> #{{item.id}}</text></view>
+                  <view class="{{manager ? 'gift-roster-meta' : 'muted row-meta'}} {{task.history && item.converted ? 'converted' : ''}}"><text wx:if="{{manager}}">SA {{item.record.staff || item.candidate.staff_name}} · </text>{{item.status}}<text wx:if="{{manager && item.publicQuota}}">{{item.candidate ? ' · 预计用公共额度' : ' · 门店公共额度'}}</text>{{manager ? '' : ' · 1 份'}}</view>
                 </view>
               </view>
-              <button wx:if="{{item.sent}}" class="gift-outline" size="mini" disabled="{{busy}}" data-id="{{item.id}}" bindtap="openGiving">查看凭证</button>
-              <button wx:elif="{{!task.history}}" class="button primary issue-button" size="mini" disabled="{{busy || !!item.reason || openingGivingChat}}" data-id="{{item.id}}" bindtap="issue">{{issuing === item.id ? '发放中' : item.failure ? '重试' : manager ? '代发' : '发放'}}</button>
+              <button wx:if="{{item.sent}}" class="{{manager ? 'gift-outline' : 'button compact'}}" size="mini" disabled="{{busy}}" data-id="{{item.id}}" bindtap="openGiving">查看凭证</button>
+              <button wx:elif="{{!task.history}}" class="button primary {{manager ? 'issue-button' : 'compact'}}" size="mini" disabled="{{busy || !!item.reason || openingGivingChat}}" data-id="{{item.id}}" bindtap="issue">{{issuing === item.id ? '发放中' : item.failure ? '重试' : manager ? '代发' : '发放'}}</button>
             </view>
             <view class="feedback error" wx:if="{{item.failure}}">{{item.failure}}</view>
           </block>
@@ -94,9 +100,7 @@
           {{emptyMessage}}
           <button wx:if="{{query}}" class="gift-outline gift-more" bindtap="clearSearch">清空搜索</button>
         </view>
-        <view class="muted gift-roster-feedback" wx:if="{{busy && !issuing}}">正在加载客户…</view>
-        <button class="gift-outline gift-more" wx:elif="{{visibleCandidateError}}" bindtap="nextPage">候选客户加载失败，点此重试</button>
-        <button class="gift-outline gift-more" wx:elif="{{more}}" bindtap="nextPage">加载更多</button>
+        <template is="list-footer" data="{{more, moreError: visibleCandidateError, loadingMore: busy && !issuing, shown: rows.length, unit: '客户'}}"/>
       </block>
     </view>
   </block>

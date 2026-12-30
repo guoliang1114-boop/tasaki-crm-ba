@@ -1,6 +1,7 @@
+<import src="../../templates/list-footer.wxml"/>
 <import src="../../templates/giving-sheet.wxml"/>
 <view wx:if="{{demo}}" class="demo-banner">体验任务 · 仅本次会话有效</view>
-<view class="page">
+<view class="page {{showTabs && tab === 'pick' && pick ? 'with-dock' : ''}}">
   <view class="feedback error" wx:if="{{error}}" bindtap="onShow">{{error}} 点此刷新</view>
   <view class="feedback" wx:if="{{message}}">{{message}}</view>
   <view class="muted" wx:if="{{busy}}">正在处理…</view>
@@ -77,12 +78,10 @@
         <text wx:if="{{item.chosen}}">{{item.chosen === 'lost' ? '错赠 · 联系店长' : '已选'}}</text>
         <checkbox wx:else color="#35755e" checked="{{item.picked}}" data-id="{{item.id}}" disabled="{{busy || (!item.picked && selected.length >= limit)}}" bindtap="togglePick"/>
       </view>
-      <view class="pager" wx:if="{{more || page > 1}}">
-        <button size="mini" class="button compact pager-button" data-page="{{page - 1}}" bindtap="turn" disabled="{{busy || page === 1}}">上一页</button>
-        <text class="muted pager-number">第 {{page}} 页</text>
-        <button size="mini" class="button compact pager-button" data-page="{{page + 1}}" bindtap="turn" disabled="{{busy || !more}}">下一页</button>
+      <template is="list-footer" wx:if="{{!busy}}" data="{{more, loadingMore, moreError, shown: rows.length}}"/>
+      <view class="dock">
+        <button class="button primary" bindtap="chooseMany" disabled="{{busy || !selected.length}}">确认选择　{{selected.length}} / {{limit}} 位</button>
       </view>
-      <button class="button primary field" bindtap="chooseMany" disabled="{{busy || !selected.length}}">确认选择　{{selected.length}} / {{limit}} 位</button>
     </view>
     <view wx:if="{{!showTabs || tab === 'giving'}}" class="panel">
       <view class="heading">赠礼明细 · {{givings.length}}</view>

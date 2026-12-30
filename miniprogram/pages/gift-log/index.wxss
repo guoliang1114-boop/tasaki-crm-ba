@@ -1,1 +1,2 @@
+@import "../../styles/list-footer.wxss";
 /* Uses the shared timeline styles in app.wxss. */

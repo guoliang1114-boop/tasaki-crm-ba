@@ -1,8 +1,20 @@
-.notice { height: 340rpx; background: #f4f7f5; padding: 18rpx; box-sizing: border-box; white-space: pre-line; line-height: 1.7; }
+@import "../../styles/list-footer.wxss";
 .code { display: block; width: 460rpx; height: 460rpx; margin: 30rpx auto; }
-.ref { font-size: 23rpx; overflow-wrap: anywhere; margin-top: 12rpx; }
 .detail-link { margin-top: 25rpx; font-weight: 700; }
 
-.registration-header { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
-button.registration-records { margin: 0; padding: 12rpx 0; min-height: 64rpx; line-height: 1.4; font-weight: 400; color: #39735c; }
-button.registration-records[disabled] { color: var(--muted); background: transparent; }
+.registration-panel { padding: 16px; margin-bottom: 4px; font-size: 14px; color: #333; }
+.registration-panel .heading { font-size: 16px; line-height: 1.4; }
+.notice-copy { margin-top: 12px; line-height: 1.55; }
+.policy-link { color: #35755e; white-space: nowrap; }
+.registration-consent { display: block; margin-top: 16px; line-height: 22px; }
+.registration-consent checkbox .wx-checkbox-input { width: 18px; height: 18px; margin-right: 5px; border: 1px solid #777; border-radius: 2px; }
+.registration-panel .lookup-button { margin-top: 12px; min-height: 43px; font-size: 14px; font-weight: 600; }
+.registration-panel .lookup-button[disabled] { background: #fafafa; border-color: #dedede; color: #bbb; }
+.registration-panel .refusal-note { margin-top: 6px; font-size: 12px; color: #666; }
+button.registration-records { display: block; margin: 0 auto; padding: 0 16px; line-height: 46px; font-size: 13px; font-weight: 400; color: #666; }
+.policy-layer, .policy-mask { position: fixed; top: 0; right: 0; bottom: 0; left: 0; }
+.policy-layer { z-index: 100; display: flex; align-items: flex-end; }
+.policy-mask { background: rgba(0,0,0,.36); }
+.policy-sheet { position: relative; width: 100%; padding: 40rpx 36rpx calc(36rpx + env(safe-area-inset-bottom)); background: #fff; border-radius: 32rpx 32rpx 0 0; }
+.policy-sheet .heading { text-align: center; }
+.policy-body { max-height: 52vh; margin: 32rpx 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.75; }

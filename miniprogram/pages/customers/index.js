@@ -1,8 +1,15 @@
 const { openWorkspace } = require('../../lib/crm');
 const { customerRow } = require('../../lib/presentation');
 
+const filters = [
+  { value: '', label: '全部' },
+  { value: 'member', label: '会员' },
+  { value: 'prospect', label: '待注册' },
+  { value: 'fan', label: '粉丝' },
+];
+
 Page({
-  data: { term: '', page: 0, rows: [], count: 0, next: false,
+  data: { filters, status: '', term: '', page: 0, rows: [], count: 0, next: false,
     loading: true, loadingMore: false, error: '', moreError: '' },
 
   onShow() {
@@ -34,6 +41,13 @@ Page({
     if (!this.data.moreError) return this.loadMore();
   },
 
+  selectStatus(event) {
+    const { status } = event.currentTarget.dataset;
+    if (status === this.data.status) return;
+    this.setData({ status });
+    return this.load();
+  },
+
   search(event) {
     clearTimeout(this.searchTimer);
     // 输入变化时立即使旧请求失效，防止旧搜索结果在防抖期间回填。
@@ -61,9 +75,10 @@ Page({
 
   async fetchPage(page, append) {
     const id = this.requestId = Symbol();
-    const { term } = this.data;
+    const { status, term } = this.data;
     const params = [`page=${page}`, 'lookup=name_or_tail'];
     if (term.trim()) params.push(`q=${encodeURIComponent(term.trim())}`);
+    if (status) params.push(`status=${encodeURIComponent(status)}`);
     try {
       const result = await this.api(`customers/?${params.join('&')}`);
       if (this.requestId !== id) return;

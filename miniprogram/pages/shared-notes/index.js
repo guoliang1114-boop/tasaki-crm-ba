@@ -1,3 +1,4 @@
+const { shortList } = require('../../lib/paging');
 const { openWorkspace } = require('../../lib/crm');
 const { sections, switchSection } = require('../../lib/section-tabs');
 const { recordId } = require('../../lib/presentation');
@@ -15,6 +16,7 @@ function pageOf(list, requested) {
 }
 
 Page({
+  ...shortList,
   switchSection,
   data: { sections, ...empty(), page: 1, pages: 1, loading: true, error: '' },
 
@@ -25,7 +27,8 @@ Page({
   onShow() {
     this.removePreview();
     this.visible = true;
-    if (openWorkspace(this)) return this.load();
+    if (!openWorkspace(this)) return;
+    return this.load({ depth: this.resume ? this.data.page : 1 });
   },
   onHide() {
     this.visible = false;
@@ -40,33 +43,56 @@ Page({
   },
   onPullDownRefresh() { return this.load().finally(() => wx.stopPullDownRefresh()); },
 
-  async load({ deniedId } = {}) {
+  onReachBottom() {
+    if (!this.data.moreError) return this.loadMore();
+  },
+  loadMore() {
+    const { more, loading, loadingMore } = this.data;
+    if (this.visible && more && !loading && !loadingMore) return this.load({ append: true });
+  },
+  async load({ deniedId, append = false, depth = 1 } = {}) {
     if (!this.path || this.demoSession) return this.setData({ loading: false, error: '无法查看该客户的笔记。' });
-    const session = this.session = { deniedId };
-    this.setData({ ...empty(), loading: true, error: '' });
+    const requested = append ? this.data.page + 1 : 1;
+    const session = append ? this.session : (this.session = { deniedId });
+    if (append) this.setData({ loadingMore: true, moreError: '' });
+    else this.setData({ ...empty(), loading: true, loadingMore: false, more: false, moreError: '', error: '' });
     try {
-      const result = await this.api(this.path + 'page=' + this.data.page);
+      const result = await this.api(this.path + 'page=' + requested);
       if (session !== this.session) return;
-      const { name, results: rows, page, pages, count } = pageOf(result, this.data.page);
-      if (!Array.isArray(rows)) throw Error('暂时无法加载授权笔记。');
-      const expanded = rows.some(row => row.id === this.resume) ? this.resume : null;
+      let { name, results, page, pages, count } = pageOf(result, requested);
+      // Recheck sharing before reopening a later note after photo preview.
+      while (page < depth && page < pages && !results.some(row => row.id === this.resume)) {
+        const response = Array.isArray(result) ? result : await this.api(this.path + 'page=' + (page + 1));
+        if (session !== this.session) return;
+        const next = pageOf(response, page + 1);
+        if (next.page !== page + 1 || next.count !== count) return this.load();
+        results = results.concat(next.results);
+        page = next.page;
+      }
+      if (!Array.isArray(results)) throw Error('暂时无法加载授权笔记。');
+      // A shorter journal can mean the customer withdrew access to previous notes.
+      if (append && (page !== requested || count < this.data.count)) return this.load();
+      const previous = append ? this.data.rows : [];
+      const ids = new Set(previous.map(row => row.id));
+      const incoming = results.filter(row => !ids.has(row.id));
+      const rows = previous.concat(incoming);
+      const expanded = append ? this.data.expanded : rows.find(row => row.id === this.resume)?.id ?? null;
       this.resume = null;
       const revoked = !count && this.data.count > 0;
-      this.setData({ name, rows, page, pages, count, expanded, revoked, loading: false });
-      if (expanded) this.retry(true);
-      for (const row of rows) {
+      this.setData({ name, rows, page, pages, more: page < pages, count, expanded, revoked, loading: false, loadingMore: false });
+      if (!append && expanded) this.retry(true);
+      for (const row of incoming) {
         if (row.id !== expanded && row.has_photo !== false) this.loadPhoto(row.id);
       }
     } catch (error) {
-      if (session === this.session) this.setData({ loading: false, error: error.message });
+      if (session !== this.session) return;
+      if (append && ![401, 403, 404].includes(error.status)) {
+        this.setData({ loadingMore: false, moreError: error.message || '加载失败' });
+      } else {
+        this.session = null;
+        this.setData({ ...empty(), loading: false, loadingMore: false, more: false, error: error.message });
+      }
     }
-  },
-  flip(event) {
-    const page = this.data.page + Number(event.currentTarget.dataset.step);
-    if (this.data.loading || page < 1 || page > this.data.pages) return;
-    this.setData({ page });
-    wx.pageScrollTo({ scrollTop: 0, duration: 0 });
-    return this.load();
   },
 
   async read(id) {
@@ -83,7 +109,7 @@ Page({
     // Stop if a stale list keeps advertising the same inaccessible note.
     if (session.deniedId === id) {
       this.session = null;
-      this.setData({ ...empty(), error: '授权已变更，暂时无法查看。' });
+      this.setData({ ...empty(), more: false, loadingMore: false, error: '授权已变更，暂时无法查看。' });
       return;
     }
     wx.showToast({ title: '授权已变更，正在刷新', icon: 'none' });

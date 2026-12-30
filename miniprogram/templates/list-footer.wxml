@@ -1,0 +1,6 @@
+<template name="list-footer">
+  <view wx:if="{{loadingMore}}" class="customer-load-footer muted" aria-live="polite">正在加载更多{{unit}}…</view>
+  <view wx:elif="{{moreError}}" class="customer-load-footer text-link" role="button" bindtap="loadMore">加载失败，点击重试</view>
+  <view wx:elif="{{more}}" class="customer-load-footer muted" role="button" bindtap="loadMore">上滑加载更多</view>
+  <view wx:elif="{{shown}}" class="customer-load-footer muted">已显示全部结果</view>
+</template>

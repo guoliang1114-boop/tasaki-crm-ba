@@ -1,1 +1,1 @@
-{ "navigationBarTitleText": "素材库", "enablePullDownRefresh": true }
+{ "navigationBarTitleText": "素材库", "enablePullDownRefresh": true, "onReachBottomDistance": 500}

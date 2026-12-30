@@ -664,10 +664,10 @@ test('已结束礼品默认查看发放记录，按后台状态筛选，消费�
 
 test('SA 礼品姓名无交互，未发放不弹窗，仅凭证内的联系按钮打开企微', async () => {
   const markup = readFileSync(path.join(__dirname, '../miniprogram/pages/gift-tasks/index.wxml'), 'utf8');
-  const customer = markup.split('class="gift-roster-row issue-row"')[1].split('<button')[0];
+  const customer = markup.split(' issue-row">')[1].split('<button')[0];
   assert.match(customer, /{{item.name}}/);
   assert.doesNotMatch(customer, /bindtap|catchtap|role="button"/);
-  assert.match(markup, /class="button primary issue-button"[^>]*bindtap="issue"/);
+  assert.match(markup, /class="button primary [^"]+"[^>]*bindtap="issue"/);
   const { page, wx, signIn, routes, effects } = runtime();
   await signIn();
   let externalId = 'wm_gift_friend';
@@ -737,7 +737,7 @@ test('店长发放名单只按姓名或手机号搜索，客户编号不能单�
     assert.deepEqual(home.data.rows.map(row => row.id), expected);
   }
   const markup = readFileSync(path.join(__dirname, '../miniprogram/pages/gift-tasks/index.wxml'), 'utf8');
-  assert.match(markup, /class="gift-search-input"[^>]*placeholder="姓名或手机号"/);
+  assert.match(markup, /<input [^>]*placeholder="姓名或手机号"[^>]*bindconfirm="search"/);
 });
 
 test('历史按 SA 自选从通知和切换器进入均可代发，跨页筛选去重，失败不改走预留', async () => {
@@ -1188,8 +1188,8 @@ test('礼品任务切换后不保留旧候选，候选分页失败后重试且�
   assert.deepEqual(taskPage.data.rows.map(row => row.id), [12]);
 });
 
-test('礼品任务首页展示任务类型和四条名单，加载更多优先使用已有候选', async () => {
-  const { page, crm } = runtime();
+test('礼品首批不足一屏时上滑追加已有候选，横滑不触发', async () => {
+  const { page, crm, wx } = runtime();
   crm.startDemo();
   const taskPage = await page('gift-tasks');
   const task = {
@@ -1216,7 +1216,20 @@ test('礼品任务首页展示任务类型和四条名单，加载更多优先�
   assert.equal(taskPage.data.filters[0].title, '未发放(8)');
   assert.equal(taskPage.data.rows.length, 4);
   assert.equal(taskPage.data.more, true);
-  await taskPage.nextPage();
+  wx.getWindowInfo = () => ({ windowHeight: 800 });
+  wx.createSelectorQuery = () => ({
+    in() { return this; }, selectViewport() { return this; }, scrollOffset() {},
+    select() { return this; }, boundingClientRect() {},
+    exec(done) { done([{ scrollTop: 0 }, { bottom: 720 }]); },
+  });
+  const swipe = (clientX, clientY) => {
+    taskPage.startListSwipe({ touches: [{ clientX: 100, clientY: 600 }] });
+    taskPage.endListSwipe({ changedTouches: [{ clientX, clientY }] });
+  };
+  swipe(210, 580);
+  assert.equal(taskPage.data.rows.length, 4);
+  swipe(102, 420);
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(taskPage.data.rows.length, 8);
   assert.equal(taskPage.data.more, false);
   assert.equal(calls.length, 3);
@@ -1484,7 +1497,11 @@ test('客户档案展示已有资料，业务标签可增删、取消及失败�
       '/api/customers/42/profile/': {
         summary: { total_spend: 2000, spend_12m: 1000, orders: 2 },
         tags: [ruleTag, crmTag, pearl], purchases: [], services: [],
-        timeline: [{ kind: 'event', at: '2026-12-18', title: '鉴赏会', meta: { status: 'attended' } }],
+        timeline: [
+          { kind: 'follow_up', at: '2026-12-18T16:30:00Z', title: '到店后跟进' },
+          { kind: 'event', at: '2026-12-18', title: '鉴赏会', meta: { status: 'attended' } },
+          { kind: 'event', at: null, title: '历史活动', meta: { status: 'attended' } },
+        ],
       },
       '/api/ba/mini/customers/42/portrait/': { groups: groups(12), source: 'walk_in' },
     };
@@ -1496,7 +1513,9 @@ test('客户档案展示已有资料，业务标签可增删、取消及失败�
   assert.equal(profile.data.customer.bindingLabel, '已绑定');
   assert.equal(profile.data.customer.sourceLabel, '自然到店');
   assert.equal(profile.data.profile.spend12m, '¥1,000');
-  assert.equal(profile.data.profile.timeline[0].title, '鉴赏会 · 已签到');
+  assert.deepEqual(profile.data.profile.timeline.map(row => [row.title, row.date]), [
+    ['到店后跟进', '2026-12-19'], ['鉴赏会 · 已签到', '2026-12-18'], ['历史活动 · 已签到', '—'],
+  ]);
 
   const toggle = (tagIndex, remove = false) => profile.toggleTag({ currentTarget: { dataset: { groupIndex: 0, tagIndex, remove } } });
   await profile.editTags();
@@ -1768,19 +1787,20 @@ test('活动摘要只加载单场首屏，未回执跨页预览，翻页失败�
     if (route === 'campaigns/advisor-events/?event_id=18&customer_id=52') {
       return ok({ ...event, event_id: 18, results: [{ ...guests[51], status: 'confirmed' }] });
     }
-    assert.match(route, /^campaigns\/advisor-events\/\?event_id=18&page=[12]&page_size=(?:50|1)&/);
+    assert.match(route, /^campaigns\/advisor-events\/\?event_id=18&page=[1-6]&page_size=(?:10|1)&/);
     if (route.includes('&page_size=1&')) {
       return ok({ count: route.includes('&status=') ? 0 : 52, results: [] });
     }
-    const next = route.includes('page=2');
+    const pageNumber = Number(new URLSearchParams(route.split('?')[1]).get('page'));
+    const next = pageNumber > 1;
     if (next && failNext) {
       failNext = false;
       return success({ statusCode: 503, data: {} });
     }
-    ok({ count: 52, remaining: 2, has_next: !next, results: next ? guests.slice(50) : guests.slice(0, 50) });
+    ok({ count: 52, remaining: 2, has_next: pageNumber < 6, results: guests.slice((pageNumber - 1) * 10, pageNumber * 10) });
   };
   const p = await page('events');
-  assert.equal(p.data.visible.length, 50);
+  assert.equal(p.data.visible.length, 10);
   assert.equal(p.data.selected.counts.all, 52);
   assert.deepEqual(p.data.tabCounts, { all: 52, invited: 52, confirmed: 0, tentative: 0, declined: 0 });
   assert.ok(hits.every(path => !path.includes('&page_size=1&')));
@@ -1794,7 +1814,8 @@ test('活动摘要只加载单场首屏，未回执跨页预览，翻页失败�
   assert.equal(p.plan.candidates[51].id, 52);
   await p.onReachBottom();
   assert.ok(p.data.rosterError);
-  await p.retryRoster();
+  await p.loadMore();
+  for (let i = 3; i <= 6; i++) await p.onReachBottom();
   assert.equal(p.remoteMatches.length, 52);
   assert.equal(p.data['visible[51]'].id, 52);
   assert.equal(p.data.rosterError, '');
@@ -1901,7 +1922,8 @@ test('通知打开相应页面后按单条标读，预约汇总打开详情', as
   };
   for (const [fields, dest, profile] of [
     [{customer_id: 42, topic:'journey_contact'}, 'contact/index?id=42&channel=phone'],
-    [{customer_id: 42, kind:'booking'}, 'customer/index?id=42&focus=booking'],
+    [{customer_id: 42, kind:'booking'}, 'service-tasks/index'],
+    [{customer_id: 42, kind:'booking', topic:'appointment_cancelled'}, 'service-tasks/index?mode=past'],
     [{customer_id: 42, kind:'booking'}, 'customer/index?id=42', true],
     [{kind:'booking', topic:'appointment_overdue'}, 'notice-detail/index'],
     [{customer_id: 42, topic:'cross_store_purchase'}, 'customer/index?id=42&focus=purchases'],
@@ -1959,25 +1981,18 @@ test('通知跳转失败保留未读，已读预约汇总可再次打开正文',
   assert.equal(readRequests, 1);
 });
 
-test('预约提醒定位客户现有预约，不自动打开代约表单', async () => {
-  const { page, wx } = runtime();
+test('客户档案互动时间线仍显示预约记录', async () => {
+  const { page } = runtime();
   (await page('login')).startDemo();
   const p = await page('customer', { id: '1' });
   const profile = await p.api('customers/1/profile/');
   const original = p.api;
-  const booking = { service: 'care', starts_at: '2026-12-20T06:00:00Z', store: '体验店' };
+  const booking = { starts_at: '2026-12-20T06:00:00Z', store: '体验店', status: 'confirmed' };
   p.api = url => url.endsWith('/profile/') ? {
-    ...profile, appointments: [{ ...booking, id: 1, status: 'confirmed' }, { ...booking, id: 2, status: 'cancelled' }],
+    ...profile, timeline: [{ kind: 'appointment', title: 'care', at: '2026-12-19', meta: booking }],
   } : original(url);
-  let section;
-  wx.nextTick = fn => fn();
-  wx.pageScrollTo = ({ selector }) => { section = selector; };
-  p.onLoad({ id: '1', focus: 'booking' });
   await p.load();
-  assert.equal(section, '#customer-booking');
-  assert.equal(p.data.profile.appointments.length, 1);
-  assert.match(p.data.profile.appointments[0].title, /保养清洁.*14:00.*体验店.*已确认/);
-  assert.ok(!p.data.options);
+  assert.match(p.data.profile.timeline[0].title, /保养清洁.*14:00.*体验店.*已确认/);
 });
 
 test('店长业绩标明本店范围，季度请求沿用原接口', async () => {
@@ -2108,12 +2123,15 @@ test('话术按入口选择，客户档案和跟进草稿切换栏目时不弹�
   wx.enableAlertBeforeUnload = () => assert.fail('跟进草稿无需拦截返回');
   const event = { currentTarget: { dataset: { id: 'account' } } };
   const customer = await page('customer', { id: '1' });
+  const { tabBar } = JSON.parse(readFileSync(path.join(__dirname, '../miniprogram/app.json'), 'utf8'));
+  assert.deepEqual(customer.data.sections.map(({ id, name }) => [`pages/${id}/index`, name]),
+    tabBar.list.map(({ pagePath, text }) => [pagePath, text]));
   customer.switchSection(event);
   assert.equal(routes.pop(), '/pages/account/index');
   customer.startNoteEdit();
   customer.editNote({ detail: { value: '备注草稿' } });
-  customer.switchSection(event);
-  assert.equal(routes.pop(), '/pages/account/index');
+  customer.switchSection({ currentTarget: { dataset: { id: 'gift-tasks' } } });
+  assert.equal(routes.pop(), '/pages/gift-tasks/index');
 
   const scripts = ['活动邀约','等级礼遇','预约确认'].map((scene,id)=>({id,scene,text:scene+'正文'}));
   for (const [index,scene] of ['event','level','booking'].entries()) {
@@ -2180,6 +2198,28 @@ test('客户查找限定姓名和尾号，按页追加并保留搜索词，服�
   await p.onShow();
   assert.deepEqual(p.data.rows.map(row=>row.id),[1,2]);
   assert.equal(p.data.page,2);
+});
+
+test('活动名单输入不查询，点击搜索或键盘确认才提交', async () => {
+  const { page } = runtime();
+  const p = await page('events');
+  const submitted = [];
+  p.setData({ loading: false });
+  p.showEvent = () => submitted.push(p.data.term);
+  p.editSearch({ detail: { value: ' 陈 ' } });
+  assert.deepEqual(submitted, []);
+  assert.equal(p.data.term, '');
+  p.search({ detail: { x: 1 } });
+  p.search({ detail: { value: ' 张 ' } });
+  p.editSearch({ detail: { value: '' } });
+  p.search();
+  assert.deepEqual(submitted, ['陈', '张', '']);
+
+  for (const path of ['events', 'gift-tasks']) {
+    const markup = readFileSync(require('node:path').join(__dirname, '../miniprogram/pages', path, 'index.wxml'), 'utf8');
+    assert.match(markup, /confirm-type="search"[^>]*bindconfirm="search"|bindconfirm="search"[^>]*confirm-type="search"/);
+    assert.match(markup, /class="text-link search-action"[^>]*bindtap="search">搜索</);
+  }
 });
 
 test('客户滚动加载中更换搜索词，旧请求不能覆盖新结果', async () => {
@@ -2500,8 +2540,8 @@ test('体验模式下组合筛选、翻页、尾号选客、预览和模拟发�
   const evt = dataset => ({ currentTarget:{dataset} });
   assert.deepEqual(lib.data.rows.map(r => r.kind), ['product', 'product', 'product']);
   await lib.filter(evt({field:'kind',id:''}));
-  await lib.turn(evt({delta:1}));
-  assert.equal(lib.data.rows[0].id, 5);
+  await lib.onReachBottom();
+  assert.equal(lib.data.rows[4].id, 5);
   await lib.filter(evt({field:'kind',id:'story'}));
   await lib.filter(evt({field:'format',id:'pdf'}));
   assert.equal(lib.data.page,1);
@@ -2740,41 +2780,71 @@ test('任务路径未开放时独立提示，工作台仍显示通知和月业�
   assert.match(home.data.boardError, /尚未开放/);
 });
 
-test('首页显示今日任务明细并定位预约确认，重试和返回时刷新', async () => {
+test('首页跨日期显示前三条和总数，预约进入全部待办，重试后显示空态', async () => {
   const paths = [];
   let response;
+  let fallbackResponse;
   const { page } = await taskRuntime(path => {
     if (!path.startsWith('tasks/')) {
       if (path === 'ba/mini/performance/?period=month') return monthlyFigures;
       return { user: { role: 'advisor' } };
     }
     paths.push(path);
-    return response;
+    return fallbackResponse && new URLSearchParams(path.split('?')[1]).get('status') === 'overdue' ? fallbackResponse : response;
   });
-  const due_at = '2026-12-25T09:00:00Z';
+  const due_at = '2099-12-25T09:00:00Z';
   const confirmation = { key: 'confirm:9:11:confirm', kind: 'confirm', status: 'pending', due_at,
     action: '确认到店安排', title: '周女士', target: { appointment_id: 9, slot_id: 11, customer_id: 7 },
     progress: { actionable: true } };
-  response = { ...taskResponse([confirmation]), date: '2026-12-25' };
+  const gift = { key: 'give:2', kind: 'give', status: 'pending', due_at: '2099-12-26T09:00:00Z',
+    action: '礼品派发', title: '圣诞礼赠', progress: { delivered: 6, quantity: 10 } };
+  const outreach = { key: 'contact:2', kind: 'contact', status: 'pending', due_at: '2099-12-27T09:00:00Z' };
+  response = { ...taskResponse([confirmation, gift, outreach]), count: 3,
+    summary: { total: 12, completed: 0, pending: 3, overdue: 9, failed: 0 } };
   const home = await page('workbench');
   const homeQuery = new URLSearchParams(paths[0].split('?')[1]);
-  assert.equal(homeQuery.get('unfinished'), '1');
-  assert.equal(homeQuery.get('scope'), 'day');
+  assert.equal(homeQuery.get('scope'), 'open');
   assert.equal(homeQuery.get('page_size'), '3');
-  assert.match(home.data.todayTasks[0].meta, /周女士 · 17:00/);
+  assert.equal(homeQuery.get('status'), 'pending');
+  assert.deepEqual(home.data.todayTasks.map(row => row.key), [confirmation.key, gift.key, outreach.key]);
+  assert.match(home.data.todayTasks[0].meta, /周女士 · 2099-12-25 17:00/);
+  assert.match(home.data.todayTasks[1].meta, /圣诞礼赠 · 已发 6\/10/);
+  assert.equal(home.data.taskCount, 12);
   const query = Object.fromEntries(new URLSearchParams(home.data.todayTasks[0].url.split('?')[1]));
   const task = await page('tasks', { ...query, task_key: encodeURIComponent(query.task_key) });
   assert.equal(task.data.rows[0].canConfirm, true);
-  assert.equal(new URLSearchParams(paths[1].split('?')[1]).get('task_key'), confirmation.key);
+  assert.equal(task.data.taskKey, confirmation.key);
+  assert.equal(task.data.status, 'pending');
+  assert.equal(new URLSearchParams(paths[1].split('?')[1]).get('scope'), 'open');
   response = { statusCode: 500, body: { detail: '暂不可用' } };
   await home.onShow();
   assert.ok(home.data.boardError);
   assert.deepEqual(home.data.todayTasks, []);
-  response = { ...taskResponse([]), summary: { ...taskSummary, total: 1, pending: 0 } };
+  const overdueSummary = { total: 4, pending: 0, completed: 0, overdue: 4, failed: 0 };
+  const overdue = [21, 22, 23].map(day => ({
+    key: 'contact:' + day, kind: 'contact', status: 'overdue', due_at: '2026-12-' + day + 'T09:00:00Z',
+  }));
+  response = { ...taskResponse([]), summary: overdueSummary };
+  fallbackResponse = { ...taskResponse(overdue), summary: overdueSummary, count: 4 };
   await home.loadBoard();
   assert.equal(home.data.boardError, '');
-  assert.equal(home.data.summary.completed, 1);
-  assert.equal(home.data.remainingTodayTasks, 0);
+  assert.equal(home.data.taskCount, 4);
+  assert.deepEqual(home.data.todayTasks.map(row => row.key), overdue.map(row => row.key));
+  assert.ok(home.data.todayTasks.every(row => row.state === '已超期' && row.url.includes('status=overdue')));
+  assert.deepEqual(paths.slice(-2), ['tasks/?scope=open&page_size=3&status=pending', 'tasks/?scope=open&page_size=3&status=overdue']);
+
+  response = { ...taskResponse([confirmation]), summary: { ...overdueSummary, total: 5, pending: 1 } };
+  await home.loadBoard();
+  assert.deepEqual(home.data.todayTasks.map(row => row.key), [confirmation.key, overdue[0].key, overdue[1].key]);
+  assert.deepEqual(home.data.todayTasks.map(row => row.state), ['待办', '已超期', '已超期']);
+  assert.equal(home.data.taskCount, 5);
+  assert.equal(paths.at(-1), 'tasks/?scope=open&page_size=2&status=overdue');
+  const overdueQuery = Object.fromEntries(new URLSearchParams(home.data.todayTasks[1].url.split('?')[1]));
+  const overduePage = await page('tasks', overdueQuery);
+  assert.equal(overduePage.data.status, 'overdue');
+  response = { ...taskResponse([]), summary: { ...taskSummary, total: 0, pending: 0, completed: 0 } };
+  await home.loadBoard();
+  assert.equal(home.data.taskCount, 0);
 });
 
 test('SA 电话待办保留轮次，跟进携带任务与下次约定，普通跟进不复用这些字段', async () => {
@@ -2846,22 +2916,59 @@ test('店长按人员筛选，团队电话任务不可代办，无归属预约�
   assert.doesNotMatch(calls.at(-1).path, /date=/);
 });
 
+test('店长全部待办使用全店总数和服务端分页', async () => {
+  const paths = [];
+  const { page } = await taskRuntime(path => {
+    if (path === 'ba/mini/auth/session/') return { user: { role: 'manager' } };
+    paths.push(path);
+    const second = new URLSearchParams(path.split('?')[1]).get('page') === '2';
+    const staff = second ? 8 : 7;
+    const row = { key: 'contact:' + staff, kind: 'contact', status: 'pending', staff_id: staff };
+    return { ...taskResponse([row]), count: 21, summary: { total: 21, completed: 0, pending: 21 },
+      groups: [{ staff_id: 7, name: 'SA 7' }, { staff_id: 8, name: 'SA 8' }] };
+  });
+  const tasks = await page('tasks', { scope: 'open' });
+  assert.equal(tasks.data.count, 21);
+  assert.equal(tasks.data.summary.total, 21);
+  assert.equal(tasks.data.more, true);
+  assert.equal(tasks.data.rows[0].owner, 'SA 7');
+  await tasks.onReachBottom();
+  assert.deepEqual(tasks.data.rows.map(row => row.owner), ['SA 7', 'SA 8']);
+  assert.ok(paths.every(path => path.includes('page_size=10')));
+  assert.equal(tasks.data.more, false);
+  assert.deepEqual(paths.map(path => new URLSearchParams(path.split('?')[1]).get('page')), ['1', '2']);
+  assert.ok(paths.every(path => !path.includes('staff_id=') && path.includes('scope=open')));
+});
+
 test('预约办理按后端允许的操作提交，保养留店和未到店分别回写', async () => {
   const writes = [];
+  const bookings = [5, 6].map(id => ({ id, status: 'confirmed', service: 'repair', customer: { name: '陈' } }));
   const { page } = await taskRuntime((path, method, data) => {
-    if (method === 'POST') { writes.push([path, data]); return { id: 1 }; }
-    return { appointments: [{ id: 5, service: 'repair', customer: { name: '陈' }, can_complete: true, can_no_show: true },
-      { id: 6, can_no_show: false, customer: { name: '王' } }] };
+    if (method === 'POST') {
+      writes.push([path, data]);
+      const row = bookings.find(item => item.id === Number(path.split('/')[3]));
+      row.status = path.endsWith('/complete/') ? 'completed' : 'no_show';
+      return row;
+    }
+    const when = new URLSearchParams(path.split('?')[1]).get('when');
+    return { appointments: bookings.filter(row => (row.status === 'confirmed') === (when !== 'past'))
+      .map(row => ({ ...row, can_complete: row.status !== 'completed', can_no_show: row.id === 5 && row.status === 'confirmed' })) };
   });
   const p = await page('service-tasks', { mode: 'due' });
   p.edit(tapData({ id: 6, action: 'no-show' }));
   await p.submit(submitForm({}));
-  p.edit(tapData({ id: 5, action: 'complete' }));
+  p.edit(tapData({ id: 6, action: 'complete' }));
   await p.submit(submitForm({ leave: true, item: '戒指' }));
+  assert.deepEqual(p.data.rows.map(row => row.id), [5]);
+  await p.filter(tapData({ mode: 'upcoming' }));
+  assert.deepEqual(p.data.rows.map(row => row.id), [5]);
   p.edit(tapData({ id: 5, action: 'no-show' }));
   await p.submit(submitForm({}));
+  await p.filter(tapData({ mode: 'past' }));
+  assert.deepEqual(p.data.rows.map(row => [row.id, row.label]), [[5, '未到店'], [6, '已完成']]);
+  assert.equal(p.data.rows.find(row => row.id === 6).can_complete, false);
   assert.deepEqual(writes, [
-    ['ba/mini/appointments/5/complete/', { item_name: '戒指', finished: false }],
+    ['ba/mini/appointments/6/complete/', { item_name: '戒指', finished: false }],
     ['ba/mini/appointments/5/no-show/', {}],
   ]);
 });
@@ -3052,12 +3159,13 @@ test('任务中心按职责切换，清除人员与类型，店长代办联系�
     return taskResponse(q.get('role') === 'manager' ? [
       { kind: 'review', progress: { from_tier: 'vic', to_tier: 'core', spend: '68000.00', decision: 'pending' },
         target: { review_id: 4 } },
-    ] : [{ kind: 'contact', staff_id: 7, target: { customer_id: 9 }, progress: { last_contact: '2026-12-01T02:00:00Z' } }]);
+    ] : [{ kind: 'contact', staff_id: 7, target: { customer_id: 9 },
+      progress: { last_contact: '2026-12-01T02:00:00Z', reason: '分级服务到期' } }]);
   });
   const p = await page('tasks', { role: 'advisor', kind: 'contact' });
   assert.equal(p.data.rows[0].url, '/pages/contact/index?id=9&mode=record');
   assert.ok(p.data.rows[0].canChat);
-  assert.match(p.data.rows[0].detail, /2026-12-01 10:00/);
+  assert.equal(p.data.rows[0].detail, '');
   assert.ok(!p.keys.includes('review'));
   await p.change(tapData({ filter: 'staff', value: 7 }));
   await p.change(tapData({ filter: 'role', value: 'manager' }));
@@ -3098,7 +3206,7 @@ test('复核失败保留理由和筛选，重试成功后回到仍有记录的�
     return { ...taskResponse(rows), count: writes === 2 ? 20 : 21 };
   });
   const p = await page('tasks', { role: 'manager', scope: 'open' });
-  await p.change(tapData({ filter: 'page', value: 1 }));
+  await p.onReachBottom();
   p.edit(tapData({ key: 'review:22' }));
   p.note(submitForm('客户已预约'));
   await p.change(tapData({ filter: 'role', value: 'advisor' }));
@@ -3140,4 +3248,65 @@ test('V6 提醒复核变化保留其余勾选，超时重查使用同一请求�
   await p.submit();
   assert.deepEqual(requests[2], requests[1]);
   assert.match(env.routes.pop(), /broadcast-task.*ids=61/);
+});
+
+test('通知触底防重、失败原页重试，筛选切换丢弃迟到响应', async () => {
+  const { page } = await taskRuntime(() => ({ notices: [{ id: 1 }], has_more: true, page: 1 }));
+  const inbox = await page('notices');
+  const calls = [];
+  let finish;
+  inbox.api = async path => {
+    calls.push(path);
+    if (path.includes('kind=')) return { notices: [{ id: 8 }], page: 1, has_more: false };
+    if (calls.length === 1) throw Error('中断');
+    if (calls.length === 2) return { notices: [{ id: 1 }, { id: 2 }], page: 2, has_more: true };
+    return new Promise(resolve => { finish = resolve; });
+  };
+  await Promise.all([inbox.onReachBottom(), inbox.onReachBottom()]);
+  assert.equal(inbox.data.moreError, '中断');
+  await inbox.onReachBottom();
+  assert.equal(calls.length, 1);
+  await inbox.loadMore();
+  assert.deepEqual(calls, ['ba/mini/notices/?page=2', 'ba/mini/notices/?page=2']);
+  assert.deepEqual(inbox.data.result.notices.map(row => row.id), [1, 2]);
+  const pending = inbox.onReachBottom();
+  await inbox.pick(tapData({ i: 1 }));
+  finish({ notices: [{ id: 3 }], page: 3, has_more: false });
+  await pending;
+  assert.deepEqual(inbox.data.result.notices.map(row => row.id), [8]);
+  assert.equal(inbox.data.loadingMore, false);
+});
+
+test('现场登记名单按十条请求，续载保留关联主客和未提交表单', async () => {
+  const calls = [];
+  const { page } = await taskRuntime(path => {
+    calls.push(path);
+    const number = calls.length;
+    return { results: [{ id: number, name: '来宾' + number }], can_walk_in: true, next: number === 1 };
+  });
+  const lead = await page('event-assistance', { eventId: '8', mode: 'lead-walk' });
+  lead.selectLeadPerson(tapData({ id: 1 }));
+  lead.setData({ leadReason: '补登记' });
+  await lead.loadLeadMore();
+  await lead.loadLeadMore();
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every(path => path.includes('page_size=10')));
+  assert.deepEqual(lead.data.leadRows.map(row => row.id), [1, 2]);
+  assert.equal(lead.data.leadHost.id, 1);
+  assert.equal(lead.data.leadReason, '补登记');
+});
+
+test('预约列表按固定批次追加，查看客户返回保留记录和页码', async () => {
+  const calls = [];
+  const { page } = await taskRuntime(path => {
+    calls.push(path);
+    return { appointments: [{ id: calls.length, status: 'confirmed' }], has_more: calls.length === 1 };
+  });
+  const list = await page('service-tasks');
+  await list.onReachBottom();
+  list.markCustomerOpened();
+  await list.onShow();
+  assert.deepEqual(list.data.rows.map(row => row.id), [1, 2]);
+  assert.equal(list.data.page, 2);
+  assert.deepEqual(calls, ['ba/mini/appointments/?when=upcoming&page=1', 'ba/mini/appointments/?when=upcoming&page=2']);
 });

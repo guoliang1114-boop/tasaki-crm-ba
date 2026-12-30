@@ -4,3 +4,5 @@
 .account-metrics .metric { font-size: 36rpx; }
 .store-value { max-width: 75%; text-align: right; }
 .logout-button { width: 100%; }
+.test-logout-row { display: flex; justify-content: flex-end; }
+.test-logout { width: 112rpx; height: 80rpx; opacity: 0; }

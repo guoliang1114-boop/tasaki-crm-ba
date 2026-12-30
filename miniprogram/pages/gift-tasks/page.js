@@ -1,3 +1,4 @@
+const { shortList } = require('../../lib/paging');
 const { base, card, lifecycle, givingStatus, givingTitle, givingSheet, canPick, reservable } = require('../../lib/gift-tasks');
 const { deliverable, operators, corrections } = require('../../lib/gift-manager');
 const { customerRow, eventDate } = require('../../lib/presentation');
@@ -101,6 +102,7 @@ function summary(task) {
 }
 
 module.exports = {
+  ...shortList,
   ...lifecycle,
   openGivingContact: givingSheet.openGivingContact,
   ignoreSheetTouch: givingSheet.ignoreSheetTouch,
@@ -126,6 +128,10 @@ module.exports = {
       this.visible = pageSize;
     }
     return lifecycle.onShow.call(this);
+  },
+  onPullDownRefresh() {
+    if (!this.data.busy && !this.data.contact && !this.data.giftSheet) this.visible = pageSize;
+    return lifecycle.onPullDownRefresh.call(this);
   },
   async load() {
     const { tasks } = await this.api(base);
@@ -368,6 +374,13 @@ module.exports = {
       this.setData({ filter });
       await this.fillRoster();
     });
+  },
+  onReachBottom() {
+    if (!this.data.visibleCandidateError) return this.loadMore();
+  },
+  loadMore() {
+    const { detailReady, more, contact, giftSheet, busy } = this.data;
+    if (detailReady && more && !busy && !contact && !giftSheet) return this.nextPage();
   },
   nextPage() {
     return this.run(async () => {

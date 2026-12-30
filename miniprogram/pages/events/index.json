@@ -1,1 +1,1 @@
-{ "navigationBarTitleText": "活动", "enablePullDownRefresh": true }
+{ "navigationBarTitleText": "活动", "enablePullDownRefresh": true, "onReachBottomDistance": 500}

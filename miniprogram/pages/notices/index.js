@@ -1,3 +1,4 @@
+const { paging, resetPaging, appendRows } = require('../../lib/paging');
 const { openWorkspace } = require('../../lib/crm');
 const { eventDate } = require('../../lib/presentation');
 const { kinds, labels, openNotice, noticeLabel, noticeAction } = require('../../lib/notice-tabs');
@@ -12,6 +13,7 @@ function noticeTime(value) {
 }
 
 Page({
+  ...paging,
   openNotice,
   data: { view: 'notices', tabs: labels, index: 0, page: 1, top: 0, busy: false, error: '' },
 
@@ -45,10 +47,17 @@ Page({
     return this.load();
   },
 
-  flip(event) {
-    if (this.data.busy || this.openingNotice) return;
-    this.setData({ page: this.data.page + Number(event.currentTarget.dataset.step) });
-    return this.load();
+  reloadList() { return this.load(); },
+  canLoadMore() { return !this.openingNotice; },
+  nextBatch() { return this.readNotices(this.data.page + 1); },
+  async readNotices(page) {
+    const { index } = this.data;
+    const result = await this.api('ba/mini/notices/?page=' + page + (index ? '&kind=' + kinds[index] : ''));
+    const incoming = result.notices.map(row => ({
+      ...row, category: noticeLabel(row), date: noticeTime(row.created_at), action: noticeAction(row),
+    }));
+    result.notices = page === 1 ? incoming : appendRows(this.data.result.notices, incoming);
+    return { result, page: result.page || page, more: result.has_more };
   },
 
   retry() { return this.load(); },
@@ -56,7 +65,7 @@ Page({
 
   async load(readAll = false) {
     if (!this.api || this.demoSession || this.data.busy || this.openingNotice) return;
-    const { index, page } = this.data;
+    resetPaging(this);
     this.setData({ busy: true, error: '' });
     try {
       if (readAll) {
@@ -64,11 +73,7 @@ Page({
         const result = this.data.result;
         if (result) this.setData({ result: { ...result, unread, notices: result.notices.map(row => ({ ...row, read: true })) } });
       }
-      const result = await this.api('ba/mini/notices/?page=' + page + (index ? '&kind=' + kinds[index] : ''));
-      result.notices = result.notices.map(row => ({
-        ...row, category: noticeLabel(row), date: noticeTime(row.created_at), action: noticeAction(row),
-      }));
-      this.setData({ result, page: result.page || page });
+      this.setData(await this.readNotices(1));
     } catch (error) {
       this.setData({ error: error.message });
     } finally {

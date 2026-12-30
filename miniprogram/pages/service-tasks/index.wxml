@@ -1,4 +1,5 @@
-<view class="page">
+<import src="../../templates/list-footer.wxml"/>
+<view bindtouchstart="startListSwipe" bindtouchend="endListSwipe" class="page">
   <view class="panel" wx:if="{{mode !== 'review'}}">
     <view class="choices">
       <button size="mini" wx:for="{{modes}}" wx:key="key" class="tab {{item.key === mode ? 'active' : ''}}" data-mode="{{item.key}}" bindtap="filter">{{item.label}}</button>
@@ -9,9 +10,9 @@
   <view wx:if="{{message}}" class="feedback">{{message}}</view>
   <view wx:if="{{error && !editing}}" class="feedback error" bindtap="onShow">{{error}} 点此重试</view>
   <view wx:if="{{busy && !editing}}" class="feedback neutral">正在更新…</view>
-  <view wx:elif="{{!error && !hasRows}}" class="feedback neutral">{{more ? '当前页没有匹配记录，请查看下一页。' : '暂无匹配记录。'}}</view>
+  <view wx:elif="{{!error && !hasRows && !more}}" class="feedback neutral">暂无匹配记录。</view>
   <view wx:for="{{rows}}" wx:key="id" class="panel">
-    <navigator class="section-head" url="/pages/customer/index?id={{item.customer.id}}">
+    <navigator class="section-head" bindtap="markCustomerOpened" url="/pages/customer/index?id={{item.customer.id}}">
       <text class="heading">{{item.customer.name}}</text><text class="text-link">客户档案 ›</text>
     </navigator>
     <block wx:if="{{mode === 'review'}}">
@@ -20,10 +21,9 @@
       <button wx:if="{{!editing}}" class="button field" bindtap="edit" data-action="keep" data-id="{{item.id}}">保留原等级</button>
     </block>
     <block wx:else>
-      <view>{{item.service_name}} · {{item.label}} · #{{item.id}}</view>
+      <view>{{item.service_name}} · {{item.label}}</view>
       <view class="muted">{{item.date}} · {{item.store}}</view>
       <view wx:if="{{item.note}}">{{item.note}}</view>
-      <navigator wx:if="{{item.status === 'confirmed' && mode === 'upcoming' && !item.can_no_show}}" class="text-link field" url="/pages/tasks/index?scope=open&kind={{item.customer.advisor ? 'confirm' : 'unowned'}}&appointment={{item.id}}">查看本次预约确认任务 ›</navigator>
       <view wx:if="{{!editing}}" class="actions">
         <button wx:if="{{item.can_complete}}" class="button primary" bindtap="edit" data-action="complete" data-id="{{item.id}}">已到店</button>
         <button wx:if="{{item.can_no_show}}" class="button" bindtap="edit" data-action="no-show" data-id="{{item.id}}">未到店</button>
@@ -42,10 +42,6 @@
       </view>
     </form>
   </view>
-  <view class="pager" wx:if="{{!editing && (more || page > 1)}}">
-    <button size="mini" class="button compact pager-button" data-step="-1" disabled="{{busy || page === 1}}" bindtap="filter">上一页</button>
-    <text class="pager-number">第 {{page}} 页</text>
-    <button size="mini" class="button compact pager-button" data-step="1" disabled="{{busy || !more}}" bindtap="filter">下一页</button>
-  </view>
+  <template is="list-footer" wx:if="{{!editing && !busy}}" data="{{more, loadingMore, moreError, shown: rows.length}}"/>
 </view>
 <view wx:if="{{ssoLocked}}" class="sso-shield">正在验证企业微信身份…</view>

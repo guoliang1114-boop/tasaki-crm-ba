@@ -1,4 +1,5 @@
-<view wx:if="{{demo}}" class="demo-banner">体验活动 · 使用示例来宾签到，无需扫码</view>
+<import src="../../templates/list-footer.wxml"/>
+<view wx:if="{{demo}}" class="demo-banner">体验活动 · 使用示例客户签到，无需扫码</view>
 <view wx:if="{{selected}}" class="event-hero">
   <view class="event-condition">
     <picker class="event-picker" range="{{activityChoices}}" value="{{index}}" disabled="{{scanning || loading}}" bindchange="selectEvent">
@@ -37,10 +38,10 @@
         <button class="muted log text-link" bindtap="openEventLog" disabled="{{scanning || loading}}">操作日志　›</button>
       </view>
       <view class="muted" wx:if="{{selected.canCancel && selected.cutoff}}">回执截止　{{selected.cutoff}}</view>
-      <view class="search-field">
+      <view class="search-field roster-search">
         <view class="search-icon" aria-hidden="true"></view>
-        <input class="search-input" placeholder="搜索客户姓名" value="{{term}}" disabled="{{scanning || loading}}" bindinput="search" maxlength="120" confirm-type="search"/>
-        <button wx:if="{{term}}" class="muted" aria-label="清空搜索" bindtap="clearSearch">清空</button>
+        <input class="search-input" placeholder="搜索客户姓名" value="{{searchDraft}}" disabled="{{scanning || loading}}" bindinput="editSearch" bindconfirm="search" maxlength="120" confirm-type="search"/>
+        <button class="text-link search-action" disabled="{{scanning || loading}}" bindtap="search">搜索</button>
       </view>
       <view wx:if="{{selected.managedRoster}}" class="choices">
         <button size="mini" class="tab {{rosterKind!=='walk_in'?'active':''}}" data-kind="registration" bindtap="changeRosterKind">报名名单</button>
@@ -67,7 +68,7 @@
           <text>{{taskText}}</text><text class="text-link">查看任务 ›</text>
         </view>
       </view>
-      <view wx:if="{{rosterError}}" class="feedback error" bindtap="retryRoster">{{rosterError}} 点此重试</view>
+      <view wx:if="{{rosterError && !visible.length}}" class="feedback error" bindtap="retryRoster">{{rosterError}} 点此重试</view>
       <view wx:elif="{{rosterLoading && !visible.length}}" class="muted event-empty">正在加载名单…</view>
       <view wx:elif="{{!total}}" class="muted event-empty">{{term ? '未找到匹配的客户' : '当前状态暂无客户'}}</view>
       <view class="row guest-row" wx:for="{{visible}}" wx:key="id" role="button" data-id="{{item.id}}" bindtap="openGuest">
@@ -79,8 +80,8 @@
         <button wx:if="{{item.quick}}" size="mini" class="button compact" data-id="{{item.id}}" data-quick="{{item.quick}}" catchtap="openGuest" disabled="{{scanning || loading}}">{{item.quick === 'register' ? '代客报名' : '代客签到'}}</button>
         <text class="text-link guest-entry-arrow" wx:else aria-hidden="true">›</text>
       </view>
+      <template is="list-footer" wx:if="{{visible.length}}" data="{{more: rosterMore, loadingMore: rosterLoading, moreError: rosterError, shown: visible.length}}"/>
     </view>
-    <view class="muted total" bindtap="onReachBottom">共 {{total}} 位来宾{{visible.length < total ? '　加载更多' : ''}}</view>
   </block>
 </view>
 <view wx:if="{{operations === 'lookup' || operations === 'rate'}}" class="dialog-cover event-operations-cover" role="dialog">
@@ -105,7 +106,7 @@
 
 <view wx:if="{{attendanceDraft}}" class="dialog-cover event-operations-cover">
   <view class="event-operations-backdrop" bindtap="closeAttendance"/>
-  <view class="panel event-operations-sheet">
+  <view class="panel prompt event-operations-sheet">
     <view class="heading">确认签到</view>
     <view class="field">已签到 {{attendanceDraft.attended}} / {{attendanceDraft.expected}} 人</view>
     <picker wx:if="{{attendanceDraft.mode==='anonymous' && attendanceDraft.reserved}}" class="field" range="{{attendanceDraft.choices}}" value="{{attendanceDraft.index}}" bindchange="chooseAttendanceCount" disabled="{{scanning}}"><view class="picker form-picker">累计到场携伴 {{attendanceDraft.choices[attendanceDraft.index]}} 位 ▾</view></picker>

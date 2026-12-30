@@ -1,3 +1,4 @@
+<import src="../../templates/list-footer.wxml"/>
 <view class="page">
   <view class="panel" wx:if="{{name}}">
     <view class="heading">{{name}}</view>
@@ -20,6 +21,7 @@
         <view class="muted row-meta">操作人 · {{item.operator}}</view>
       </view>
     </view>
+    <template is="list-footer" data="{{more, loadingMore, moreError, shown: rows.length}}"/>
   </view>
 </view>
 <view wx:if="{{ssoLocked}}" class="sso-shield">正在验证企业微信身份…</view>

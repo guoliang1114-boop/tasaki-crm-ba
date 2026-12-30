@@ -1,6 +1,6 @@
+@import "../../styles/list-footer.wxss";
 @import "../../styles/section-tabs.wxss";
 @import "../../styles/review-controls.wxss";
-@import "../../styles/pager.wxss";
 .note { border-bottom: 2rpx solid var(--line); }
 .note:last-child, .note .row { border-bottom: 0; }
 .thumb { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 128rpx; height: 128rpx; background: #f5f5f5; }

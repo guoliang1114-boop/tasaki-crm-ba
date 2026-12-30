@@ -1,3 +1,4 @@
+const { paging, resetPaging, appendRows, shortList } = require('../../lib/paging');
 const { openCustomerConversation } = require('../../lib/wecom');
 const { openWorkspace } = require('../../lib/crm');
 const { recordId } = require('../../lib/presentation');
@@ -5,6 +6,8 @@ const { board, taskRow, kinds, statuses, managerKinds } = require('../../lib/tas
 const confirmations = { confirmed: '确认到店', unreachable: '未接通', change_requested: '申请改期' };
 
 Page({
+  ...paging,
+  ...shortList,
   openCustomerConversation,
   data: {
     role: '', roles: [{ key: '', label: '全部任务' }, { key: 'manager', label: '店长任务' }, { key: 'advisor', label: 'SA 任务' }],
@@ -15,28 +18,35 @@ Page({
   onLoad(query) {
     const day = /^\d{4}-\d{2}-\d{2}$/.test(query.date) ? query.date : '';
     this.requestedDate = day;
+    this.entryScope = query.scope === 'open' ? 'open' : 'day';
     let taskKey = query.task_key || '';
     try { taskKey = decodeURIComponent(taskKey); } catch { taskKey = ''; }
     this.setData({
-      scope: query.scope === 'open' ? 'open' : 'day',
+      scope: this.entryScope,
+      status: query.scope === 'open' && taskKey && ['pending', 'overdue', 'failed'].includes(query.status) ? query.status : '',
       kind: Object.keys(kinds).includes(query.kind) ? query.kind : '',
       taskKey,
       role: ['advisor', 'manager'].includes(query.role) ? query.role : '', appointment: recordId(query.appointment),
     });
   },
+  markTaskOpened() { this.returnPage = this.data.page; },
   async onShow() {
     if (!openWorkspace(this) || this.demoSession || this.data.editing || this.data.busy) return;
+    resetPaging(this);
     this.setData({ busy: true });
     try {
       const { user } = await this.api('ba/mini/auth/session/');
       const manager = user.role === 'manager';
+      wx.setNavigationBarTitle?.({ title: manager ? (this.entryScope === 'open' ? '全部待办' : '任务中心') : '我的待办' });
       this.manager = manager;
       const role = manager ? this.data.role : '';
       const staff = manager && role !== 'manager' ? this.data.staff || 0 : 0;
       this.setKinds(role, staff);
       this.setData({ manager, role, staff,
         kind: this.keys.includes(this.data.kind) ? this.data.kind : '' });
-      await this.load();
+      const depth = this.returnPage || 1;
+      this.returnPage = null;
+      await this.load(depth);
     } catch (e) { this.setData({ error: e.message, rows: [], hasRows: false, groups: [], summary: null, busy: false }); }
   },
   onPullDownRefresh() { return this.onShow().finally(() => wx.stopPullDownRefresh()); },
@@ -45,25 +55,39 @@ Page({
     this.keys = ['', ...Object.keys(kinds).filter(k => !scope || managerKinds.includes(k) === (scope === 'manager'))];
     this.setData({ labels: this.keys.map(k => kinds[k] || '全部类型') });
   },
-  async load() {
-    const { scope, status, kind, page, role, staff, manager, appointment, taskKey } = this.data;
-    this.setData({ busy: true, error: '', editing: '', rows: [], hasRows: false, groups: [], summary: null, more: false, kindIndex: this.keys.indexOf(kind) });
+  reloadList() { return this.load(); },
+  nextBatch() { return this.readTasks(this.data.page + 1); },
+  async readTasks(page, previous = this.data.rows) {
+    const { scope, status, kind, role, staff, manager, appointment, taskKey } = this.data;
+    const result = await board(this.api, { scope, status, kind, page, page_size: 10,
+      date: scope === 'day' && this.requestedDate, task_key: scope === 'day' && taskKey,
+      role, staff_id: staff, appointment_id: appointment });
+    const groups = result.groups || [];
+    const people = Object.fromEntries(groups.map(group => [group.staff_id, group.name]));
+    const incoming = result.results.filter(row => !appointment || row.target?.appointment_id === appointment)
+      .map(row => taskRow(row, manager, people));
+    const rows = page === 1 ? incoming : appendRows(previous, incoming, 'key');
+    return { rows, page, hasRows: rows.length > 0, summary: result.summary, groups, count: result.count,
+      date: result.date || '', more: page * result.page_size < result.count, mini: result.mini };
+  },
+  async load(depth = 1) {
+    resetPaging(this);
+    this.setData({ busy: true, error: '', editing: '',
+      ...(depth === 1 && { rows: [], hasRows: false, groups: [], summary: null }),
+      kindIndex: this.keys.indexOf(this.data.kind) });
     try {
-      const result = await board(this.api, { scope, status, kind, page, page_size: 20,
-        date: scope === 'day' && this.requestedDate, task_key: taskKey, role, staff_id: staff, appointment_id: appointment });
-      this.mini = result.mini;
-      if (page > 1 && result.count <= (page - 1) * result.page_size) {
-        this.setData({ page: Math.max(1, Math.ceil(result.count / result.page_size)) });
-        return await this.load();
+      let result = await this.readTasks(1);
+      // Returning from a task can change its status and move later rows forward.
+      while (result.more && result.page < depth) {
+        result = await this.readTasks(result.page + 1, result.rows);
       }
-      const groups = result.groups || [];
-      const people = {};
-      for (const group of groups) people[group.staff_id] = group.name;
-      const rows = result.results.filter(row => !appointment || row.target?.appointment_id === appointment)
-        .map(row => taskRow(row, manager, people));
-      this.setData({ rows, hasRows: rows.length > 0, summary: result.summary, groups, count: result.count,
-        date: result.date || '', more: page * result.page_size < result.count });
-    } catch (e) { this.setData({ error: e.message }); }
+      this.mini = result.mini;
+      this.setData(result, () => {
+        const { scope, taskKey, rows } = this.data;
+        const index = scope === 'open' && taskKey ? rows.findIndex(row => row.key === taskKey) : -1;
+        if (index >= 0) wx.pageScrollTo?.({ selector: '#task-row-' + index, duration: 0 });
+      });
+    } catch (e) { this.setData({ error: e.message, rows: [], hasRows: false, groups: [], summary: null }); }
     finally { this.setData({ busy: false }); }
   },
   change(event) {
@@ -74,13 +98,10 @@ Page({
       this.requestedDate = '';
       Object.assign(next, { scope: value, status: '', date: '' });
     }
-    if (filter !== 'page') {
-      next.appointment = null;
-      next.taskKey = '';
-    }
+    next.appointment = null;
+    next.taskKey = '';
     if (filter === 'status') next.status = this.data.status === value ? '' : value;
     if (filter === 'kind') next.kind = this.keys[event.detail.value];
-    if (filter === 'page') next.page = Math.max(1, this.data.page + Number(value));
     if (filter === 'staff') Object.assign(next, { staff: recordId(value) || 0, kind: '' });
     if (filter === 'role') Object.assign(next, { role: value || '', staff: 0, kind: '' });
     if (filter === 'staff' || filter === 'role') this.setKinds(next.role ?? this.data.role, next.staff);

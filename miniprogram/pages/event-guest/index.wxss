@@ -1,7 +1,9 @@
 @import "../../styles/review-controls.wxss";
 
-.guest-links { display: flex; align-items: center; gap: 20rpx; }
-.guest-profile, .guest-contact { display: flex; align-items: center; min-height: 56rpx; line-height: 1.5; }
-button.guest-contact { width: auto; margin-left: auto; font-weight: 400; }
+.section-head.guest-head { align-items: flex-start; margin-bottom: 0; }
+.guest-head .title { min-width: 0; padding-top: 5rpx; }
+.guest-head .badge { margin-left: 12rpx; }
+.guest-profile { display: flex; align-items: center; width: fit-content; min-height: 56rpx; }
+button.button.guest-contact { border-color: #bbb; font-weight: 400; }
 button.guest-contact[disabled] { opacity: .5; }
 .activity-summary { padding: 18rpx 22rpx; background: #f5f5f5; }

@@ -1,3 +1,4 @@
+const { shortList } = require('../../lib/paging');
 const { openWorkspace } = require('../../lib/crm');
 const { base } = require('../../lib/gift-tasks');
 const { eventDate, recordId } = require('../../lib/presentation');
@@ -7,6 +8,7 @@ const { deliverable, operators, corrections } = require('../../lib/gift-manager'
 const pageSize = 4;
 
 Page({
+  ...shortList,
   data: { labels, corrections, busy: false, tab: '', rows: [], page: 1, editing: '', error: '', message: '' },
   onLoad(query) {
     const id = recordId(query.id);
@@ -26,7 +28,7 @@ Page({
   onPullDownRefresh() { return this.onShow().finally(() => wx.stopPullDownRefresh()); },
   async load() {
     if (!this.path) return this.setData({ error: '礼品任务编号无效。' });
-    this.setData({ busy: true, error: '', options: null, task: null, rows: [], page: 1 });
+    this.setData({ busy: true, error: '', options: null, task: null, rows: [], page: 1, more: false });
     try {
       const task = await this.api(this.path);
       if (task.unshared == null) throw new Error('仅店长可管理本店赠礼。');
@@ -87,9 +89,13 @@ Page({
   closeOptions() { this.setData({ options: null }); },
   render(page) {
     const entries = this.entries;
-    this.setData({ page, rows: entries.slice((page - 1) * pageSize, page * pageSize), more: page * pageSize < entries.length });
+    this.setData({ page, rows: entries.slice(0, page * pageSize), more: page * pageSize < entries.length });
   },
-  turn(e) { this.render(Math.max(1, this.data.page + Number(e.currentTarget.dataset.step))); },
+  onReachBottom() { this.loadMore(); },
+  loadMore() {
+    const { busy, editing, options, more, page } = this.data;
+    if (more && !busy && !editing && !options) this.render(page + 1);
+  },
   cancelEdit() {
     if (this.data.busy) return;
     const options = this.data.tab === 'sent' ? this.data.selected : null;

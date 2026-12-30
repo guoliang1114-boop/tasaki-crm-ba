@@ -1,8 +1,8 @@
+@import "../../styles/list-footer.wxss";
 @import "../../styles/review-controls.wxss";
 .selection { display: flex; gap: 24rpx; align-items: center; justify-content: space-between; }
 .selection .button { width: 62%; }
 .dialog-cover { align-items: flex-end; padding: 0; }
 .dialog-cover .prompt { border-radius: 32rpx 32rpx 0 0; padding-bottom: calc(32rpx + env(safe-area-inset-bottom)); }
 .section-head button { width: 60rpx; font-size: 40rpx; line-height: 1.2; }
-.more { text-align: center; padding: 16rpx; }
 checkbox { pointer-events: none; }

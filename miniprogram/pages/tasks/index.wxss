@@ -1,4 +1,4 @@
-@import "../../styles/pager.wxss";
+@import "../../styles/list-footer.wxss";
 @import "../../styles/review-controls.wxss";
 .panel .muted { margin-top: 8rpx; }
 .panel { overflow-wrap: anywhere; }

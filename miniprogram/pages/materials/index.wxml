@@ -1,12 +1,6 @@
+<import src="../../templates/list-footer.wxml"/>
 <import src="../../templates/material.wxml"/>
 <view wx:if="{{demo}}" class="demo-banner">体验模式 · 仅使用虚构资料，不会联系客户</view>
-<template name="materials-pager">
-  <view wx:if="{{pages > 1}}" class="pager">
-    <button size="mini" class="button compact pager-button" data-delta="-1" bindtap="turn" disabled="{{page <= 1}}">上一页</button>
-    <text class="muted pager-number">{{page}} / {{pages}}</text>
-    <button size="mini" class="button compact pager-button" data-delta="1" bindtap="turn" disabled="{{page >= pages}}">下一页</button>
-  </view>
-</template>
 <template name="recipient-name">
   <text class="avatar">{{item.initial}}</text>
   <view class="row-grow">
@@ -15,7 +9,7 @@
   </view>
 </template>
 
-<view wx:if="{{picking || starting || blocked}}" class="page {{multi ? 'with-dock picker-with-dock' : ''}}">
+<view bindtouchstart="startListSwipe" bindtouchend="endListSwipe" wx:if="{{picking || starting || blocked}}" class="page {{multi ? 'with-dock picker-with-dock' : ''}}">
   <view wx:if="{{blocked}}" class="feedback error" bindtap="start">{{blocked}} 点此重试。</view>
   <view wx:elif="{{starting}}" class="feedback neutral">正在加载…</view>
   <block wx:else>
@@ -53,7 +47,7 @@
             <text class="text-link">选择 ›</text>
           </view>
         </view>
-        <template is="materials-pager" data="{{page, pages}}"/>
+        <template is="list-footer" data="{{more, loadingMore, moreError, shown: rows.length}}"/>
       </block>
     </view>
     <view wx:if="{{multi}}" class="dock">
@@ -86,7 +80,7 @@
     </view>
   </view>
 
-  <view class="materials-results">
+  <view bindtouchstart="startListSwipe" bindtouchend="endListSwipe" class="materials-results">
     <view wx:if="{{error}}" class="feedback error" bindtap="load">{{error}} 点此重试。</view>
     <view wx:elif="{{loading}}" class="feedback neutral">正在加载{{kind === 'script' ? '话术' : '素材'}}…</view>
     <view wx:elif="{{!rows.length}}" class="feedback neutral">{{term || (kind !== 'script' && format) ? '没有符合条件的内容。' : (kind === 'script' ? '暂无可用话术。' : '暂无已启用的素材。')}}</view>
@@ -121,7 +115,7 @@
           </view>
         </view>
       </view>
-      <template is="materials-pager" data="{{page, pages}}"/>
+      <template is="list-footer" data="{{more, loadingMore, moreError, shown: rows.length}}"/>
     </block>
   </view>
 </block>

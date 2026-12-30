@@ -50,8 +50,10 @@ Page({
     this.setData({ eligible, excluded: this.skipped.slice(0, this.limit),
       count: this.selected.size, all: this.selected.size === this.allowed.length });
   },
-  onReachBottom() {
-    if (!this.allowed || this.data.confirm) return;
+  onReachBottom() { this.loadMore(); },
+  loadMore() {
+    if (!this.allowed || this.data.confirm || this.data.loading || this.data.stale || this.data.done) return;
+    if (this.limit >= Math.max(this.allowed.length, this.skipped.length)) return;
     this.limit += 50;
     this.renderRows();
   },

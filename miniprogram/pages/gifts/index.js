@@ -1,3 +1,4 @@
+const { paging, resetPaging, appendRows } = require('../../lib/paging');
 const { base, card, lifecycle, givingStatus, givingTitle, givingSheet, canPick, reservable } = require('../../lib/gift-tasks');
 const { openWorkspace } = require('../../lib/crm');
 const { deliverable } = require('../../lib/gift-manager');
@@ -7,6 +8,7 @@ function draftRemaining(unshared, team) {
 }
 
 Page({
+  ...paging,
   ...lifecycle,
   ...givingSheet,
   data: {
@@ -50,7 +52,7 @@ Page({
     this.path = base + this.id + '/';
     const draft = keepDraft ? this.data.team : [];
     const selected = keepDraft ? this.data.selected : [];
-    const selectedPage = keepDraft ? this.data.page : 1;
+    resetPaging(this);
     this.setData({ givings: [] });
     const task = await this.api(this.path);
     const manager = task.unshared != null;
@@ -94,8 +96,7 @@ Page({
         detail: { ...this.data.detail, quantity: quantity ?? task.quantity, store_quota_used: store_quota_used ?? task.store_quota_used },
       });
     } else if (pick) {
-      await this.customers(selectedPage);
-      if (selectedPage > 1 && !this.data.rows.length) await this.customers(1);
+      await this.customers();
     }
   },
   refreshGivings() { return this.load(true); },
@@ -104,29 +105,30 @@ Page({
     if (this.data.busy || !this.data.tabs?.includes(tab) || tab === this.data.tab) return;
     this.setData({ tab });
   },
-  async customers(page) {
+  canLoadMore() { return this.data.tab === 'pick' && this.data.pick && !this.data.giftSheet; },
+  reloadList() { return this.search(); },
+  nextBatch() { return this.readCustomers(this.data.page + 1); },
+  async readCustomers(page) {
     const result = await this.api(
-      this.path + 'customers/?q=' + encodeURIComponent(this.data.q.trim()) + '&page=' + page,
+      this.path + 'customers/?q=' + encodeURIComponent(this.appliedQuery) + '&page=' + page,
     );
-    this.setData({
-      rows: result.customers.map((r) => ({
-        ...r,
-        preferencesLabel: (r.preferences || []).join(' · '),
-        picked: this.data.selected.includes(r.id),
-        last: r.last_purchase_at?.slice(0, 10) || '—',
-      })),
-      more: result.has_more,
-      page,
-    });
+    const incoming = result.customers.map(r => ({
+      ...r, preferencesLabel: (r.preferences || []).join(' · '),
+      picked: this.data.selected.includes(r.id), last: r.last_purchase_at?.slice(0, 10) || '—',
+    }));
+    return { rows: page === 1 ? incoming : appendRows(this.data.rows, incoming), more: result.has_more, page };
+  },
+  async customers() {
+    resetPaging(this);
+    this.appliedQuery = this.data.q.trim();
+    this.setData({ rows: [] });
+    this.setData(await this.readCustomers(1));
   },
   query(e) {
     this.setData({ q: e.detail.value });
   },
   search() {
-    return this.run(() => this.customers(1));
-  },
-  turn(e) {
-    return this.run(() => this.customers(Number(e.currentTarget.dataset.page)));
+    return this.run(() => this.customers());
   },
   togglePick(e) {
     const id = Number(e.currentTarget.dataset.id);

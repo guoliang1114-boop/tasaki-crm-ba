@@ -18,7 +18,7 @@
     <view class="stats account-metrics">
       <view class="stat"><view class="metric">{{stats.customers}}</view><text class="muted stat-label">{{user.role==='manager'?'本店客户':'名下客户'}}</text></view>
       <view class="stat"><view class="metric">{{stats.members}}</view><text class="muted stat-label">会员</text></view>
-      <view class="stat"><view class="metric">{{stats.prospects}}</view><text class="muted stat-label">潜客</text></view>
+      <view class="stat"><view class="metric">{{stats.prospects}}</view><text class="muted stat-label">待注册</text></view>
     </view>
   </view>
   <view wx:if="{{store}}" class="panel">
@@ -31,6 +31,9 @@
     <navigator class="text-link" url="/pages/service-agreement/index">用户服务协议</navigator>
     <navigator class="text-link" url="/pages/privacy-policy/index">隐私政策</navigator>
   </view>
-  <button class="button logout-button" bindtap="logout" disabled="{{pending}}" loading="{{pending}}">{{demo ? '退出体验' : '退出登录'}}</button>
+  <button wx:if="{{demo}}" class="button logout-button" bindtap="logout" disabled="{{pending}}" loading="{{pending}}">退出体验</button>
+  <view wx:else class="test-logout-row">
+    <button class="test-logout" bindtap="logout" disabled="{{pending}}">退出登录</button>
+  </view>
 </view>
 <view wx:if="{{ssoLocked}}" class="sso-shield">正在验证企业微信身份…</view>

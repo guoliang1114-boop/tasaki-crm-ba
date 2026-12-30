@@ -1,1 +1,1 @@
-{ "navigationBarTitleText": "操作日志", "enablePullDownRefresh": true }
+{ "navigationBarTitleText": "操作日志", "enablePullDownRefresh": true, "onReachBottomDistance": 500}

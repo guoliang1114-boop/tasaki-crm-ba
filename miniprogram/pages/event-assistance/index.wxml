@@ -1,3 +1,4 @@
+<import src="../../templates/list-footer.wxml"/>
 <view wx:if="{{demo}}" class="demo-banner">体验模式 · 仅显示虚构资料</view>
 <view class="page">
   <block wx:if="{{activityMode==='lead-walk'}}">
@@ -13,15 +14,13 @@
       <view wx:if="{{searchError}}" class="feedback error" bindtap="loadLeadParticipants">{{searchError}} 点此重试</view>
       <view wx:elif="{{loading}}" class="feedback neutral">正在加载名单…</view>
       <view wx:elif="{{!leadRows.length}}" class="muted field">暂无符合条件的记录</view>
-      <view class="row" wx:for="{{leadRows}}" wx:key="id">
-        <view>{{item.name || item.host || '现场访客'}}<view class="muted" wx:if="{{item.attendance}}">已签到 {{item.attendance.attended}} / {{item.attendance.expected}} 人</view><view class="muted" wx:if="{{leadKind==='walk_in'}}">{{item.count}} 人 · {{item.origin==='exception'?'例外到场':'临时到场'}}</view></view>
-        <button size="mini" wx:if="{{leadInfo.can_walk_in && (leadKind==='customers' || (leadKind==='registration' && !item.host && (item.status==='confirmed' || item.status==='attended')))}}" class="button compact" data-id="{{item.id}}" bindtap="selectLeadPerson">{{leadKind==='customers'?'关联档案':'关联主客'}}</button>
-      </view>
-      <view class="pager" wx:if="{{leadInfo.previous || leadInfo.next}}">
-        <button size="mini" class="button compact pager-button" data-delta="-1" disabled="{{!leadInfo.previous || loading}}" bindtap="turnLeadPage">上一页</button>
-        <text>第 {{leadPage}} 页</text>
-        <button size="mini" class="button compact pager-button" data-delta="1" disabled="{{!leadInfo.next || loading}}" bindtap="turnLeadPage">下一页</button>
-      </view>
+      <scroll-view wx:if="{{!loading && leadRows.length}}" scroll-y class="{{more || leadPage > 1 ? 'lead-list' : ''}}" lower-threshold="100" bindscrolltolower="loadLeadMore">
+        <view class="row" wx:for="{{leadRows}}" wx:key="id">
+          <view>{{item.name || item.host || '现场访客'}}<view class="muted" wx:if="{{item.attendance}}">已签到 {{item.attendance.attended}} / {{item.attendance.expected}} 人</view><view class="muted" wx:if="{{leadKind==='walk_in'}}">{{item.count}} 人 · {{item.origin==='exception'?'例外到场':'临时到场'}}</view></view>
+          <button size="mini" wx:if="{{leadInfo.can_walk_in && (leadKind==='customers' || (leadKind==='registration' && !item.host && (item.status==='confirmed' || item.status==='attended')))}}" class="button compact" data-id="{{item.id}}" bindtap="selectLeadPerson">{{leadKind==='customers'?'关联档案':'关联主客'}}</button>
+        </view>
+        <template is="list-footer" data="{{more, loadingMore, moreError, shown: leadRows.length}}"/>
+      </scroll-view>
     </view>
     <view wx:if="{{leadInfo.can_walk_in}}" class="panel">
       <view class="heading">现场登记签到</view>
@@ -65,11 +64,7 @@
           </view>
         </view>
       </block>
-      <view wx:if="{{!loading && (previous || next)}}" class="pager">
-        <button size="mini" class="button compact pager-button" bindtap="turnPage" data-delta="-1" disabled="{{!previous}}">上一页</button>
-        <text class="muted pager-number">{{page}} / {{pages || page}}</text>
-        <button size="mini" class="button compact pager-button" bindtap="turnPage" data-delta="1" disabled="{{!next}}">下一页</button>
-      </view>
+      <template is="list-footer" data="{{more, loadingMore, moreError, shown: rows.length}}"/>
     </view>
   </block>
   <view wx:else class="panel">

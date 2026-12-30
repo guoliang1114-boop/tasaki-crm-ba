@@ -62,12 +62,12 @@ function taskRow(row, manager, people) {
     allocate: '已分 ' + p.allocated + ' / ' + p.quantity + ' · 待分 ' + p.remaining,
     review: (tiers[p.from_tier] || p.from_tier) + ' → ' + (tiers[p.to_tier] || p.to_tier)
       + ' · 年度消费 ' + money(p.spend),
-    contact: '上次联系 ' + (p.last_contact ? eventDate(p.last_contact) : '暂无记录'),
     assign: '待指派 ' + p.remaining + ' 人',
     confirm: ({ confirmed: '已确认', unreachable: '未接通', change_requested: '申请改期' })[p.result] || '待确认',
     outcome: ({ completed: '已到店', no_show: '未到店' })[p.result] || '待登记到店结果',
   };
   const detail = ['invite','material'].includes(row.kind) ? '已送达 ' + p.sent + ' / ' + p.total + ' · 失败 ' + p.failures
+    : row.kind === 'contact' ? ''
     : lines[row.kind === 'unowned' ? p.phase : row.kind] || p.reason || '';
   return {
     ...row, detail, date: eventDate(row.due_at), state: statuses[row.status],

@@ -1,4 +1,4 @@
-@import "../../styles/pager.wxss";
+@import "../../styles/list-footer.wxss";
 @import "../../styles/giving-sheet.wxss";
 .gift-detail-tabs .choices { margin: 0; }
 .gift-detail-tabs .tab.active { font-weight: 600; }

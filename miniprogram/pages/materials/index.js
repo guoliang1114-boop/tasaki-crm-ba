@@ -1,3 +1,4 @@
+const { paging, resetPaging, appendRows, shortList } = require('../../lib/paging');
 const sso = require('../../lib/sso');
 const { openWorkspace, getToken, isDemo } = require('../../lib/crm');
 const { recordId } = require('../../lib/presentation');
@@ -8,6 +9,8 @@ const { shareSelection } = require('../../lib/material-share');
 const categories = [...tabs(kinds).slice(1), { id: 'script', label: '话术' }];
 
 Page({
+  ...paging,
+  ...shortList,
   data: {
     picking: false, toolbar: false, customer: null, item: null, term: '', kind: 'product', format: '',
     categories, formats: tabs(formats), filtersOpen: false,
@@ -42,6 +45,7 @@ Page({
   },
 
   async start() {
+    resetPaging(this);
     if (this.invalid) return;
     clearTimeout(this.timer);
     const ticket = this.ticket = Symbol();
@@ -60,17 +64,27 @@ Page({
       if (ticket === this.ticket) this.setData({ loading: false, blocked: e.message });
     }
   },
-  onShow() {
+  async onShow() {
     this.hidden = false;
-    if (!this.refreshOnReturn) return;
-    this.refreshOnReturn = false;
-    return this.load();
+    const id = this.refreshOnReturn;
+    if (!id) return;
+    this.refreshOnReturn = null;
+    const ticket = this.ticket;
+    try {
+      const updated = await this.api(base + id + '/');
+      if (ticket !== this.ticket || this.closed) return;
+      const index = this.data.rows.findIndex(row => row.id === id);
+      if (index >= 0) this.setData({ ['rows[' + index + '].sent']: updated.sent });
+    } catch {
+      if (ticket === this.ticket && !this.closed) return this.load();
+    }
   },
   onHide() { this.hidden = true; },
   onUnload() { clearTimeout(this.timer); this.ticket = null; this.closed = true; },
   onPullDownRefresh() { this.start().finally(() => wx.stopPullDownRefresh()); },
 
   search(event) {
+    resetPaging(this);
     this.ticket = null;
     clearTimeout(this.timer);
     this.setData({ term: event.detail.value, page: 1, loading: true, error: '' });
@@ -86,18 +100,24 @@ Page({
     this.setData({ [field]: id, page: 1 });
     return this.load();
   },
-  turn(event) {
-    this.setData({ page: this.data.page + Number(event.currentTarget.dataset.delta) });
-    wx.pageScrollTo({ scrollTop: 0, duration: 0 });
-    return this.load();
-  },
-  async load() {
-    clearTimeout(this.timer);
-    const ticket = this.ticket = Symbol();
-    const { picking, page, term, kind, format, customer } = this.data;
+  reloadList() { return this.load(); },
+  canLoadMore() { return !this.data.review && !this.data.starting; },
+  nextBatch() { return this.readMaterials(this.data.page + 1); },
+  async readMaterials(page) {
+    const { picking, term, kind, format } = this.data;
     const params = ['page=' + page, 'q=' + encodeURIComponent(term.trim())];
     if (picking) params.push('lookup=name_or_tail');
     else params.push('kind=' + kind, 'material_format=' + format);
+    const result = await this.api(base + (picking ? 'recipients/' : '') + '?' + params.join('&'));
+    const incoming = picking ? result.results.map(recipient) : result.materials.map(material);
+    return { rows: page === 1 ? incoming : appendRows(this.data.rows, incoming),
+      count: result.count, pages: result.pages, page: result.page || page, more: page < result.pages };
+  },
+  async load() {
+    clearTimeout(this.timer);
+    resetPaging(this);
+    const ticket = this.ticket = Symbol();
+    const { term, kind, customer } = this.data;
     this.setData({ loading: true, error: '' });
     try {
       if (kind === 'script') {
@@ -106,10 +126,8 @@ Page({
         if (ticket === this.ticket) this.setData({ rows: scripts, count: scripts.length, pages: 1, page: 1 });
         return;
       }
-      const result = await this.api(base + (picking ? 'recipients/' : '') + '?' + params.join('&'));
-      if (ticket !== this.ticket) return;
-      const rows = picking ? result.results.map(recipient) : result.materials.map(material);
-      this.setData({ rows, count: result.count, pages: result.pages, page: result.page || page });
+      const result = await this.readMaterials(1);
+      if (ticket === this.ticket) this.setData(result);
     } catch (e) {
       if (ticket === this.ticket) this.setData({ error: e.message, rows: [] });
     } finally {
@@ -231,7 +249,7 @@ Page({
     this.navigating = true;
     wx.navigateTo({
       url: '/pages/materials/index?pick=' + row.id + '&entry=send',
-      success: () => { this.refreshOnReturn = true; },
+      success: () => { this.refreshOnReturn = row.id; },
       fail: () => wx.showToast({ title: '无法打开客户列表，请重试', icon: 'none' }),
       complete: () => { this.navigating = false; },
     });
@@ -250,7 +268,7 @@ Page({
     const suffix = (customer ? '&customer=' + customer.id : '') + (toolbar ? '&entry=toolbar' : '');
     wx.navigateTo({
       url: '/pages/material-preview/index?id=' + row.id + suffix,
-      success: () => { this.refreshOnReturn = !toolbar && !customer; }, complete,
+      success: () => { this.refreshOnReturn = !toolbar && !customer && row.id; }, complete,
     });
   },
 });

@@ -1,3 +1,4 @@
+const { paging, resetPaging, appendRows } = require('../../lib/paging');
 const { openWorkspace } = require('../../lib/crm');
 const { customerRow, eventDate, inviteLabels, recordId } = require('../../lib/presentation');
 const { registrationOptions, repliesClosed, seatConflict } = require('../../lib/activity-seats');
@@ -5,9 +6,10 @@ const { registrationOptions, repliesClosed, seatConflict } = require('../../lib/
 const activityPaths = { register: 'event-registration/', walk: 'walk-in/' };
 
 Page({
+  ...paging,
   data: {
     activityMode: 'register', customer: null, term: '', page: 1, pages: 1,
-    rows: [], previous: false, next: false, loading: true, searchError: '',
+    rows: [], loading: true, searchError: '',
     activityBusy: false, events: null, chosenEvent: null, eventConsent: false,
     eventCount: 0, eventNames: [], eventReason: '', eventError: '', eventMessage: '',
   },
@@ -35,16 +37,32 @@ Page({
     if (customerId && this.eventId && walk) return this.loadNamedCustomer(customerId);
     return this.loadCustomers();
   },
+  onReachBottom() {
+    if (this.data.activityMode !== 'lead-walk') return paging.onReachBottom.call(this);
+  },
+  loadLeadMore() { return paging.onReachBottom.call(this); },
+  canLoadMore() { return !this.data.customer && !this.data.activityBusy; },
+  reloadList() {
+    return this.data.activityMode === 'lead-walk' ? this.loadLeadParticipants() : this.loadCustomers();
+  },
+  nextBatch() {
+    return this.data.activityMode === 'lead-walk'
+      ? this.readLeadPage(this.data.leadPage + 1) : this.readCustomerPage(this.data.page + 1);
+  },
+  async readLeadPage(page) {
+    const { leadKind, leadSearch } = this.data;
+    const { results, ...leadInfo } = await this.api('ba/mini/events/' + this.eventId + '/participants/?kind=' + leadKind +
+      '&page=' + page + '&page_size=10&q=' + encodeURIComponent(leadSearch || ''));
+    return { leadInfo, leadRows: page === 1 ? results : appendRows(this.data.leadRows, results),
+      leadPage: page, more: !!leadInfo.next };
+  },
   async loadLeadParticipants() {
-    const { leadKind, leadSearch, leadPage } = this.data;
-    const page = leadPage || 1;
+    resetPaging(this);
     const key = this.leadQuery = Symbol();
     this.setData({ loading: true, searchError: '' });
     try {
-      const result = await this.api('ba/mini/events/' + this.eventId + '/participants/?kind=' + leadKind +
-        '&page=' + page + '&q=' + encodeURIComponent(leadSearch || ''));
-      if (key !== this.leadQuery) return;
-      this.setData({ leadInfo: result, leadRows: result.results, leadPage: page });
+      const result = await this.readLeadPage(1);
+      if (key === this.leadQuery) this.setData(result);
     } catch (error) {
       if (key === this.leadQuery) this.setData({ searchError: error.message, leadRows: [] });
     } finally {
@@ -52,17 +70,18 @@ Page({
     }
   },
   changeLeadList(event) {
+    this.leadQuery = null;
+    resetPaging(this);
+    this.setData({ loading: false, searchError: '' });
     this.setData({ leadKind: event.currentTarget.dataset.kind, leadPage: 1, leadSearch: '', leadRows: [] });
     if (this.data.leadKind !== 'customers') return this.loadLeadParticipants();
   },
   searchLead(event) {
+    this.leadQuery = null;
+    resetPaging(this);
+    this.setData({ leadRows: [], loading: false, searchError: '' });
     this.setData({ leadSearch: event.detail.value.trim(), leadPage: 1 });
     if (this.data.leadKind !== 'customers' || this.data.leadSearch) return this.loadLeadParticipants();
-  },
-  turnLeadPage(event) {
-    if (this.data.loading) return;
-    this.setData({ leadPage: this.data.leadPage + Number(event.currentTarget.dataset.delta) });
-    return this.loadLeadParticipants();
   },
   selectLeadPerson(event) {
     const row = this.data.leadRows.find(item => item.id === Number(event.currentTarget.dataset.id));
@@ -127,38 +146,38 @@ Page({
   },
 
   onUnload() {
+    this.closed = true;
+    this.leadQuery = null;
     clearTimeout(this.searchTimer);
     this.searchRequest = null;
   },
 
   search(event) {
+    resetPaging(this);
     clearTimeout(this.searchTimer);
     this.searchRequest = null;
     this.setData({ term: event.detail.value, page: 1, loading: true, searchError: '' });
     this.searchTimer = setTimeout(() => this.loadCustomers(), 250);
   },
 
-  turnPage(event) {
-    if (this.data.loading) return;
-    this.setData({ page: this.data.page + Number(event.currentTarget.dataset.delta) });
-    return this.loadCustomers();
+  async readCustomerPage(page) {
+    const result = await this.api('customers/?lookup=name_or_tail&page=' + page + '&q=' + encodeURIComponent(this.data.term.trim()));
+    const incoming = result.results.map(customerRow);
+    return { rows: page === 1 ? incoming : appendRows(this.data.rows, incoming),
+      page, pages: result.pages, more: Boolean(result.next) };
   },
 
   async loadCustomers() {
     if (!this.api || this.invalidEvent) return;
     clearTimeout(this.searchTimer);
     const request = this.searchRequest = Symbol();
-    const { page, term } = this.data;
+    resetPaging(this);
     this.setData({ loading: true, searchError: '' });
     try {
-      const result = await this.api('customers/?lookup=name_or_tail&page=' + page + '&q=' + encodeURIComponent(term.trim()));
-      if (request !== this.searchRequest) return;
-      this.setData({
-        rows: result.results.map(customerRow), pages: result.pages,
-        previous: Boolean(result.previous), next: Boolean(result.next),
-      });
+      const result = await this.readCustomerPage(1);
+      if (request === this.searchRequest) this.setData(result);
     } catch (error) {
-      if (request === this.searchRequest) this.setData({ searchError: error.message, rows: [], previous: false, next: false });
+      if (request === this.searchRequest) this.setData({ searchError: error.message, rows: [] });
     } finally {
       if (request === this.searchRequest) this.setData({ loading: false });
     }
@@ -289,7 +308,7 @@ Page({
         if (current?.status === 'declined') {
           this.setData({ chosenEvent: { ...event, ...current, late: repliesClosed(current),
               countOptions: registrationOptions(current), disabled: !current.remaining },
-            eventConsent: false, eventCount: 0, eventError: '来宾已婉拒，请重新确认客户意愿并填写原因。' });
+            eventConsent: false, eventCount: 0, eventError: '客户此前已婉拒，请重新确认是否参加并填写原因。' });
           return;
         }
       }

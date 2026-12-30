@@ -20,12 +20,14 @@ function taskLink(item) {
     (/^\d{4}-\d{2}-\d{2}$/.test(t.date) ? '&date=' + t.date : '')];
   if (recordId(t.broadcast_id)) return ['发送明细', '/pages/broadcast-task/index?ids=' + t.broadcast_id];
   if (recordId(t.review_year)) return ['年度复核', '/pages/service-tasks/index?mode=review&year=' + t.review_year];
-  if (recordId(t.appointment_id)) {
-    const mode = item.topic === 'appointment_cancelled' ? '&mode=past' : item.topic === 'appointment_overdue' ? '&mode=due' : '';
-    return ['查看预约', '/pages/service-tasks/index?appointment=' + t.appointment_id + mode];
+  const appointment = recordId(t.appointment_id);
+  if (appointment || (item.kind === 'booking' && customer)) {
+    const mode = item.topic === 'appointment_cancelled' ? 'past' : item.topic === 'appointment_overdue' ? 'due' : '';
+    const query = [appointment && 'appointment=' + appointment, mode && 'mode=' + mode].filter(Boolean).join('&');
+    return ['查看预约', '/pages/service-tasks/index' + (query ? '?' + query : '')];
   }
   if (item.topic === 'event_changed' && recordId(t.event_id) && customer) {
-    return ['报名详情', '/pages/event-guest/index?eventId=' + t.event_id + '&guestId=' + customer];
+    return ['参与详情', '/pages/event-guest/index?eventId=' + t.event_id + '&guestId=' + customer];
   }
   if (!customer && t.round && ['event_phone', 'journey_contact'].includes(item.topic)) {
     return ['电话待办', '/pages/tasks/index?scope=open&kind=phone'];
@@ -37,7 +39,6 @@ function noticeAction(item) {
   if (link) return link[0];
   if (item.gift_task_id || item.kind === 'gift') return '查看礼品任务';
   if (item.topic === 'event_phone' || item.topic === 'journey_contact') return item.customer_id ? '记录电话跟进' : '查看活动';
-  if (item.kind === 'booking' && item.customer_id) return '查看预约';
   if (item.topic === 'cross_store_purchase' && item.customer_id) return '查看消费';
   if (item.customer_id) return '查看客户';
   return '查看详情';
@@ -54,8 +55,7 @@ function destination(item) {
   if (item.topic === 'journey_contact' || item.topic === 'event_phone') {
     return '/pages/contact/index?id=' + id + '&channel=phone' + (item.topic === 'event_phone' ? '&scene=event' : '');
   }
-  const focus = item.kind === 'booking' ? '&focus=booking'
-    : item.topic === 'cross_store_purchase' ? '&focus=purchases' : item.kind === 'level' ? '&scene=level' : '';
+  const focus = item.topic === 'cross_store_purchase' ? '&focus=purchases' : item.kind === 'level' ? '&scene=level' : '';
   return '/pages/customer/index?id=' + id + focus;
 }
 

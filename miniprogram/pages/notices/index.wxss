@@ -1,4 +1,4 @@
-@import "../../styles/pager.wxss";
+@import "../../styles/list-footer.wxss";
 
 .notice-header { background: #fff; }
 .notice-titlebar { position: relative; display: flex; align-items: center; justify-content: center; height: 88rpx; }

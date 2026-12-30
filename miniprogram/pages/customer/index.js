@@ -43,7 +43,6 @@ Page({
     resettingCode: false, resetMessage: '', resetError: '', id: null, customer: null, profile: null, loading: true, opening: false, error: '' },
 
   onLoad(query) {
-    this.focusBooking = query.focus === 'booking';
     this.setData({ id: recordId(query.id), tab: query.focus === 'purchases' ? 'purchases' : 'overview' });
   },
   onShow() { if (openWorkspace(this)) return this.refreshProfile(); },
@@ -274,29 +273,17 @@ Page({
           gifts: (profile.gifts || []).filter(row => row.delivered_at)
             .sort((a, b) => Date.parse(b.delivered_at) - Date.parse(a.delivered_at))
             .map(row => ({ ...row, date: eventDate(row.delivered_at) })),
-          appointments: (profile.appointments || []).filter(row => row.status === 'confirmed')
-            .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))
-            .map(row => ({ id: row.id, title: timelineTitle({ kind: 'appointment', title: row.service, meta: row }) })),
           preferences: (portrait?.intents || []).map(i => interests[i] || i).join(' · '),
           anniversaries: [...(portrait?.anniversaries || []), ...(portrait?.member_anniversaries || [])],
           purchases: profile.purchases.map((row) => ({ ...row, date: labelDate(eventDate(row.purchased_at)), money: money(row.amount) })),
           services: profile.services.map((row) => ({ ...row, date: labelDate(row.service_date), label: statusLabels[row.status] || '服务记录' })),
           timeline: profile.timeline.map((row, index) => ({
-            ...row, title: timelineTitle(row), key: `${row.kind}-${row.at}-${index}`, date: labelDate(row.at.includes('T') ? eventDate(row.at) : row.at),
+            ...row, title: timelineTitle(row), key: `${row.kind}-${row.at}-${index}`,
+            date: labelDate(row.at?.includes('T') ? eventDate(row.at) : row.at),
             label: [kinds[row.kind] || '记录', channels[row.meta?.channel], row.meta?.handled_by].filter(Boolean).join(' · '),
           })),
         },
       });
-      if (this.focusBooking) {
-        this.focusBooking = false;
-        wx.nextTick(() => {
-          // 预约定位时为吸顶标签栏留出空间，避免遮挡到店服务标题。
-          const scroll = (height = 0) => wx.pageScrollTo({ selector: '#customer-booking', duration: 0, offsetTop: -height });
-          if (wx.createSelectorQuery) {
-            wx.createSelectorQuery().select('.profile-tab-bar').boundingClientRect(rect => scroll(rect?.height || 0)).exec();
-          } else scroll();
-        });
-      }
     } catch (error) {
       this.setData({ customer: null, profile: null, error: error.message });
     } finally {

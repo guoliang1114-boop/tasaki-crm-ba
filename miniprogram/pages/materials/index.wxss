@@ -1,5 +1,5 @@
+@import "../../styles/list-footer.wxss";
 @import "../customers/index.wxss";
-@import "../../styles/pager.wxss";
 @import "../../styles/material.wxss";
 .picker-actions { display: flex; align-items: center; flex-shrink: 0; gap: 12rpx; }
 .picker-actions button.material-text-action {
@@ -30,7 +30,6 @@
 .materials-filters { padding: 16rpx 0 20rpx; border-top: 2rpx solid var(--line); }
 .materials-filters .tab { width: auto; padding: 6rpx 16rpx; }
 .materials-results { padding: 23rpx 31rpx 28rpx; }
-.materials-results .pager { margin-right: 0; margin-left: 0; }
 .materials-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 23rpx; }
 .material-tile { display: flex; flex-direction: column; min-width: 0; background: #fff; }
 .material-thumbnail { position: relative; width: 100%; padding-top: 75%; background: #f5f5f5; }

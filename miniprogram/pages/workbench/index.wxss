@@ -20,10 +20,11 @@ button.amount-toggle { display: flex; align-items: center; justify-content: cent
 .notice-count { position: absolute; top: 11rpx; right: 13rpx; min-width: 28rpx; padding: 0 5rpx; background: var(--ink); color: #fff; border-radius: 30rpx; text-align: center; font-size: 19rpx; }
 
 .today-panel .section-head { align-items: center; }
+.todo-heading { display: flex; align-items: baseline; gap: 8rpx; }
+.todo-count { font-size: 24rpx; }
 .today-list > view:not(:last-child) { border-bottom: 2rpx solid var(--line); }
 .today-row .row-grow { flex: 1; min-width: 0; }
 .today-row .today-row-side { display: flex; align-items: center; gap: 14rpx; flex: none; max-width: none; }
 .today-row .badge { flex-shrink: 0; }
 .today-chevron { flex: none; }
-.today-more { display: block; margin-top: 12rpx; padding: 8rpx 0; white-space: normal; }
 .today-feedback { margin-bottom: 0; }

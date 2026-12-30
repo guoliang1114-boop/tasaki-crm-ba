@@ -52,10 +52,17 @@ test('legacy journal paginates locally and reads only the visible notes for phot
   });
   await page.onShow();
   assert.deepEqual(reads, [1, 2, 3, 4, 5]);
-  await page.flip({ currentTarget: { dataset: { step: 1 } } });
+  await page.onReachBottom();
   await tick();
   assert.equal(page.data.photos[6], note.photo);
-  assert.equal(page.data.rows.length, 1);
+  assert.equal(page.data.rows.length, 6);
+  assert.deepEqual(reads, [1, 2, 3, 4, 5, 6]);
+  await page.toggle(event(6));
+  page.onHide();
+  await page.onShow();
+  await tick();
+  assert.equal(page.data.expanded, 6);
+  assert.equal(page.data.rows.length, 6);
   assert.equal(Object.values(page.data.failed).some(Boolean), false);
 });
 

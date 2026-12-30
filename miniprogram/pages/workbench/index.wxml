@@ -49,8 +49,8 @@
     </navigator>
   </view>
   <view class="panel today-panel" wx:if="{{!demo}}">
-    <navigator class="section-head" url="/pages/tasks/index">
-      <text class="heading">今日到期</text><text class="text-link">任务中心 ›</text>
+    <navigator class="section-head" url="/pages/tasks/index?scope=open">
+      <view class="todo-heading"><text class="heading">{{user.role === 'manager' ? '待办' : '我的待办'}}</text><text wx:if="{{summary}}" class="muted todo-count"> · {{taskCount}} 项</text></view><text class="text-link">查看全部 ›</text>
     </navigator>
     <block wx:if="{{summary}}">
       <view class="today-list" wx:if="{{hasTodayTasks}}">
@@ -67,15 +67,12 @@
           </navigator>
         </view>
       </view>
-      <navigator wx:if="{{remainingTodayTasks}}" class="text-link today-more" url="/pages/tasks/index">
-        还有 {{remainingTodayTasks}} 项待处理，查看今日任务 ›
-      </navigator>
-      <view wx:if="{{!hasTodayTasks && !remainingTodayTasks}}" class="muted">
-        {{summary.completed ? '今日到期任务已全部处理' : '今天没有到期任务'}}
+      <view wx:if="{{!hasTodayTasks}}" class="muted">
+        {{taskCount ? '暂无可展示的待办' : '暂无待办'}}
       </view>
     </block>
-    <view wx:elif="{{boardError}}" class="feedback error today-feedback" bindtap="loadBoard">今日任务加载失败 · 点此重试</view>
-    <view wx:else class="muted">正在加载今日任务…</view>
+    <view wx:elif="{{boardError}}" class="feedback error today-feedback" bindtap="loadBoard">待办加载失败 · 点此重试</view>
+    <view wx:else class="muted">正在加载待办…</view>
   </view>
   <view wx:if="{{noticeError}}" class="feedback error" bindtap="loadNotices">{{noticeError}} 点此重试通知</view>
 </view>
